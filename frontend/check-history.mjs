@@ -8,7 +8,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage();
-  page.setDefaultTimeout(5000);
+  page.setDefaultTimeout(15000);
   await page.addInitScript(() => {
     const rows = (n, start = 0) =>
       Array.from({ length: n }, (_, i) => ({
@@ -23,7 +23,7 @@ try {
           Connect: async () => ({
             model: "test",
             profileId: "test",
-            messages: rows(400),
+            messages: rows(10000),
             nextCursor: "page",
           }),
           Older: async () => ({ messages: rows(30, -30) }),
@@ -49,6 +49,45 @@ try {
   await page.goto(app.resolvedUrls.local[0]);
   await page.getByText("Подключить Codex").click();
   await page.waitForSelector("[data-message='399']", { state: "attached" });
+  await page.getByText("Загрузить предыдущие сообщения").click();
+  await page.waitForSelector("[data-message='-30']", { state: "attached" });
+  await page.waitForTimeout(300);
+  const offset = () =>
+    page
+      .locator("[data-message='0']")
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          document.querySelector("section").getBoundingClientRect().top,
+      );
+  assert.ok(Math.abs(await offset()) < 5, String(await offset()));
+  await page.evaluate(() => {
+    const row = (i) => document.querySelector('[data-message="' + i + '"]');
+    const img = document.createElement("img");
+    img.className = "thumb";
+    row(-1).append(img);
+    img.src = document.querySelector(".avatar").src;
+    const range = new Range();
+    range.setStartBefore(row(0));
+    range.setEndAfter(row(2));
+    window.getSelection().removeAllRanges();
+    window.getSelection().addRange(range);
+  });
+  await page.waitForTimeout(150);
+  assert.ok(Math.abs(await offset()) < 5, String(await offset()));
+  await page.evaluate(() =>
+    document.addEventListener(
+      "copy",
+      (event) => {
+        window.copied = String(getSelection());
+        event.preventDefault();
+      },
+      { once: true },
+    ),
+  );
+  await page.keyboard.press("Control+c");
+  const copied = await page.evaluate(() => window.copied);
+  assert.match(copied, /Строка 0[^]*Строка 1[^]*Строка 2/);
   const input = page.locator("textarea");
   await input.fill("Вопрос");
   await input.press("Enter");

@@ -28,23 +28,68 @@ export function useReadingPosition(
   messages: Message[],
 ) {
   const viewport = useRef<HTMLElement>(null);
-  const positions = useRef(new Map<number, number>());
+  const positions = useRef(
+    new Map<number, { top: number; key?: string; offset?: number }>(),
+  );
+  const previous = useRef<{ id: number; first?: string } | undefined>(
+    undefined,
+  );
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    el.scrollTop = positions.current.get(id) ?? el.scrollHeight;
+    const saved = positions.current.get(id);
+    el.scrollTop = saved?.top ?? el.scrollHeight;
+    if (saved?.key) {
+      const anchor = el.querySelector<HTMLElement>(
+        '[data-message="' + CSS.escape(saved.key) + '"]',
+      );
+      if (anchor)
+        el.scrollTop +=
+          anchor.getBoundingClientRect().top - (saved.offset ?? 0);
+    }
+    const observer = new ResizeObserver(() => {
+      if (!positions.current.has(id)) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    if (el.lastElementChild) observer.observe(el.lastElementChild);
     function record() {
       if (!el) return;
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 48)
         positions.current.delete(id);
-      else positions.current.set(id, el.scrollTop);
+      else {
+        const box = el.getBoundingClientRect();
+        const anchor = document
+          .elementFromPoint(box.left + box.width / 2, box.top + 40)
+          ?.closest<HTMLElement>("[data-message]");
+        positions.current.set(id, {
+          top: el.scrollTop,
+          key: anchor?.dataset.message,
+          offset: anchor?.getBoundingClientRect().top,
+        });
+      }
     }
     el.addEventListener("scroll", record);
-    return () => el.removeEventListener("scroll", record);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", record);
+    };
   }, [id, browsing]);
   useLayoutEffect(() => {
     const el = viewport.current;
-    if (el && !positions.current.has(id)) el.scrollTop = el.scrollHeight;
+    const old = previous.current;
+    previous.current = { id, first: messages[0]?.id };
+    if (!el) return;
+    if (old?.id === id && old.first && old.first !== messages[0]?.id) {
+      const anchor = el.querySelector<HTMLElement>(
+        '[data-message="' + CSS.escape(old.first) + '"]',
+      );
+      if (anchor) {
+        el.scrollTop +=
+          anchor.getBoundingClientRect().top - el.getBoundingClientRect().top;
+        return;
+      }
+    }
+    if (!positions.current.has(id)) el.scrollTop = el.scrollHeight;
   }, [messages, id, browsing]);
   return viewport;
 }

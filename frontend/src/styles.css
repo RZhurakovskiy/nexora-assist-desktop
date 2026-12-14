@@ -384,3 +384,18 @@ textarea {
   max-height: 90px;
   border-radius: var(--radius-menu);
 }
+
+/* Сохраняем узлы для выделения через несколько сообщений. */
+[data-message] {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 78px;
+}
+[data-message] .thumb {
+  height: 90px;
+  object-fit: contain;
+}
+
+[data-message]:nth-child(-n + 60),
+[data-message]:nth-last-child(-n + 30) {
+  content-visibility: visible;
+}
