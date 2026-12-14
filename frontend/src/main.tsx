@@ -1,4 +1,3 @@
-import { useTheme } from "./theme";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -18,21 +17,12 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { send, stop, useChat } from "./store";
+import { stream } from "./stream";
+import { useTheme } from "./theme";
 import spark from "./spark.svg";
 import "./styles.css";
 
-declare global {
-  interface Window {
-    go?: { chat: { Service: { Reply(text: string): Promise<string> } } };
-  }
-}
-
 const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
-async function reply(text: string) {
-  if (window.go) return window.go.chat.Service.Reply(text);
-  return "Браузерный просмотр. Для связи с Go запустите wails dev.\n\n" + text;
-}
-
 function App() {
   const { active, threads, update, select, createThread } = useChat();
   const thread = threads.find((t) => t.id === active)!;
@@ -46,7 +36,7 @@ function App() {
     update(active, (t) => ({ ...t, draft: value }));
   const submit = () => {
     follow.current = true;
-    void send(active, reply);
+    void send(active, stream);
   };
   useEffect(() => {
     follow.current = true;

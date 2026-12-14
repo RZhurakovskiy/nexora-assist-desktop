@@ -1,3 +1,4 @@
+import type { Source } from "./stream";
 import { create } from "zustand";
 
 import type { Conversation, Message, Task } from "./shared/contracts";
@@ -40,10 +41,7 @@ export function stop(id: number) {
   requests.get(id)?.abort();
 }
 
-export async function send(
-  id: number,
-  reply: (text: string) => Promise<string>,
-) {
+export async function send(id: number, source: Source) {
   const { threads, update } = useChat.getState();
   const t = threads.find((item) => item.id === id);
   const text = t?.draft.trim();
@@ -51,7 +49,7 @@ export async function send(
   const controller = new AbortController();
   requests.set(id, controller);
   const task: Task = {
-    id: String(++nextTask),
+    id: Date.now() + "-" + ++nextTask,
     threadId: id,
     status: "running",
   };
@@ -75,40 +73,35 @@ export async function send(
     messages: [...start, answer],
   }));
   let shown = "";
-  let error: Task["error"];
+  const messages = () => [...start, { ...answer, text: shown }];
+  let result: Awaited<ReturnType<Source>>;
   try {
-    const result = Array.from(await reply(text));
-    const step = Math.max(4, Math.ceil(result.length / 80));
-    for (
-      let i = 0;
-      i < result.length && !controller.signal.aborted;
-      i += step
-    ) {
-      shown += result.slice(i, i + step).join("");
-      update(id, (item) => ({
-        ...item,
-        messages: [...start, { ...answer, text: shown }],
-      }));
-      await new Promise((resolve) => setTimeout(resolve, 25));
-    }
-  } catch {
-    shown = "Не удалось получить ответ от приложения. Проверьте запуск Wails.";
-    error = { code: "unavailable", message: shown };
-  } finally {
-    if (controller.signal.aborted) shown += " [Вывод остановлен]";
-    update(id, (item) => ({
-      ...item,
-      task: {
-        ...task,
-        error,
-        status: controller.signal.aborted
-          ? "cancelled"
-          : error
-            ? "failed"
-            : "completed",
+    result = await source(
+      { threadId: id, taskId: task.id, text },
+      (chunk) => {
+        shown += chunk;
+        update(id, (item) => ({ ...item, messages: messages() }));
       },
-      messages: [...start, { ...answer, text: shown }],
-    }));
-    requests.delete(id);
+      controller.signal,
+    );
+  } catch {
+    result = {
+      kind: "failed",
+      error: {
+        code: "unavailable",
+        message:
+          "Не удалось получить ответ от приложения. Проверьте запуск Wails.",
+      },
+    };
   }
+  requests.delete(id);
+  const error = result.kind === "failed" ? result.error : undefined;
+  const status = controller.signal.aborted ? "cancelled" : result.kind;
+  if (status === "cancelled") shown += " [Вывод остановлен]";
+  else if (error) shown += (shown ? "\n\n" : "") + error.message;
+  update(id, (item) => ({
+    ...item,
+    task: { ...task, status, error: status === "failed" ? error : undefined },
+    messages: messages(),
+  }));
 }

@@ -44,3 +44,18 @@ type ChatError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 }
+
+type Request struct {
+	ThreadID int    `json:"threadId"`
+	TaskID   string `json:"taskId"`
+	Text     string `json:"text"`
+}
+
+type Event struct {
+	ThreadID int        `json:"threadId"`
+	TaskID   string     `json:"taskId"`
+	Seq      int        `json:"seq"`
+	Kind     string     `json:"kind"`
+	Text     string     `json:"text,omitempty"`
+	Error    *ChatError `json:"error,omitempty"`
+}

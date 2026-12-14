@@ -6,10 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// Service обслуживает локальный демочат без сетевых запросов.
-type Service struct{}
-
-func (*Service) Reply(input string) (string, error) {
+func reply(input string) (string, error) {
 	text := strings.TrimSpace(input)
 	if text == "" {
 		return "", errors.New("Введите сообщение")
@@ -21,7 +18,7 @@ func (*Service) Reply(input string) (string, error) {
 	case "Как работает демочат?":
 		return "React передаёт сообщение в Go через Wails. Ответ формируется на этом компьютере и появляется постепенно. Можно остановить вывод, создать новую беседу и вернуться к предыдущей.", nil
 	case "Что уже можно проверить?":
-		return "Попробуйте переключить тему, свернуть боковую панель и отправить несколько сообщений. Enter отправляет сообщение, Shift + Enter добавляет строку. История хранится до закрытия приложения.", nil
+		return "Отправьте /delay для задержки, /duplicate для повтора фрагмента или /disconnect для обрыва связи. Пока идёт ответ, можно начать второй чат. Enter отправляет сообщение, Shift + Enter добавляет строку.", nil
 	default:
 		return "Сообщение получено локально через Go и Wails. Модель пока не подключена.\n\n" + text, nil
 	}

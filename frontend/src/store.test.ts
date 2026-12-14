@@ -4,7 +4,7 @@ import { send, stop, useChat } from "./store";
 test("ответ и остановка относятся только к исходному чату", async () => {
   const state = useChat.getState();
   state.update(1, (t) => ({ ...t, draft: "Привет" }));
-  const pending = send(1, async () => "Ответ");
+  const pending = send(1, async () => ({ kind: "completed" }));
   state.createThread();
   state.update(2, (t) => ({ ...t, draft: "Другой черновик" }));
   stop(1);
