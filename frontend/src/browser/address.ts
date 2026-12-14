@@ -23,3 +23,19 @@ export function address(input: string) {
     return null;
   }
 }
+
+export function localPreview(text: string) {
+  const clean = text.replace(/\x1b\[[0-9;]*m/g, "");
+  const links = clean.matchAll(
+    /(?:^|[\s(`"'<>])((?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\]):[0-9]{1,5}(?:[/?#][^\s<>"'`)]*)?)(?=$|[\s)<>`"',]|[.!;](?:\s|$))/gi,
+  );
+  for (const [, raw] of links) {
+    const url = address(raw);
+    if (
+      url &&
+      url.port !== "0" &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    )
+      return url.href;
+  }
+}

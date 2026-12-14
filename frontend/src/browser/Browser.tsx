@@ -37,6 +37,7 @@ export type BrowserBridge = {
   }): Promise<Status>;
 };
 type Props = {
+  target?: { url: string };
   profile: string;
   visible: boolean;
   covered: boolean;
@@ -52,7 +53,7 @@ const empty: Status = {
 const hidden = { x: 0, y: 0, width: 0, height: 0, scale: 1 };
 let queue = Promise.resolve();
 
-export function Browser({ profile, visible, covered, onBack }: Props) {
+export function Browser({ profile, visible, covered, onBack, target }: Props) {
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState(empty);
   const [warning, warn] = useState("");
@@ -128,9 +129,20 @@ export function Browser({ profile, visible, covered, onBack }: Props) {
   useEffect(() => {
     if (status.url) setDraft(status.url);
   }, [status.url]);
-  function navigate(action: "open" | "back" | "forward" | "reload") {
+  const opened = useRef<Props["target"]>(undefined);
+  useEffect(() => {
+    if (active && target && target !== opened.current) {
+      opened.current = target;
+      setDraft(target.url);
+      navigate("open", target.url);
+    }
+  }, [active, target]);
+  function navigate(
+    action: "open" | "back" | "forward" | "reload",
+    requested = draft,
+  ) {
     warn("");
-    const url = address(action === "open" ? draft : status.url);
+    const url = address(action === "open" ? requested : status.url);
     if (!url) {
       warn("Введите адрес HTTP или HTTPS без логина и пароля.");
       return;

@@ -1,12 +1,16 @@
+import { stream } from "./stream";
+import { send } from "./store";
 import { useState } from "react";
 import { useChat, type Thread } from "./store";
 import { codexError } from "./stream";
 import { FolderOpen, PackagePlus } from "lucide-react";
 export function ProjectTools({
+  openSite,
   thread,
   disabled,
   lock,
 }: {
+  openSite: (url: string) => void;
   thread: Thread;
   disabled: boolean;
   lock: (value: boolean) => void;
@@ -74,6 +78,12 @@ export function ProjectTools({
           </div>
         </div>
       )}
+      {thread.preview?.error && <p role="alert">{thread.preview.error}</p>}
+      {thread.preview?.url && (
+        <button className="row" onClick={() => openSite(thread.preview!.url!)}>
+          Открыть сайт · {thread.preview.url}
+        </button>
+      )}
       <fieldset className="options" disabled={disabled || loading}>
         <button
           title={thread.folder}
@@ -110,6 +120,11 @@ export function ProjectTools({
         {thread.skills?.length === 0 && (
           <span className="caption">Нет доступных навыков</span>
         )}
+        <button onClick={() => void send(id, stream, true)}>
+          {thread.preview?.launching
+            ? "Проект запускается…"
+            : "Запустить проект через Codex"}
+        </button>
       </fieldset>
     </>
   );

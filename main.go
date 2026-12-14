@@ -32,9 +32,10 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 	emit := func(event app.Event) {
 		<-ready
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
-		if event.ProfileID != "" && startup.NotificationsEnabled() && (event.Kind == "completed" || event.Kind == "failed" || event.Kind == "approval" && event.Text != "") {
-			body := map[string]string{"completed": "Ответ готов", "failed": "Задача завершилась с ошибкой", "approval": "Требуется разрешение"}[event.Kind]
-			_ = runtime.SendNotification(runtimeCtx, runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assist", Body: body + " · " + startup.ProfileName(event.ProfileID)})
+		if event.ProfileID != "" && startup.NotificationsEnabled() {
+			if notice, ok := notification(event, startup.ProfileName); ok {
+				_ = runtime.SendNotification(runtimeCtx, notice)
+			}
 		}
 	}
 	service, closeService := chat.New(emit)
@@ -89,4 +90,22 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 	if err != nil {
 		log.Fatal(err)
 	}
+}
+
+func notification(event app.Event, name func(string) string) (runtime.NotificationOptions, bool) {
+	var body string
+	switch event.Kind {
+	case "completed":
+		body = "Ответ готов"
+	case "failed":
+		body = "Задача завершилась с ошибкой"
+	case "approval":
+		if event.Text != "" {
+			body = "Требуется разрешение"
+		}
+	}
+	if body == "" || event.ProfileID == "" {
+		return runtime.NotificationOptions{}, false
+	}
+	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assist", Body: body + " · " + name(event.ProfileID)}, true
 }

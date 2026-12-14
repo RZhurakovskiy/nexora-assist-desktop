@@ -29,7 +29,7 @@ try {
   await page.goto(app.resolvedUrls.local[0]);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
-  await click("Браузер");
+  await click("Открыть сайт");
   const field = page.getByLabel("Адрес сайта");
   const open = async (url) => {
     await field.fill(url);
@@ -71,7 +71,7 @@ try {
     840,
   );
   await click("К чату");
-  await click("Браузер");
+  await click("Открыть сайт");
   await check(b);
   const denied = page.waitForEvent("console", (m) =>
     m.text().includes("frame-ancestors"),

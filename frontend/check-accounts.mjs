@@ -32,7 +32,23 @@ try {
         receive({ ...req, seq: 2, kind: "completed" });
       }
     };
+    window.launchCount = 0;
+    window.opens = [];
     window.go = {
+      browser: {
+        Service: {
+          Command: async (r) => {
+            if (r.action === "open") {
+              window.opens.push(r.url);
+            }
+            return {
+              url: window.opens.at(-1) || "",
+              error: "",
+              loading: false,
+            };
+          },
+        },
+      },
       codex: {
         Accounts: {
           List: async () => profiles,
@@ -54,6 +70,22 @@ try {
           ),
           Start: async (id, req) => {
             requests.set(id, req);
+            if (req.text.startsWith("Запусти локальный сайт")) {
+              if (req.skill || req.images || !req.project)
+                throw Error("данные черновика попали в запуск");
+              if (++window.launchCount === 1)
+                throw Error("Ошибка запуска сайта");
+              for (const receive of listeners) {
+                receive({
+                  ...req,
+                  kind: "delta",
+                  seq: 1,
+                  text: "Готово http://localhost:5173/app",
+                });
+                receive({ ...req, kind: "completed", seq: 2 });
+              }
+              return;
+            }
             if (req.project)
               for (const receive of listeners)
                 receive({
@@ -94,10 +126,27 @@ try {
   for (let i = 0; i < 10; i++) {
     await picker.selectOption("p" + i);
     await input.fill("Текст " + i);
+    if (i === 0) {
+      await page
+        .locator('input[type="file"]')
+        .setInputFiles({
+          name: "test.png",
+          mimeType: "image/png",
+          buffer: Buffer.from(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDv8OgAAAABJRU5ErkJggg==",
+            "base64",
+          ),
+        });
+      await page.getByLabel("Убрать изображение").waitFor();
+    }
   }
   for (let i = 0; i < 10; i++) {
     await picker.selectOption("p" + i);
     assert.equal(await input.inputValue(), "Текст " + i);
+    assert.equal(
+      await page.getByLabel("Убрать изображение").count(),
+      i === 0 ? 1 : 0,
+    );
   }
   for (const id of ["p0", "p1"]) {
     await picker.selectOption(id);
@@ -134,6 +183,24 @@ try {
   await page.locator("summary").filter({ hasText: "Действия" }).click();
   await page.getByText("Результат команды").waitFor();
   await input.fill("Текст проекта");
+  await click("Открыть сайт");
+  await click("К чату");
+  assert.equal(await page.evaluate(() => window.launchCount), 0);
+  await click("Запустить проект через Codex");
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Ошибка запуска сайта" })
+    .waitFor();
+  assert.equal(await input.inputValue(), "Текст проекта");
+  await click("Запустить проект через Codex");
+  await click("Открыть сайт · http://localhost:5173/app");
+  await page.waitForFunction(() => window.opens.length === 1);
+  assert.deepEqual(await page.evaluate(() => window.opens), [
+    "http://localhost:5173/app",
+  ]);
+  await click("К чату");
+  assert.equal(await input.inputValue(), "Текст проекта");
+  console.log("OK: open site, failed launch, retry, loopback and return");
   await mode.selectOption("chat");
   await page.getByLabel("Обучение").waitFor();
   assert.equal(await input.inputValue(), "Черновик p0");

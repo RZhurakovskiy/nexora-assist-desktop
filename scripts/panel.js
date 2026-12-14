@@ -17,7 +17,10 @@
     const { x, y, width, height } = q(".browser-page").getBoundingClientRect();
     return { x, y, width, height, scale: devicePixelRatio };
   };
-  const command = (action, profile = "demo", url = "") =>
+  const owner =
+    (await window.go.profiles.Startup.Active()) ||
+    (await window.go.codex.Accounts.List())[0].id;
+  const command = (action, profile = owner, url = "") =>
     window.go.browser.Service.Command({
       action,
       profile,
@@ -56,7 +59,14 @@
         " bounds " +
         JSON.stringify(bounds()),
     );
-    q('aside [aria-haspopup="dialog"]').click();
+    const compact = !q("aside");
+    if (compact) {
+      button("Боковая панель").click();
+      await wait(() => q("aside"), "menu");
+    }
+    Array.from(document.querySelectorAll("aside button"))
+      .find((el) => el.textContent.includes("Настройки"))
+      .click();
     await wait(
       async () => q("[role=dialog]") && !(await command("status")).visible,
       "overlay",
@@ -93,6 +103,10 @@
       .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
       .closest("button")
       .click();
+    if (compact) {
+      await wait(() => !q("[role=dialog]"), "dialog closed");
+      button("Скрыть панель").click();
+    }
     await wait(
       async () =>
         !q("[role=dialog]") &&
@@ -120,7 +134,7 @@
     await pause(100);
     if (MISSING_ENGINE) {
       Array.from(document.querySelectorAll("aside button"))
-        .find((el) => el.textContent.includes("Подключить Codex"))
+        .find((el) => el.textContent.includes("Войти через ChatGPT"))
         .click();
       await wait(
         () => q("aside [role=alert]")?.textContent.includes("engine"),

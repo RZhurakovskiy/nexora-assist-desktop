@@ -49,7 +49,7 @@ try {
   await click("Системная");
   await palette("light");
   await click("Закрыть");
-  await click("Браузер");
+  await click("Открыть сайт");
   await page.emulateMedia({ colorScheme: "dark" });
   await palette("dark");
   assert.equal(

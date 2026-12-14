@@ -1,3 +1,4 @@
+import { localPreview } from "./browser/address";
 import type { Source, Connection } from "./stream";
 import { create } from "zustand";
 
@@ -10,6 +11,7 @@ export type Thread = Conversation & {
   skill?: string;
   approval?: { label: string; reason: string; token: string };
   study?: string;
+  preview?: { url?: string; error?: string; launching?: boolean };
   archived?: boolean;
   unread?: boolean;
   model?: string;
@@ -178,10 +180,14 @@ export function stop(id: number) {
   requests.get(id)?.abort();
 }
 
-export async function send(id: number, source: Source) {
+export async function send(id: number, source: Source, launch = false) {
   const { threads, update } = useChat.getState();
   const t = threads.find((item) => item.id === id);
-  const text = t?.draft.trim();
+  if (launch && (!t?.model || t.mode !== "project")) return;
+  const text = launch
+    ? "Запусти локальный сайт текущего проекта. Проверь доступность и верни точный URL с localhost или 127.0.0.1 и портом. Системный браузер не открывай. Если запуск не удался, сообщи причину."
+    : t?.draft.trim();
+  const images = launch ? undefined : t?.images;
   if (!t || !text || t.task?.status === "running") return;
   const controller = new AbortController();
   requests.set(id, controller);
@@ -193,7 +199,7 @@ export async function send(id: number, source: Source) {
   const user: Message = {
     id: task.id + "-user",
     role: "user",
-    images: t.images,
+    images,
     text,
     attachments: [],
   };
@@ -206,8 +212,9 @@ export async function send(id: number, source: Source) {
   const start = [...t.messages, user];
   update(id, (item) => ({
     ...item,
-    draft: "",
-    images: undefined,
+    draft: launch ? item.draft : "",
+    images: launch ? item.images : undefined,
+    preview: launch ? { launching: true } : item.preview,
     task,
     messages: [...start, answer],
   }));
@@ -222,11 +229,11 @@ export async function send(id: number, source: Source) {
         threadId: id,
         taskId: task.id,
         text,
-        skill: t.skill,
+        skill: launch ? undefined : t.skill,
         project: t.mode === "project",
         model: t.model,
         effort: t.effort,
-        images: t.images,
+        images,
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace, action, approval) => {
@@ -258,17 +265,29 @@ export async function send(id: number, source: Source) {
   }
   clearTimeout(frame);
   requests.delete(id);
+  const url = launch ? localPreview(shown) : undefined;
   const error = result.kind === "failed" ? result.error : undefined;
   const status = controller.signal.aborted ? "cancelled" : result.kind;
   if (status === "cancelled") shown += " [Вывод остановлен]";
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
     ...item,
+    preview: launch
+      ? status === "completed" && url
+        ? { url }
+        : {
+            error:
+              status === "cancelled"
+                ? "Запуск отменён"
+                : error?.message ||
+                  "Codex не вернул локальный адрес. Проверьте ответ.",
+          }
+      : item.preview,
     images:
-      status === "failed" && !item.draft && !item.images?.length
+      !launch && status === "failed" && !item.draft && !item.images?.length
         ? t.images
         : item.images,
-    draft: status === "failed" && !item.draft ? t.draft : item.draft,
+    draft: !launch && status === "failed" && !item.draft ? t.draft : item.draft,
     approval: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },

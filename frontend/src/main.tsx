@@ -55,6 +55,7 @@ function App({
     ? all.filter((t) => t.profileId === owner)
     : all;
   const busy = thread.task?.status === "running";
+  const [target, setTarget] = useState<{ url: string }>();
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
   const [compact, setCompact] = useState(window.innerWidth < 960);
@@ -90,7 +91,9 @@ function App({
   function setLimit(value?: number) {
     setLimits((current) => ({ ...current, [owner]: value }));
   }
-  const remote = thread.model ? thread : threads.find((t) => t.model);
+  const remote = thread.model
+    ? thread
+    : threads.find((t) => t.model && !t.archived);
   const accounts = window.go?.codex?.Accounts;
   const previousModes = useRef(new Map<string, number>());
   async function changeMode() {
@@ -101,8 +104,10 @@ function App({
     const other =
       threads.find(
         (t) =>
-          t.mode === mode && t.id === previousModes.current.get(owner + mode),
-      ) ?? threads.find((t) => t.model && t.mode === mode);
+          !t.archived &&
+          t.mode === mode &&
+          t.id === previousModes.current.get(owner + mode),
+      ) ?? threads.find((t) => !t.archived && t.model && t.mode === mode);
     const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
     setPending(true);
     try {
@@ -503,14 +508,18 @@ function App({
             {!browsing && (
               <button
                 className="browser-launch ml-auto"
-                onClick={() => browse(true)}
+                onClick={() => {
+                  setTarget(undefined);
+                  browse(true);
+                }}
               >
                 <Globe />
-                Браузер
+                Открыть сайт
               </button>
             )}
           </header>
           <Browser
+            target={target}
             key={thread.profileId}
             profile={thread.profileId}
             visible={browsing}
@@ -607,6 +616,10 @@ function App({
               <footer className="content py-4">
                 {thread.mode === "project" && accounts && (
                   <ProjectTools
+                    openSite={(url) => {
+                      setTarget({ url });
+                      browse(true);
+                    }}
                     key={active}
                     thread={thread}
                     disabled={pending || working}
