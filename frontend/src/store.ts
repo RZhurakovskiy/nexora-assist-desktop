@@ -1,11 +1,14 @@
 import { create } from "zustand";
 
-type Thread = { id: number; draft: string; messages: string[]; busy: boolean };
+import type { Conversation, Message, Task } from "./shared/contracts";
+
+type Thread = Conversation & { draft: string; task?: Task };
+let nextTask = 0;
 const empty = (id: number): Thread => ({
   id,
   draft: "",
   messages: [],
-  busy: false,
+  profileId: "demo",
 });
 
 type State = {
@@ -44,17 +47,35 @@ export async function send(
   const { threads, update } = useChat.getState();
   const t = threads.find((item) => item.id === id);
   const text = t?.draft.trim();
-  if (!t || !text || t.busy) return;
+  if (!t || !text || t.task?.status === "running") return;
   const controller = new AbortController();
   requests.set(id, controller);
-  const start = [...t.messages, text];
+  const task: Task = {
+    id: String(++nextTask),
+    threadId: id,
+    status: "running",
+  };
+  const user: Message = {
+    id: task.id + "-user",
+    role: "user",
+    text,
+    attachments: [],
+  };
+  const answer: Message = {
+    id: task.id + "-reply",
+    role: "assistant",
+    text: "",
+    attachments: [],
+  };
+  const start = [...t.messages, user];
   update(id, (item) => ({
     ...item,
     draft: "",
-    busy: true,
-    messages: [...start, ""],
+    task,
+    messages: [...start, answer],
   }));
   let shown = "";
+  let error: Task["error"];
   try {
     const result = Array.from(await reply(text));
     const step = Math.max(4, Math.ceil(result.length / 80));
@@ -64,17 +85,29 @@ export async function send(
       i += step
     ) {
       shown += result.slice(i, i + step).join("");
-      update(id, (item) => ({ ...item, messages: [...start, shown] }));
+      update(id, (item) => ({
+        ...item,
+        messages: [...start, { ...answer, text: shown }],
+      }));
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   } catch {
     shown = "Не удалось получить ответ от приложения. Проверьте запуск Wails.";
+    error = { code: "unavailable", message: shown };
   } finally {
     if (controller.signal.aborted) shown += " [Вывод остановлен]";
     update(id, (item) => ({
       ...item,
-      busy: false,
-      messages: [...start, shown],
+      task: {
+        ...task,
+        error,
+        status: controller.signal.aborted
+          ? "cancelled"
+          : error
+            ? "failed"
+            : "completed",
+      },
+      messages: [...start, { ...answer, text: shown }],
     }));
     requests.delete(id);
   }

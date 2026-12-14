@@ -70,6 +70,7 @@ wails build -clean -s -tags webkit2_41
 | Путь | Назначение |
 |---|---|
 | `main.go`, `wails.json` | Окно приложения, подключение Go и параметры Wails |
+| `internal/app/contracts.go`, `frontend/src/shared/contracts.ts` | Данные интерфейса без путей профиля, секретов и полей транспорта |
 | `internal/chat` | Локальный сервис ответов и тесты |
 | `frontend/src/main.tsx` | Компоненты React, диалог Radix UI, иконки Lucide, анимация Motion |
 | `frontend/src/store.ts` | Состояние чатов на Zustand и остановка вывода |

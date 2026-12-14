@@ -1,0 +1,46 @@
+// Package app содержит только данные, доступные интерфейсу через Wails.
+package app
+
+type Profile struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+type Conversation struct {
+	ID        int       `json:"id"`
+	ProfileID string    `json:"profileId"`
+	Messages  []Message `json:"messages"`
+}
+
+type Attachment struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	MIMEType string `json:"mimeType"`
+	Size     int64  `json:"size"`
+}
+
+type Message struct {
+	ID          string       `json:"id"`
+	Role        string       `json:"role"`
+	Text        string       `json:"text"`
+	Attachments []Attachment `json:"attachments"`
+}
+
+type Task struct {
+	ID       string     `json:"id"`
+	ThreadID int        `json:"threadId"`
+	Status   string     `json:"status"`
+	Error    *ChatError `json:"error,omitempty"`
+}
+
+type Permission struct {
+	ID          string `json:"id"`
+	TaskID      string `json:"taskId"`
+	Description string `json:"description"`
+	Decision    string `json:"decision"`
+}
+
+type ChatError struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}

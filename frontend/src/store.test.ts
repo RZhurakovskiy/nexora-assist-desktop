@@ -12,6 +12,7 @@ test("ответ и остановка относятся только к исх
   const [next, old] = useChat.getState().threads;
   expect(next.draft).toBe("Другой черновик");
   expect(next.messages).toEqual([]);
-  expect(old.messages[1]).toContain("остановлен");
-  expect(old.busy).toBe(false);
+  expect(old.messages[1].text).toContain("остановлен");
+  expect(old.task?.status).toBe("cancelled");
+  expect(old.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
 });

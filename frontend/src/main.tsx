@@ -36,6 +36,7 @@ async function reply(text: string) {
 function App() {
   const { active, threads, update, select, createThread } = useChat();
   const thread = threads.find((t) => t.id === active)!;
+  const busy = thread.task?.status === "running";
   const [collapsed, collapse] = useState(false);
   const { theme, light, choose } = useTheme();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -78,7 +79,7 @@ function App() {
                 >
                   <MessageSquare />
                   <span className="truncate">
-                    {t.messages[0] || "Новый чат"}
+                    {t.messages[0]?.text || "Новый чат"}
                   </span>
                 </button>
               ))}
@@ -137,7 +138,7 @@ function App() {
               <PanelLeft />
             </button>
             <strong className="truncate">
-              {thread.messages[0] || "Новый чат"}
+              {thread.messages[0]?.text || "Новый чат"}
             </strong>
             <span className="caption ml-auto flex shrink-0 items-center gap-2">
               <Laptop />
@@ -184,14 +185,20 @@ function App() {
               </motion.div>
             ) : (
               <div className="content space-y-6 py-6">
-                {thread.messages.map((message, i) => (
+                {thread.messages.map((message) => (
                   <div
-                    key={i}
-                    className={i % 2 ? "flex items-start gap-3" : "user"}
+                    key={message.id}
+                    className={
+                      message.role === "assistant"
+                        ? "flex items-start gap-3"
+                        : "user"
+                    }
                   >
-                    {i % 2 === 1 && <img src={spark} alt="Nexora" width="26" />}
+                    {message.role === "assistant" && (
+                      <img src={spark} alt="Nexora" width="26" />
+                    )}
                     <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-                      {message || "…"}
+                      {message.text || "…"}
                     </p>
                   </div>
                 ))}
@@ -223,11 +230,11 @@ function App() {
               />
               <button
                 className="send icon"
-                disabled={!thread.busy && !thread.draft.trim()}
-                aria-label={thread.busy ? "Остановить" : "Отправить"}
-                onClick={() => (thread.busy ? stop(active) : submit())}
+                disabled={!busy && !thread.draft.trim()}
+                aria-label={busy ? "Остановить" : "Отправить"}
+                onClick={() => (busy ? stop(active) : submit())}
               >
-                {thread.busy ? <Square /> : <ArrowUp />}
+                {busy ? <Square /> : <ArrowUp />}
               </button>
             </div>
             <p className="caption mt-2 text-center">
