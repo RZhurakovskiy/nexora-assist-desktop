@@ -317,3 +317,50 @@ textarea::placeholder {
     --speed: 0ms;
   }
 }
+
+/* Рамка, изменение размера и системные кнопки принадлежат ОС. */
+header {
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+}
+textarea {
+  min-width: 0;
+}
+.modal {
+  max-height: 96dvh;
+  overflow: auto;
+}
+@media (width < 960px) {
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 2;
+    max-width: 90vw;
+    overflow: auto;
+  }
+  aside nav {
+    min-height: 5rem;
+  }
+  .scrim {
+    z-index: 1;
+  }
+  .modal,
+  [data-radix-portal] {
+    z-index: 4;
+  }
+  .scrim[data-state] {
+    z-index: 3;
+  }
+}
+@media (height < 500px) {
+  .shell header,
+  footer.content {
+    padding-block: var(--unit);
+  }
+  .composer {
+    padding: var(--unit);
+  }
+  footer .caption {
+    display: none;
+  }
+}

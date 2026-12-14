@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+import { preview } from "vite";
+
+const app = await preview({ preview: { host: "127.0.0.1", port: 0 } });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME_PATH,
+});
+try {
+  for (const [w, h] of [
+    [840, 540],
+    [1110, 740],
+    [1920, 1080],
+  ])
+    for (const scale of [1, 1.25, 1.5, 2]) {
+      const width = Math.floor(w / scale),
+        height = Math.floor(h / scale);
+      const page = await browser.newPage({
+        viewport: { width, height },
+        deviceScaleFactor: scale,
+      });
+      page.setDefaultTimeout(3000);
+      await page.goto(app.resolvedUrls.local[0]);
+      await page.waitForSelector("textarea");
+      const fits = () =>
+        page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <= innerWidth &&
+            document.querySelector("textarea").getBoundingClientRect().bottom <=
+              innerHeight,
+        );
+      assert.ok(await fits(), [w, h, scale].join("/"));
+      if (width < 960) await page.locator("header button").first().click();
+      await page.locator(".new").click();
+      assert.ok(await fits());
+      await page.close();
+    }
+  console.log("12 layouts OK");
+} finally {
+  await browser.close();
+  await app.close();
+}

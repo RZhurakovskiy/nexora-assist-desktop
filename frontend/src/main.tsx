@@ -35,7 +35,30 @@ function App({ initialTheme }: { initialTheme: string }) {
   const busy = thread.task?.status === "running";
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
-  const [collapsed, collapse] = useState(false);
+  const [compact, setCompact] = useState(window.innerWidth < 960);
+  const [collapsed, collapse] = useState(window.innerWidth < 960);
+  const drawer = compact && !collapsed;
+  useEffect(() => {
+    const query = matchMedia("(width < 960px)");
+    function resize() {
+      setCompact(query.matches);
+      collapse(query.matches);
+    }
+    function key(e: KeyboardEvent) {
+      if (covered) return;
+      if (e.key === "Escape" && query.matches) collapse(true);
+      if (e.ctrlKey && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        collapse((v) => !v);
+      }
+    }
+    query.addEventListener("change", resize);
+    window.addEventListener("keydown", key);
+    return () => {
+      query.removeEventListener("change", resize);
+      window.removeEventListener("keydown", key);
+    };
+  }, [covered]);
   const codex = window.go?.codex?.Bridge;
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
@@ -92,13 +115,30 @@ function App({ initialTheme }: { initialTheme: string }) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="shell flex h-dvh">
+        {drawer && (
+          <button
+            className="scrim fixed inset-0"
+            aria-label="Закрыть меню"
+            onClick={() => collapse(true)}
+          />
+        )}
         {!collapsed && (
-          <aside className="flex flex-col gap-4 p-4">
+          <aside id="sidebar" className="flex flex-col gap-4 p-4">
             <div className="brand flex items-center gap-2 px-2 py-1">
               <img src={spark} alt="" />
               <span>
                 Nexora <b>Assist</b>
               </span>
+              {compact && (
+                <button
+                  className="icon ml-auto"
+                  autoFocus
+                  aria-label="Скрыть панель"
+                  onClick={() => collapse(true)}
+                >
+                  <X />
+                </button>
+              )}
             </div>
             <button
               className="new row"
@@ -106,6 +146,7 @@ function App({ initialTheme }: { initialTheme: string }) {
               onClick={() => {
                 browse(false);
                 createThread();
+                if (compact) collapse(true);
               }}
             >
               <SquarePen />
@@ -121,6 +162,7 @@ function App({ initialTheme }: { initialTheme: string }) {
                   onClick={() => {
                     browse(false);
                     select(t.id);
+                    if (compact) collapse(true);
                   }}
                 >
                   <MessageSquare />
@@ -229,11 +271,13 @@ function App({ initialTheme }: { initialTheme: string }) {
             </Dialog.Root>
           </aside>
         )}
-        <main className="flex min-w-0 flex-1 flex-col">
+        <main inert={drawer} className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center gap-3 px-5 py-3">
             <button
               className="icon"
               aria-label="Боковая панель"
+              aria-expanded={!collapsed}
+              title="Боковая панель (Ctrl+B)"
               onClick={() => collapse(!collapsed)}
             >
               <PanelLeft />
@@ -255,7 +299,7 @@ function App({ initialTheme }: { initialTheme: string }) {
             key={thread.profileId}
             profile={thread.profileId}
             visible={browsing}
-            covered={covered}
+            covered={covered || drawer}
             onBack={() => browse(false)}
           />
           {!browsing && (
