@@ -1,0 +1,86 @@
+{
+  "mute_notifications": true,
+  "notes": [
+    "пример заметки"
+  ],
+  "font": "mono",
+  "appearance": "dark",
+  "hide_emoji": true,
+  "show_country": false,
+  "profiles": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "email": "",
+      "plan": "",
+      "workspace": "",
+      "owner": "",
+      "project": null,
+      "label": "Тест",
+      "chat": false,
+      "study": "off",
+      "modes": [
+        {
+          "thread": "",
+          "model": null,
+          "effort": ""
+        },
+        {
+          "thread": "",
+          "model": null,
+          "effort": ""
+        }
+      ],
+      "assistant": null,
+      "dots": [],
+      "assistant_mode": {
+        "thread": "",
+        "model": null,
+        "effort": ""
+      },
+      "instructions": ""
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "",
+      "plan": "",
+      "workspace": "",
+      "owner": "",
+      "project": "/offline/project",
+      "label": "Второй",
+      "chat": true,
+      "study": "recall",
+      "modes": [
+        {
+          "thread": "a",
+          "model": "model-a",
+          "effort": "high"
+        },
+        {
+          "thread": "",
+          "model": null,
+          "effort": ""
+        }
+      ],
+      "assistant": "00000000-0000-0000-0000-000000000000",
+      "dots": [
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "name": "Тест",
+          "role": "роль",
+          "mode": {
+            "thread": "b",
+            "model": null,
+            "effort": ""
+          }
+        }
+      ],
+      "assistant_mode": {
+        "thread": "",
+        "model": "model-b",
+        "effort": ""
+      },
+      "instructions": "пример"
+    }
+  ],
+  "active": "11111111-1111-4111-8111-111111111111"
+}
