@@ -38,8 +38,13 @@ jobs:
       - name: Системные зависимости Linux
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+          # Для GTK и WebKitGTK достаточно штатных репозиториев Ubuntu.
+          ubuntu_sources=(
+            -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources
+            -o Dir::Etc::sourceparts=-
+          )
+          sudo apt-get "${ubuntu_sources[@]}" update
+          sudo apt-get "${ubuntu_sources[@]}" install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Установка Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
       - name: Установка зависимостей интерфейса
