@@ -41,6 +41,17 @@ func (c *Client) Thread(ctx context.Context, dir, id, model string) (string, err
 	return c.thread(ctx, dir, id, model, false)
 }
 func (c *Client) thread(ctx context.Context, dir, id, model string, project bool) (string, error) {
+	method, p := threadParams(dir, id, model, project)
+	var res struct{ Thread Thread }
+	if err := c.call(ctx, method, p, &res); err != nil {
+		return "", err
+	}
+	if res.Thread.ID == "" || id != "" && id != res.Thread.ID {
+		return "", ErrRequest
+	}
+	return res.Thread.ID, nil
+}
+func threadParams(dir, id, model string, project bool) (string, params) {
 	method := "thread/start"
 	p := params{"sandbox": "read-only", "approvalPolicy": "never",
 		"baseInstructions": "Reply directly in the user's language. Do not use tools, inspect the environment or change files.",
@@ -62,14 +73,7 @@ func (c *Client) thread(ctx context.Context, dir, id, model string, project bool
 	if model != "" {
 		p["model"] = model
 	}
-	var res struct{ Thread Thread }
-	if err := c.call(ctx, method, p, &res); err != nil {
-		return "", err
-	}
-	if res.Thread.ID == "" || id != "" && id != res.Thread.ID {
-		return "", ErrRequest
-	}
-	return res.Thread.ID, nil
+	return method, p
 }
 func (c *Client) Threads(ctx context.Context, cursor string) (ThreadPage, error) {
 	p := params{"sortKey": "updated_at", "limit": 30, "currentAccountOnly": true, "sourceKinds": []string{"appServer", "vscode", "cli"}}

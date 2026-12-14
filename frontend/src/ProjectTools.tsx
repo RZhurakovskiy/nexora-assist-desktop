@@ -59,7 +59,7 @@ export function ProjectTools({
       {error && <p role="alert">{error}</p>}
       {approval && (
         <div className="permission" role="alert">
-          <strong>Разрешить действие?</strong>
+          <strong>Разрешить действие один раз?</strong>
           <pre className="whitespace-pre-wrap wrap-anywhere">
             {approval.label}
           </pre>

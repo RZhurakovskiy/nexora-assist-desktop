@@ -98,6 +98,7 @@ func (b *Bridge) enter(task string) (context.Context, error) {
 }
 func (b *Bridge) release() {
 	b.mu.Lock()
+	b.approval = nil
 	defer b.mu.Unlock()
 	b.cancel()
 	b.cancel = nil
@@ -125,9 +126,9 @@ func (b *Bridge) attach(c *Client) {
 	b.historyMu.Unlock()
 }
 func (b *Bridge) disconnect() {
-	b.mu.Lock()
 	b.historyMu.Lock()
 	defer b.historyMu.Unlock()
+	b.mu.Lock()
 	b.reader = nil
 	b.sources = nil
 	b.screenshotDir = ""

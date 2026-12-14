@@ -39,13 +39,13 @@ func (a *Accounts) Decide(owner, task, token string, allow bool) error {
 }
 func (b *Bridge) approve(ctx context.Context, done <-chan struct{}, r envelope, id, turn string, emit func(Update)) bool {
 	var p struct{ ThreadID, TurnID, Command, Cwd, Reason, GrantRoot string }
-	if !b.profile.ProjectMode || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
+	if id == "" || turn == "" || !b.profile.ProjectMode || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
 		return false
 	}
 	var label string
 	switch r.Method {
 	case commandApproval:
-		if p.Command == "" {
+		if strings.TrimSpace(p.Command) == "" || p.Cwd == "" {
 			return false
 		}
 		label = "Команда в " + p.Cwd + "\n" + p.Command

@@ -82,8 +82,6 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 	if _, err = b.authorize(ctx, b.client, b.identity()); err != nil {
 		return State{}, err
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	b.historyMu.Lock()
 	defer b.historyMu.Unlock()
 	p := b.profile
@@ -117,7 +115,9 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 		return State{}, errSave
 	}
 	b.profile.Toggle()
+	b.mu.Lock()
 	b.screenshotDir = b.workdir()
+	b.mu.Unlock()
 	b.skills = nil
 	b.model = model
 	b.threads, b.parked = b.parked, b.threads
