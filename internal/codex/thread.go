@@ -17,6 +17,10 @@ type ThreadPage struct {
 	NextCursor string   `json:"nextCursor"`
 }
 type Item struct {
+	Command          string
+	AggregatedOutput string
+	Changes          []struct{ Path, Diff string }
+
 	ID      string                        `json:"id"`
 	Type    string                        `json:"type"`
 	Text    string                        `json:"text"`
@@ -41,14 +45,17 @@ func (c *Client) thread(ctx context.Context, dir, id, model string, project bool
 	p := params{"sandbox": "read-only", "approvalPolicy": "never",
 		"baseInstructions": "Reply directly in the user's language. Do not use tools, inspect the environment or change files.",
 		"config":           params{"web_search": "disabled", "include_environment_context": false, "features": params{"shell_tool": false, "unified_exec": false, "code_mode": false, "multi_agent": false, "apply_patch_freeform": false}}}
+	if project {
+		p = params{"sandbox": "workspace-write", "approvalPolicy": "on-request", "cwd": dir}
+	}
 	if id != "" {
 		method = "thread/resume"
 		p["threadId"] = id
 		p["excludeTurns"] = true
 	} else {
 		p["cwd"] = dir
-		p["environments"] = []string{}
 		if !project {
+			p["environments"] = []string{}
 			p["threadSource"] = "nexora_chat"
 		}
 	}
@@ -89,9 +96,9 @@ func input(text string) []params {
 	return []params{{"type": "text", "text": text, "text_elements": []string{}}}
 }
 func (c *Client) Begin(ctx context.Context, id, text, model string) (string, error) {
-	return c.begin(ctx, id, text, model, "", nil)
+	return c.startTurn(ctx, id, text, model, "", nil, nil, projectOptions{})
 }
-func (c *Client) begin(ctx context.Context, id, text, model, effort string, images []string, extra ...string) (string, error) {
+func (c *Client) startTurn(ctx context.Context, id, text, model, effort string, images []string, extra []string, project projectOptions) (string, error) {
 	parts := input(text)
 	for _, part := range extra {
 		parts = append(parts, input(part)...)
@@ -99,7 +106,7 @@ func (c *Client) begin(ctx context.Context, id, text, model, effort string, imag
 	for _, url := range images {
 		parts = append(parts, params{"type": "image", "url": url})
 	}
-	p := params{"threadId": id, "input": parts, "approvalPolicy": "never", "environments": []string{}, "sandboxPolicy": params{"type": "readOnly", "networkAccess": false}}
+	p := project.turnParams(id, parts)
 	if model != "" {
 		p["model"] = model
 	}
@@ -125,6 +132,9 @@ func (c *Client) Interrupt(ctx context.Context, id, turn string) error {
 type Update struct{ Kind, Text string }
 
 func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update)) error {
+	return c.stream(ctx, id, turn, nil, emit)
+}
+func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit func(Update)) error {
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
 	seen := map[string]bool{}
@@ -144,6 +154,11 @@ func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update))
 			return context.Canceled
 		case <-c.done:
 			return ErrDisconnected
+		case r := <-c.requests:
+			allow := b != nil && b.approve(ctx, c.done, r, id, turn, emit)
+			if err := c.send(context.Background(), decision(r.ID, allow)); err != nil {
+				return err
+			}
 		case e := <-c.events:
 			var p struct {
 				ThreadID, TurnID, ItemID, Delta string
@@ -188,7 +203,7 @@ func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update))
 						emit(Update{"delta", p.Item.Text})
 					}
 				} else if strings.TrimSpace(p.Item.Type) != "" {
-					emit(Update{"action", p.Item.Type})
+					emit(Update{"action", actionText(p.Item)})
 				}
 			}
 		}

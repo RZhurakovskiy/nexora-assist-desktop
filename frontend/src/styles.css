@@ -505,3 +505,16 @@ summary {
   color: var(--text);
   padding: var(--unit);
 }
+
+.permission {
+  background: var(--side);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem;
+  max-height: 30dvh;
+  overflow: auto;
+}
+footer.content {
+  max-height: 65dvh;
+  overflow: auto;
+}

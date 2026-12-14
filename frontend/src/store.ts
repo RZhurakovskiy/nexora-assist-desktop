@@ -5,6 +5,10 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  folder?: string;
+  skills?: string[];
+  skill?: string;
+  approval?: { label: string; reason: string; token: string };
   study?: string;
   archived?: boolean;
   unread?: boolean;
@@ -150,6 +154,8 @@ export const useChat = create<State>((set, get) => ({
             ...empty(active),
             profileId: parent.profileId,
             mode: parent.mode,
+            folder: parent.folder,
+            skills: parent.skills,
             study: parent.study,
             model: parent.model,
             models: parent.models,
@@ -216,13 +222,21 @@ export async function send(id: number, source: Source) {
         threadId: id,
         taskId: task.id,
         text,
+        skill: t.skill,
         project: t.mode === "project",
         model: t.model,
         effort: t.effort,
         images: t.images,
         profileId: t.model ? t.profileId : undefined,
       },
-      (chunk, replace, action) => {
+      (chunk, replace, action, approval) => {
+        if (approval) {
+          update(id, (t) => ({
+            ...t,
+            approval: chunk ? JSON.parse(chunk) : undefined,
+          }));
+          return;
+        }
         if (action) actions = [...actions, chunk];
         else shown = replace ? chunk : shown + chunk;
         frame ??= setTimeout(() => {
@@ -255,6 +269,7 @@ export async function send(id: number, source: Source) {
         ? t.images
         : item.images,
     draft: status === "failed" && !item.draft ? t.draft : item.draft,
+    approval: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),

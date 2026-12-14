@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { useChat, type Thread } from "./store";
+import { codexError } from "./stream";
+import { FolderOpen, PackagePlus } from "lucide-react";
+export function ProjectTools({
+  thread,
+  disabled,
+  lock,
+}: {
+  thread: Thread;
+  disabled: boolean;
+  lock: (value: boolean) => void;
+}) {
+  const accounts = window.go!.codex!.Accounts!;
+  const { profileId, approval, id, task } = thread;
+  const [error, warn] = useState("");
+  const [loading, set] = useState(false);
+  const { threads, update, createThread } = useChat();
+  async function run(action: string) {
+    if (disabled || loading || !accounts.Project) return;
+    lock(true);
+    set(true);
+    warn("");
+    try {
+      const info = await accounts.Project(profileId, action);
+      if (info.changed) {
+        for (const item of threads)
+          if (item.profileId === profileId && item.mode === "project")
+            update(item.id, (t) => ({ ...t, archived: true }));
+        createThread();
+      }
+      const target = info.changed ? useChat.getState().active : id;
+      update(target, (t) => ({
+        ...t,
+        folder: info.folder,
+        skills: info.skills,
+        skill: info.skills.includes(t.skill ?? "") ? t.skill : undefined,
+      }));
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      lock(false);
+      set(false);
+    }
+  }
+  async function decide(allow: boolean) {
+    if (!task || !approval || loading) return;
+    set(true);
+    try {
+      await accounts.Decide(profileId, task.id, approval.token, allow);
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      set(false);
+    }
+  }
+  return (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {approval && (
+        <div className="permission" role="alert">
+          <strong>Разрешить действие?</strong>
+          <pre className="whitespace-pre-wrap wrap-anywhere">
+            {approval.label}
+          </pre>
+          <p>{approval.reason}</p>
+          <div className="options">
+            <button disabled={loading} onClick={() => void decide(false)}>
+              Отклонить
+            </button>
+            <button disabled={loading} onClick={() => void decide(true)}>
+              Разрешить один раз
+            </button>
+          </div>
+        </div>
+      )}
+      <fieldset className="options" disabled={disabled || loading}>
+        <button
+          title={thread.folder}
+          className="flex items-center gap-2"
+          onClick={() => void run("choose")}
+        >
+          <FolderOpen />
+          <span className="truncate">
+            {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
+          </span>
+        </button>
+        <button onClick={() => void run("list")}>Навыки</button>
+        <button
+          title="Установить локальный навык"
+          aria-label="Установить локальный навык"
+          onClick={() => void run("install")}
+        >
+          <PackagePlus />
+        </button>
+        {!!thread.skills?.length && (
+          <select
+            aria-label="Навык"
+            value={thread.skill ?? ""}
+            onChange={(e) =>
+              update(id, (t) => ({ ...t, skill: e.target.value }))
+            }
+          >
+            <option value="">Без навыка</option>
+            {thread.skills.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        )}
+        {thread.skills?.length === 0 && (
+          <span className="caption">Нет доступных навыков</span>
+        )}
+      </fieldset>
+    </>
+  );
+}

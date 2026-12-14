@@ -9,6 +9,7 @@ import (
 
 // Accounts направляет вызов в процесс владельца даже после смены профиля в окне.
 type Accounts struct {
+	pick     func(string) (string, error)
 	mu       sync.Mutex
 	closed   bool
 	startup  *profiles.Startup
@@ -19,8 +20,11 @@ type Accounts struct {
 	stops    []func()
 }
 
-func NewAccounts(start *profiles.Startup, open func(string) error, emit func(app.Event)) (*Accounts, func()) {
+func NewAccounts(start *profiles.Startup, open func(string) error, emit func(app.Event), pick ...func(string) (string, error)) (*Accounts, func()) {
 	a := &Accounts{startup: start, open: open, emit: emit, sessions: make(map[string]*Bridge)}
+	if len(pick) > 0 {
+		a.pick = pick[0]
+	}
 	return a, func() {
 		a.mu.Lock()
 		a.closed = true

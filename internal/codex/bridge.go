@@ -32,6 +32,8 @@ type State struct {
 
 // Операция владеет состоянием профиля до release. Остановка доступна параллельно.
 type Bridge struct {
+	approval      *grant
+	skills        map[string]string
 	historyMu     sync.Mutex
 	reader        *Client
 	sources       []profiles.ChatProfile
@@ -113,6 +115,9 @@ func (b *Bridge) attach(c *Client) {
 	b.client = c
 	b.mu.Lock()
 	b.screenshotDir = b.cfg.Directory
+	if b.profile.ProjectMode {
+		b.screenshotDir = b.profile.Project
+	}
 	b.mu.Unlock()
 	b.historyMu.Lock()
 	b.reader = c
@@ -206,7 +211,7 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		last = current
 	}
 	if last != "" {
-		if _, err = c.Thread(ctx, b.cfg.Directory, last, b.model); err != nil {
+		if _, err = c.thread(ctx, b.workdir(), last, b.model, b.profile.ProjectMode); err != nil {
 			return State{}, err
 		}
 		page, err := c.History(ctx, last, "")
@@ -238,6 +243,7 @@ func (b *Bridge) Logout() error {
 		return err
 	}
 	b.disconnect()
+	b.skills = nil
 	b.parked = nil
 	b.threads = map[int]string{}
 	return nil
@@ -358,7 +364,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		}
 		return err
 	}
-	if req.Project != b.profile.ProjectMode {
+	if req.Project != b.profile.ProjectMode || (!req.Project && req.Skill != "") {
 		return ErrRequest
 	}
 	if req.Model != "" {
@@ -372,6 +378,12 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	dir := b.cfg.Directory
 	if req.Project {
 		dir = b.profile.Project
+		if !validFolder(dir) {
+			return errFolder
+		}
+		if req.Skill != "" && b.skills[req.Skill] == "" {
+			return ErrRequest
+		}
 	}
 	id, err := c.thread(ctx, dir, e.ConversationID, b.model, req.Project)
 	if err != nil {
@@ -394,13 +406,15 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		return ctx.Err()
 	}
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
-	e.TurnID, err = c.begin(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions()...)
+	c.project.Store(req.Project)
+	defer c.project.Store(false)
+	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
 	if err == nil {
 		turn := e.TurnID
 		b.mu.Lock()
 		b.steer = func(text string) error { return c.Steer(ctx, id, turn, text) }
 		b.mu.Unlock()
-		err = c.Stream(ctx, id, e.TurnID, func(u Update) {
+		err = c.stream(ctx, id, turn, b, func(u Update) {
 			e.Kind = u.Kind
 			e.Text = u.Text
 			b.emit(*e)
@@ -434,7 +448,7 @@ func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
 	if e.ConversationID == "" {
 		return ErrDisconnected
 	}
-	if _, err = c.Thread(ctx, b.cfg.Directory, e.ConversationID, b.model); err != nil {
+	if _, err = c.thread(ctx, b.workdir(), e.ConversationID, b.model, b.profile.ProjectMode); err != nil {
 		return err
 	}
 	page, err := c.History(ctx, e.ConversationID, "")

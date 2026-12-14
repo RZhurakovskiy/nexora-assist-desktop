@@ -32,13 +32,24 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 	emit := func(event app.Event) {
 		<-ready
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
+		if event.ProfileID != "" && startup.NotificationsEnabled() && (event.Kind == "completed" || event.Kind == "failed" || event.Kind == "approval" && event.Text != "") {
+			body := map[string]string{"completed": "Ответ готов", "failed": "Задача завершилась с ошибкой", "approval": "Требуется разрешение"}[event.Kind]
+			_ = runtime.SendNotification(runtimeCtx, runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assist", Body: body + " · " + startup.ProfileName(event.ProfileID)})
+		}
 	}
 	service, closeService := chat.New(emit)
 	bridge, closeBridge := codex.NewAccounts(startup, func(url string) error {
 		<-ready
 		runtime.BrowserOpenURL(runtimeCtx, url)
 		return nil
-	}, emit)
+	}, emit, func(action string) (string, error) {
+		<-ready
+		title := "Выберите папку проекта"
+		if action == "install" {
+			title = "Выберите папку проверенного навыка с SKILL.md"
+		}
+		return runtime.OpenDirectoryDialog(runtimeCtx, runtime.OpenDialogOptions{Title: title})
+	})
 	err := wails.Run(&options.App{
 		OnDomReady: func(ctx context.Context) {
 			<-ready
@@ -50,6 +61,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 				runtime.Quit(ctx)
 				return
 			}
+			_ = runtime.InitializeNotifications(ctx)
 			if readyDOM != nil {
 				readyDOM(ctx)
 			}
@@ -63,6 +75,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			<-ready
 			closeBridge()
 			closeService()
+			runtime.CleanupNotifications(runtimeCtx)
 			if release != nil {
 				release()
 			}

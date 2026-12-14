@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -47,6 +48,8 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
+	project  atomic.Bool
+	requests chan envelope
 	p        *process
 	mu       sync.Mutex
 	serial   uint64
@@ -63,7 +66,7 @@ func connect(cfg Config) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &Client{p: p, pending: make(map[uint64]chan envelope), outgoing: make(chan params, 32), events: make(chan notification, 1024), done: make(chan struct{})}
+	c := &Client{requests: make(chan envelope, 32), p: p, pending: make(map[uint64]chan envelope), outgoing: make(chan params, 32), events: make(chan notification, 1024), done: make(chan struct{})}
 	c.wg.Add(3)
 	go func() { defer c.wg.Done(); defer c.stop(); c.read() }()
 	go func() { defer c.wg.Done(); defer c.stop(); c.write() }()
@@ -95,6 +98,21 @@ func (c *Client) read() {
 		}
 		if msg.Method != "" {
 			if len(msg.ID) > 0 {
+				if msg.Method == commandApproval || msg.Method == fileApproval {
+					if c.project.Load() {
+						select {
+						case c.requests <- msg:
+							continue
+						default:
+						}
+					}
+					select {
+					case c.outgoing <- decision(msg.ID, false):
+						continue
+					default:
+						return
+					}
+				}
 				// Обычный чат не предоставляет действий на компьютере.
 				select {
 				case c.outgoing <- params{"id": msg.ID, "error": params{"code": -32601, "message": "Unsupported request"}}:

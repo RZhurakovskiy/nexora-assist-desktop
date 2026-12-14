@@ -1,6 +1,7 @@
 import type { ChatError, Message } from "./shared/contracts";
 
 type Request = {
+  skill?: string;
   project?: boolean;
   model?: string;
   effort?: string;
@@ -32,10 +33,17 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
   seq: number;
   conversationId?: string;
   turnId?: string;
-} & (Result | { kind: "delta" | "replace" | "action"; text: string });
+} & (
+    Result | { kind: "delta" | "replace" | "action" | "approval"; text: string }
+  );
 export type Source = (
   request: Request,
-  append: (text: string, replace?: boolean, action?: boolean) => void,
+  append: (
+    text: string,
+    replace?: boolean,
+    action?: boolean,
+    approval?: boolean,
+  ) => void,
   signal: AbortSignal,
 ) => Promise<Result>;
 
@@ -98,6 +106,16 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          Project(
+            owner: string,
+            action: string,
+          ): Promise<{ folder: string; skills: string[]; changed: boolean }>;
+          Decide(
+            owner: string,
+            task: string,
+            token: string,
+            allow: boolean,
+          ): Promise<void>;
           Mode(
             owner: string,
             id: number,
@@ -221,6 +239,8 @@ export const stream: Source = async (request, append, signal) => {
         return;
       }
       resetTimeout();
+      if (!signal.aborted && event.kind === "approval")
+        append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")
         append(event.text, false, true);
       if (

@@ -30,7 +30,12 @@ export const Bubble = memo(function Bubble({
           <details>
             <summary>Действия ({message.actions.length})</summary>
             {message.actions.map((a, i) => (
-              <div key={i}>{a}</div>
+              <pre
+                className="max-h-72 overflow-auto whitespace-pre-wrap"
+                key={i}
+              >
+                {a}
+              </pre>
             ))}
           </details>
         )}

@@ -139,10 +139,47 @@ func TestOfflineAccounts(t *testing.T) {
 				if err != nil || len(project.Messages) != 0 || len(b.additions()) != 0 {
 					t.Fatal("проект", err)
 				}
-				if err = accounts.Start(owner, app.Request{ThreadID: 2, TaskID: "project", Text: "проект", Project: true}); err != nil {
+				folder, err := filepath.EvalSymlinks(t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				accounts.pick = func(string) (string, error) { return folder, nil }
+				info, err := accounts.Project(owner, "choose")
+				if err != nil || !info.Changed || info.Folder != folder {
+					t.Fatal("папка проекта", info.Changed, err)
+				}
+				if _, err = accounts.Project(list[1].ID, "choose"); err != ErrRequest {
+					t.Fatal("доступ из чата", err)
+				}
+				src := filepath.Join(t.TempDir(), "example")
+				if err = os.Mkdir(src, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err = os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("---\nname: example\ndescription: Local example for tests\n---\nUse this for examples.\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				accounts.pick = func(string) (string, error) { return src, nil }
+				info, err = accounts.Project(owner, "install")
+				if err != nil || b.skills["example"] == "" {
+					t.Fatal("установка навыка", err)
+				}
+				if _, err = accounts.Project(owner, "install"); err != errSkill {
+					t.Fatal("повторная установка", err)
+				}
+				if err = accounts.Start(owner, app.Request{Skill: "example", ThreadID: 2, TaskID: "project", Text: "проект", Project: true}); err != nil {
 					t.Fatal(err)
 				}
 				b.wg.Wait()
+				completed := false
+				for len(events) > 0 {
+					e := <-events
+					if e.Kind == "completed" && e.TaskID == "project" {
+						completed = true
+					}
+				}
+				if !completed {
+					t.Fatal("задача проекта не завершилась")
+				}
 				if b.profile.Last == "" || b.profile.Last == b.profile.OtherLast {
 					t.Fatal("история проекта")
 				}

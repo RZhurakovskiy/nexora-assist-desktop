@@ -35,3 +35,25 @@ func Start(s *Startup) (func(), error) {
 	s.session = session
 	return func() { session.Close() }, nil
 }
+
+func (s *Startup) NotificationsEnabled() bool {
+	if s.session == nil {
+		return false
+	}
+	s.session.chatMu.Lock()
+	defer s.session.chatMu.Unlock()
+	return s.session.index.data["mute_notifications"] == false
+}
+func (s *Startup) ProfileName(id string) string {
+	if s.session == nil {
+		return ""
+	}
+	s.session.chatMu.Lock()
+	defer s.session.chatMu.Unlock()
+	for _, p := range s.session.index.Profiles {
+		if p.ID == id {
+			return p.Name
+		}
+	}
+	return ""
+}

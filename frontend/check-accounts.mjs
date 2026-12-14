@@ -23,6 +23,7 @@ try {
       },
     };
     const requests = new Map();
+    window.logins = 0;
     window.complete = (id) => {
       const req = requests.get(id);
       if (!req || req.profileId !== id) throw Error("Неверный профиль");
@@ -42,14 +43,43 @@ try {
             messages: [],
           }),
           Preferences: async () => {},
-          Connect: async (id) => ({
-            profileId: id,
-            model: "test",
-            messages: [],
-            limits: { primary: { usedPercent: id === "p0" ? 23 : 74 } },
-          }),
+          Connect: async (id) => (
+            window.logins++,
+            {
+              profileId: id,
+              model: "test",
+              messages: [],
+              limits: { primary: { usedPercent: id === "p0" ? 23 : 74 } },
+            }
+          ),
           Start: async (id, req) => {
             requests.set(id, req);
+            if (req.project)
+              for (const receive of listeners)
+                receive({
+                  ...req,
+                  seq: 1,
+                  kind: "approval",
+                  text: JSON.stringify({
+                    token: "once",
+                    label: "Тестовая команда",
+                  }),
+                });
+          },
+          Project: async () => ({ folder: "demo", skills: ["example"] }),
+          Decide: async (id, task, token, allow) => {
+            const req = requests.get(id);
+            if (req.taskId !== task || token !== "once" || !allow)
+              throw Error();
+            for (const receive of listeners) {
+              receive({
+                ...req,
+                seq: 2,
+                kind: "action",
+                text: "Результат команды",
+              });
+              receive({ ...req, seq: 3, kind: "completed" });
+            }
           },
           Logout: async () => {},
         },
@@ -71,8 +101,8 @@ try {
   }
   for (const id of ["p0", "p1"]) {
     await picker.selectOption(id);
-    await click("Подключить Codex");
-    await page.getByText("Переподключить").waitFor();
+    await click("Войти через ChatGPT");
+    await page.getByText("Обновить сессию").waitFor();
     await input.fill("Вопрос " + id);
     await input.press("Enter");
     await page.getByLabel("Остановить").waitFor();
@@ -96,11 +126,19 @@ try {
     () => !document.querySelector('[aria-label="Обучение"]'),
   );
   assert.equal(await input.inputValue(), "");
+  await click("Навыки");
+  await page.getByLabel("Навык", { exact: true }).selectOption("example");
+  await input.fill("Проверка");
+  await input.press("Enter");
+  await click("Разрешить один раз");
+  await page.locator("summary").filter({ hasText: "Действия" }).click();
+  await page.getByText("Результат команды").waitFor();
   await input.fill("Текст проекта");
   await mode.selectOption("chat");
   await page.getByLabel("Обучение").waitFor();
   assert.equal(await input.inputValue(), "Черновик p0");
-  await click("Выйти из Codex");
+  assert.equal(await page.evaluate(() => window.logins), 2);
+  await click("Выйти из профиля");
   await picker.selectOption("p1");
   assert.equal(await input.inputValue(), "Черновик p1");
   await page.getByText("Ответ p1", { exact: true }).waitFor();

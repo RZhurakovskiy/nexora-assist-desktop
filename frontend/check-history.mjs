@@ -62,7 +62,7 @@ try {
     };
   });
   await page.goto(app.resolvedUrls.local[0]);
-  await page.getByText("Подключить Codex").click();
+  await page.getByText("Войти через ChatGPT").click();
   await page.waitForSelector("[data-message='399']", { state: "attached" });
   await page.getByText("Загрузить предыдущие сообщения").click();
   await page.waitForSelector("[data-message='-30']", { state: "attached" });

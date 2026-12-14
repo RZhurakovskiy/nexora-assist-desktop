@@ -1,4 +1,5 @@
 import { Bubble, useReadingPosition } from "./Transcript";
+import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
 import { History } from "./History";
 import { Browser } from "./browser/Browser";
@@ -81,6 +82,7 @@ function App({
     };
   }, [covered]);
   const codex = forProfile(owner);
+  const [toolsBusy, lockTools] = useState(false);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
   const [limits, setLimits] = useState<Record<string, number | undefined>>({});
@@ -138,7 +140,8 @@ function App({
       setPending(false);
     }
   }
-  const working = threads.some((t) => t.model && t.task?.status === "running");
+  const working =
+    toolsBusy || threads.some((t) => t.model && t.task?.status === "running");
   async function account(action: "connect" | "logout" | "older") {
     if (!codex || pending || working) return;
     setPending(true);
@@ -279,13 +282,15 @@ function App({
               <label className="account-picker">
                 <span className="caption">
                   Профиль{" "}
-                  {all.some((t) => t.profileId !== owner && t.unread)
+                  {all.some(
+                    (t) => t.profileId !== owner && (t.unread || t.approval),
+                  )
                     ? "· Есть новые ответы"
                     : ""}
                 </span>
                 <select
                   aria-label="Активный профиль"
-                  disabled={pending}
+                  disabled={pending || toolsBusy}
                   value={owner}
                   onChange={(e) => {
                     browse(false);
@@ -297,11 +302,13 @@ function App({
                 >
                   {profiles.map((p, i) => {
                     const items = all.filter((t) => t.profileId === p.id);
-                    const status = items.some((t) => t.unread)
-                      ? " · Новый ответ"
-                      : items.some((t) => t.task?.status === "running")
-                        ? " · Отвечает"
-                        : "";
+                    const status = items.some((t) => t.approval)
+                      ? " · Запрос доступа"
+                      : items.some((t) => t.unread)
+                        ? " · Новый ответ"
+                        : items.some((t) => t.task?.status === "running")
+                          ? " · Отвечает"
+                          : "";
                     return (
                       <option key={p.id} value={p.id}>
                         {i + 1}. {p.name || "Профиль"}
@@ -314,7 +321,7 @@ function App({
             )}
             <button
               className="new row"
-              disabled={pending}
+              disabled={pending || toolsBusy}
               onClick={() => {
                 browse(false);
                 createThread();
@@ -333,6 +340,7 @@ function App({
                 .map((t) => (
                   <button
                     key={t.id}
+                    disabled={toolsBusy}
                     className="row"
                     aria-current={active === t.id}
                     onClick={() => {
@@ -346,7 +354,11 @@ function App({
                       <span className="unread" aria-label="Новый ответ" />
                     )}
                     <span className="truncate">
-                      {t.model ? "Codex · " : ""}
+                      {t.model
+                        ? t.mode === "project"
+                          ? "Codex · "
+                          : "Чат · "
+                        : "Демо · "}
                       {t.messages[0]?.text || "Новый чат"}
                     </span>
                   </button>
@@ -371,7 +383,7 @@ function App({
                       onClick={() => void account("connect")}
                     >
                       <Plug />
-                      {remote ? "Переподключить" : "Подключить Codex"}
+                      {remote ? "Обновить сессию" : "Войти через ChatGPT"}
                     </button>
                     {remote && (
                       <button
@@ -380,7 +392,7 @@ function App({
                         onClick={() => void account("logout")}
                       >
                         <LogOut />
-                        Выйти из Codex
+                        Выйти из профиля
                       </button>
                     )}
                   </>
@@ -472,7 +484,7 @@ function App({
             >
               <PanelLeft />
             </button>
-            {remote && accounts && !browsing && (
+            {thread.model && remote && accounts && !browsing && (
               <select
                 className="mode"
                 aria-label="Режим беседы"
@@ -485,7 +497,8 @@ function App({
               </select>
             )}
             <strong className="truncate">
-              {thread.messages[0]?.text || "Новый чат"}
+              {thread.messages[0]?.text ||
+                (thread.model ? "Новый чат" : "Демочат")}
             </strong>
             {!browsing && (
               <button
@@ -551,10 +564,14 @@ function App({
                       </svg>
                       <img src={spark} alt="" />
                     </div>
-                    <h1 className="mt-4">О чём поговорим?</h1>
+                    <h1 className="mt-4">
+                      {thread.model ? "О чём поговорим?" : "Демочат"}
+                    </h1>
                     <p className="caption mt-2">
                       {thread.model
-                        ? "Задайте вопрос Codex"
+                        ? thread.mode === "project"
+                          ? "Опишите задачу для проекта"
+                          : "Задайте вопрос"
                         : "Задайте вопрос или выберите пример для демочата"}
                     </p>
                     <div className="mt-7 flex flex-wrap justify-center gap-2">
@@ -588,6 +605,14 @@ function App({
                 )}
               </section>
               <footer className="content py-4">
+                {thread.mode === "project" && accounts && (
+                  <ProjectTools
+                    key={active}
+                    thread={thread}
+                    disabled={pending || working}
+                    lock={lockTools}
+                  />
+                )}
                 {warning && <p role="alert">{warning}</p>}
                 {thread.images?.map((url, i) => (
                   <button
@@ -742,7 +767,7 @@ function App({
                 </div>
                 <p className="caption mt-2 text-center">
                   {thread.model
-                    ? `Codex · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`
+                    ? `${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`
                     : "Демочат · История хранится до закрытия приложения"}
                 </p>
               </footer>
