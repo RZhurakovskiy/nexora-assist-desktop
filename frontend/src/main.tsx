@@ -1,3 +1,4 @@
+import { Browser } from "./browser/Browser";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -5,6 +6,7 @@ import {
   ArrowUp,
   ChevronRight,
   CircleHelp,
+  Globe,
   Laptop,
   MessageSquare,
   Moon,
@@ -27,6 +29,8 @@ function App() {
   const { active, threads, update, select, createThread } = useChat();
   const thread = threads.find((t) => t.id === active)!;
   const busy = thread.task?.status === "running";
+  const [browsing, browse] = useState(false);
+  const [covered, cover] = useState(false);
   const [collapsed, collapse] = useState(false);
   const { theme, light, choose } = useTheme();
   const input = useRef<HTMLTextAreaElement>(null);
@@ -40,8 +44,8 @@ function App() {
   };
   useEffect(() => {
     follow.current = true;
-    input.current?.focus();
-  }, [active]);
+    if (!browsing) input.current?.focus();
+  }, [active, browsing]);
   useEffect(() => {
     if (follow.current) end.current?.scrollIntoView();
   }, [thread.messages]);
@@ -54,7 +58,13 @@ function App() {
               <img width="29" src={spark} alt="" />
               Nexora Assist
             </div>
-            <button className="new row" onClick={createThread}>
+            <button
+              className="new row"
+              onClick={() => {
+                browse(false);
+                createThread();
+              }}
+            >
               <SquarePen />
               Новый чат
             </button>
@@ -65,7 +75,10 @@ function App() {
                   key={t.id}
                   className="row"
                   aria-current={active === t.id}
-                  onClick={() => select(t.id)}
+                  onClick={() => {
+                    browse(false);
+                    select(t.id);
+                  }}
                 >
                   <MessageSquare />
                   <span className="truncate">
@@ -74,7 +87,7 @@ function App() {
                 </button>
               ))}
             </nav>
-            <Dialog.Root>
+            <Dialog.Root onOpenChange={cover}>
               <Dialog.Trigger className="row">
                 <Settings2 />
                 Настройки
@@ -130,107 +143,123 @@ function App() {
             <strong className="truncate">
               {thread.messages[0]?.text || "Новый чат"}
             </strong>
-            <span className="caption ml-auto flex shrink-0 items-center gap-2">
-              <Laptop />
-              Локальное демо
-            </span>
-          </header>
-          <section
-            className="flex-1 overflow-auto"
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              follow.current =
-                el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-            }}
-          >
-            {thread.messages.length === 0 ? (
-              <motion.div
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center"
-              >
-                <img src={spark} width="62" alt="" />
-                <h1 className="mt-5 text-3xl font-semibold tracking-tight">
-                  Добро пожаловать в Nexora
-                </h1>
-                <p className="caption mt-2">
-                  Попробуйте локальный чат без подключения к ИИ
-                </p>
-                <div className="mt-7 flex flex-wrap justify-center gap-2">
-                  {prompts.map((q) => (
-                    <button
-                      className="prompt flex items-center gap-2"
-                      key={q}
-                      onClick={() => {
-                        draft(q);
-                        input.current?.focus();
-                      }}
-                    >
-                      <CircleHelp />
-                      {q}
-                      <ChevronRight />
-                    </button>
-                  ))}
-                </div>
-              </motion.div>
-            ) : (
-              <div className="content space-y-6 py-6">
-                {thread.messages.map((message) => (
-                  <div
-                    key={message.id}
-                    className={
-                      message.role === "assistant"
-                        ? "flex items-start gap-3"
-                        : "user"
-                    }
-                  >
-                    {message.role === "assistant" && (
-                      <img src={spark} alt="Nexora" width="26" />
-                    )}
-                    <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-                      {message.text || "…"}
-                    </p>
-                  </div>
-                ))}
-                <div ref={end} />
-              </div>
-            )}
-          </section>
-          <footer className="content py-4">
-            <div className="composer flex items-end gap-3 p-3">
-              <textarea
-                aria-label="Сообщение"
-                ref={input}
-                placeholder="Напишите сообщение…"
-                rows={2}
-                maxLength={4000}
-                className="flex-1 resize-none p-2 outline-none"
-                value={thread.draft}
-                onChange={(e) => draft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !e.shiftKey &&
-                    !e.nativeEvent.isComposing
-                  ) {
-                    e.preventDefault();
-                    submit();
-                  }
-                }}
-              />
+            {!browsing && (
               <button
-                className="send icon"
-                disabled={!busy && !thread.draft.trim()}
-                aria-label={busy ? "Остановить" : "Отправить"}
-                onClick={() => (busy ? stop(active) : submit())}
+                className="browser-launch ml-auto"
+                onClick={() => browse(true)}
               >
-                {busy ? <Square /> : <ArrowUp />}
+                <Globe />
+                Браузер
               </button>
-            </div>
-            <p className="caption mt-2 text-center">
-              История хранится до закрытия приложения
-            </p>
-          </footer>
+            )}
+          </header>
+          <Browser
+            key={thread.profileId}
+            profile={thread.profileId}
+            visible={browsing}
+            covered={covered}
+            onBack={() => browse(false)}
+          />
+          {!browsing && (
+            <>
+              <section
+                className="flex-1 overflow-auto"
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  follow.current =
+                    el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+                }}
+              >
+                {thread.messages.length === 0 ? (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center"
+                  >
+                    <img src={spark} width="62" alt="" />
+                    <h1 className="mt-5 text-3xl font-semibold tracking-tight">
+                      Добро пожаловать в Nexora
+                    </h1>
+                    <p className="caption mt-2">
+                      Попробуйте локальный чат без подключения к ИИ
+                    </p>
+                    <div className="mt-7 flex flex-wrap justify-center gap-2">
+                      {prompts.map((q) => (
+                        <button
+                          className="prompt flex items-center gap-2"
+                          key={q}
+                          onClick={() => {
+                            draft(q);
+                            input.current?.focus();
+                          }}
+                        >
+                          <CircleHelp />
+                          {q}
+                          <ChevronRight />
+                        </button>
+                      ))}
+                    </div>
+                  </motion.div>
+                ) : (
+                  <div className="content space-y-6 py-6">
+                    {thread.messages.map((message) => (
+                      <div
+                        key={message.id}
+                        className={
+                          message.role === "assistant"
+                            ? "flex items-start gap-3"
+                            : "user"
+                        }
+                      >
+                        {message.role === "assistant" && (
+                          <img src={spark} alt="Nexora" width="26" />
+                        )}
+                        <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+                          {message.text || "…"}
+                        </p>
+                      </div>
+                    ))}
+                    <div ref={end} />
+                  </div>
+                )}
+              </section>
+              <footer className="content py-4">
+                <div className="composer flex items-end gap-3 p-3">
+                  <textarea
+                    aria-label="Сообщение"
+                    ref={input}
+                    placeholder="Напишите сообщение…"
+                    rows={2}
+                    maxLength={4000}
+                    className="flex-1 resize-none p-2 outline-none"
+                    value={thread.draft}
+                    onChange={(e) => draft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.shiftKey &&
+                        !e.nativeEvent.isComposing
+                      ) {
+                        e.preventDefault();
+                        submit();
+                      }
+                    }}
+                  />
+                  <button
+                    className="send icon"
+                    disabled={!busy && !thread.draft.trim()}
+                    aria-label={busy ? "Остановить" : "Отправить"}
+                    onClick={() => (busy ? stop(active) : submit())}
+                  >
+                    {busy ? <Square /> : <ArrowUp />}
+                  </button>
+                </div>
+                <p className="caption mt-2 text-center">
+                  История хранится до закрытия приложения
+                </p>
+              </footer>
+            </>
+          )}
         </main>
       </div>
     </MotionConfig>

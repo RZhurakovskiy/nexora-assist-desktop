@@ -19,7 +19,10 @@ type Bridge = {
 
 declare global {
   interface Window {
-    go?: { chat: { Service: Bridge } };
+    go?: {
+      browser?: { Service: import("./browser/Browser").BrowserBridge };
+      chat: { Service: Bridge };
+    };
     runtime?: {
       EventsOn(name: string, receive: (event: StreamEvent) => void): () => void;
     };

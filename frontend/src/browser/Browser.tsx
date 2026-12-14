@@ -1,0 +1,272 @@
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  Globe,
+  LoaderCircle,
+  MessageSquare,
+  RotateCw,
+  X,
+} from "lucide-react";
+import { address } from "./address";
+import "./browser.css";
+
+type Status = {
+  url: string;
+  back: boolean;
+  forward: boolean;
+  loading: boolean;
+  error: string;
+};
+type Action =
+  "open" | "back" | "forward" | "reload" | "close" | "layout" | "status";
+type Bounds = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  scale: number;
+};
+export type BrowserBridge = {
+  Command(request: {
+    profile: string;
+    action: Action;
+    url: string;
+    bounds: Bounds;
+  }): Promise<Status>;
+};
+type Props = {
+  profile: string;
+  visible: boolean;
+  covered: boolean;
+  onBack: () => void;
+};
+const empty: Status = {
+  url: "",
+  back: false,
+  forward: false,
+  loading: false,
+  error: "",
+};
+const hidden = { x: 0, y: 0, width: 0, height: 0, scale: 1 };
+let queue = Promise.resolve();
+
+export function Browser({ profile, visible, covered, onBack }: Props) {
+  const [draft, setDraft] = useState("");
+  const [status, setStatus] = useState(empty);
+  const [warning, warn] = useState("");
+  const [version, bump] = useState(0);
+  const history = useRef<string[]>([]);
+  const cursor = useRef(-1);
+  const area = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const bridge = window.go?.browser?.Service;
+  const active = visible && !covered;
+  const live = useRef(true);
+  function bounds() {
+    if (!active || !area.current) return hidden;
+    const { x, y, width, height } = area.current.getBoundingClientRect();
+    return { x, y, width, height, scale: devicePixelRatio };
+  }
+  function command(action: Action, url = "", box = bounds()) {
+    if (!bridge) return;
+    queue = queue.then(async () => {
+      try {
+        const next = await bridge.Command({
+          action,
+          profile,
+          url,
+          bounds: box,
+        });
+        if (live.current) setStatus(next);
+      } catch {
+        if (live.current)
+          setStatus({
+            ...empty,
+            error: "Не удалось открыть встроенный браузер.",
+          });
+      }
+    });
+  }
+  useLayoutEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+      command("close", "", hidden);
+    };
+  }, [profile]);
+  useLayoutEffect(() => {
+    if (!active) {
+      command("layout", "", hidden);
+      return;
+    }
+    field.current?.focus();
+    const resize = () => command("layout");
+    const observer = new ResizeObserver(resize);
+    observer.observe(area.current!);
+    window.addEventListener("resize", resize);
+    resize();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [active]);
+  useEffect(() => {
+    if (!bridge || !active) return;
+    let waiting = false;
+    const timer = setInterval(() => {
+      if (waiting) return;
+      waiting = true;
+      command("status");
+      void queue.then(() => {
+        waiting = false;
+      });
+    }, 300);
+    return () => clearInterval(timer);
+  }, [active, bridge]);
+  useEffect(() => {
+    if (status.url) setDraft(status.url);
+  }, [status.url]);
+  function navigate(action: "open" | "back" | "forward" | "reload") {
+    warn("");
+    const url = address(action === "open" ? draft : status.url);
+    if (!url) {
+      warn("Введите адрес HTTP или HTTPS без логина и пароля.");
+      return;
+    }
+    if (bridge) {
+      command(action, url.href);
+      return;
+    }
+    if (
+      window.go ||
+      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
+    ) {
+      warn("Для просмотра сайта откройте настольное приложение.");
+      return;
+    }
+    if (action === "open") {
+      history.current.splice(++cursor.current, Infinity, url.href);
+    } else if (action === "back") cursor.current--;
+    else if (action === "forward") cursor.current++;
+    const current = history.current[cursor.current];
+    setDraft(current);
+    setStatus({
+      ...empty,
+      url: current,
+      loading: true,
+      back: cursor.current > 0,
+      forward: cursor.current < history.current.length - 1,
+    });
+    bump((n) => n + 1);
+  }
+  function close() {
+    command("close", "", hidden);
+    history.current = [];
+    cursor.current = -1;
+    setStatus(empty);
+    setDraft("");
+    warn("");
+    onBack();
+  }
+  return (
+    <div className="browser" hidden={!visible}>
+      <form
+        className="browser-tools"
+        onSubmit={(e) => {
+          e.preventDefault();
+          navigate("open");
+        }}
+      >
+        <button type="button" className="return-chat" onClick={onBack}>
+          <MessageSquare />К чату
+        </button>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Назад"
+          disabled={!status.back}
+          onClick={() => navigate("back")}
+        >
+          <ArrowLeft />
+        </button>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Вперёд"
+          disabled={!status.forward}
+          onClick={() => navigate("forward")}
+        >
+          <ArrowRight />
+        </button>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Обновить"
+          disabled={!status.url}
+          onClick={() => navigate("reload")}
+        >
+          {status.loading ? (
+            <LoaderCircle className="animate-spin" />
+          ) : (
+            <RotateCw />
+          )}
+        </button>
+        <div className="address">
+          <input
+            ref={field}
+            aria-label="Адрес сайта"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="example.com или localhost:5173"
+            value={draft}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="icon"
+            aria-label="Открыть"
+            disabled={!draft.trim()}
+          >
+            <ArrowUpRight />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="icon"
+          aria-label="Закрыть браузер"
+          onClick={close}
+        >
+          <X />
+        </button>
+      </form>
+      {(warning || status.error) && (
+        <p role="alert" className="browser-alert">
+          {warning || status.error}
+        </p>
+      )}
+      <div className="browser-page" ref={area} aria-busy={status.loading}>
+        {!status.url ? (
+          <div className="browser-start">
+            <Globe />
+            <h2>Встроенный браузер</h2>
+            <p className="caption">Введите адрес сайта и нажмите Enter.</p>
+          </div>
+        ) : (
+          !window.go && (
+            <iframe
+              key={version}
+              title="Локальный предпросмотр"
+              sandbox="allow-scripts"
+              referrerPolicy="no-referrer"
+              src={status.url}
+              onLoad={() => setStatus((old) => ({ ...old, loading: false }))}
+            />
+          )
+        )}
+      </div>
+    </div>
+  );
+}
