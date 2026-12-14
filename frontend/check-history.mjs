@@ -26,6 +26,21 @@ try {
             messages: rows(10000),
             nextCursor: "page",
           }),
+          BrowseHistory: async (profile) => ({
+            sources: [{ id: "other", name: "Другой" }],
+            threads: [{ id: "a", preview: "Тест " + profile }],
+          }),
+          ReadHistory: async (profile) => ({
+            profileId: profile,
+            messages: [
+              {
+                id: "a",
+                text: "Только текст",
+                role: "user",
+                images: ["hidden"],
+              },
+            ],
+          }),
           Older: async () => ({ messages: rows(30, -30) }),
           Start: async (r) => {
             window.emit = () =>
@@ -104,7 +119,33 @@ try {
   await page.locator("nav button").first().click();
   assert.equal(await input.inputValue(), "черновик");
   assert.equal(await top(), before);
-  console.log("Reading position OK");
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("История");
+  await page.getByLabel("Профиль истории").selectOption("other");
+  await page.getByRole("searchbox").fill("Другое");
+  await page.getByText("Бесед не найдено").waitFor();
+  await page.getByRole("searchbox").fill("тест");
+  await click("Тест other");
+  assert.equal(
+    await page.locator(".history textarea").inputValue(),
+    "Я: Только текст",
+  );
+  await click("Перенести в новый чат");
+  assert.equal(await input.inputValue(), "Я: Только текст");
+  assert.equal(await page.locator(".thumb").count(), 0);
+  await page.locator("nav button").nth(1).click();
+  assert.equal(await input.inputValue(), "черновик");
+  assert.equal(await top(), before);
+  await click("История");
+  await page.getByLabel("Профиль истории").selectOption("test");
+  await click("Тест test");
+  assert.equal(
+    await page.getByRole("button", { name: "Удалить" }).isDisabled(),
+    true,
+  );
+  await click("Закрыть");
+  console.log("Reading position and cross-profile draft OK");
 } finally {
   await browser.close();
   await app.close();

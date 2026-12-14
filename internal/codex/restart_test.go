@@ -136,6 +136,19 @@ func TestOfflineProfileReopen(t *testing.T) {
 				if err = b.Start(app.Request{ThreadID: 1, TaskID: fmt.Sprint(n), Text: fmt.Sprintf("hello%d", n)}); err != nil {
 					t.Fatal(err)
 				}
+				if n == 2 {
+					list, err := b.BrowseHistory(p.ID, false, "")
+					if err != nil || len(list.Threads) != 1 {
+						t.Fatal("список во время ответа", err)
+					}
+					view, err := b.ReadHistory(p.ID, threadID, "", 0)
+					if err != nil || len(view.Messages) < 2 {
+						t.Fatal("чтение во время ответа", err)
+					}
+					if _, err = b.ReadHistory("other", threadID, "", 0); err != ErrRequest {
+						t.Fatal("история другого владельца")
+					}
+				}
 			read:
 				for {
 					select {
@@ -172,6 +185,28 @@ func TestOfflineProfileReopen(t *testing.T) {
 			older, err := b.Older(1, latest.NextCursor)
 			if err != nil || len(older.Messages) != 2 || older.Messages[0].Text != "hello1" {
 				t.Fatal("second page", err)
+			}
+			list, err := b.BrowseHistory(p.ID, false, "")
+			if err != nil || len(list.Threads) != 1 {
+				t.Fatal("list", list, err)
+			}
+			view, err := b.ReadHistory(p.ID, threadID, "", 0)
+			if err != nil || len(view.Messages) != 4 {
+				t.Fatal("preview", err)
+			}
+			if _, err = b.ChangeHistory(p.ID, threadID, "delete", false); err != ErrRequest {
+				t.Fatal("missing confirmation")
+			}
+			for _, action := range []string{"archive", "unarchive", "delete"} {
+				if _, err = b.ChangeHistory(p.ID, threadID, action, action == "delete"); err != nil {
+					t.Fatal(action, err)
+				}
+				if action != "delete" {
+					list, err = b.BrowseHistory(p.ID, action == "archive", "")
+					if err != nil || len(list.Threads) != 1 {
+						t.Fatal(action, list, err)
+					}
+				}
 			}
 		}
 		closeBridge()

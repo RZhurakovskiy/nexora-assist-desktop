@@ -10,8 +10,8 @@ import (
 
 // ChatProfile используется только в Go. Путь и владелец не входят в контракт Wails.
 type ChatProfile struct {
-	ID, Home, Directory, Owner, Email, Model, Last string
-	save                                           func(ChatProfile) error
+	ID, Name, Home, Directory, Owner, Email, Model, Last string
+	save                                                 func(ChatProfile) error
 }
 
 func (p ChatProfile) Save() error { return p.save(p) }
@@ -103,4 +103,21 @@ func chatProfile(s *Session) (ChatProfile, error) {
 		return nil
 	}
 	return p, nil
+}
+
+// HistoryProfiles вызывается только из Go под блокировкой операций Bridge.
+func HistoryProfiles(s *Startup) []ChatProfile {
+	if s == nil || s.session == nil {
+		return nil
+	}
+	index := s.session.index
+	var list []ChatProfile
+	for n, p := range index.Profiles {
+		raw := index.data["profiles"].([]any)[n].(object)
+		profile := ChatProfile{ID: p.ID, Name: p.Name, Home: p.Paths.Home, Directory: p.Paths.Conversations, Owner: raw["owner"].(string), Email: raw["email"].(string)}
+		if profile.Owner != "" || profile.Email != "" {
+			list = append(list, profile)
+		}
+	}
+	return list
 }

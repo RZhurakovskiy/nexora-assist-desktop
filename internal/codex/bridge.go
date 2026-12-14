@@ -17,6 +17,7 @@ var errBusy = errors.New("Дождитесь завершения текущей
 var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
 
 type State struct {
+	Local          int           `json:"local,omitempty"`
 	Models         []Model       `json:"models,omitempty"`
 	ProfileID      string        `json:"profileId"`
 	ConversationID string        `json:"conversationId"`
@@ -28,6 +29,10 @@ type State struct {
 
 // Операция владеет состоянием профиля до release. Остановка доступна параллельно.
 type Bridge struct {
+	historyMu     sync.Mutex
+	reader        *Client
+	sources       []profiles.ChatProfile
+	listed        map[historyKey]bool
 	screenshotDir string
 	life          context.Context
 	mu            sync.Mutex
@@ -100,9 +105,24 @@ func (b *Bridge) Cancel(task string) {
 		b.cancel()
 	}
 }
+func (b *Bridge) attach(c *Client) {
+	b.client = c
+	b.mu.Lock()
+	b.screenshotDir = b.cfg.Directory
+	b.mu.Unlock()
+	b.historyMu.Lock()
+	b.reader = c
+	b.sources = profiles.HistoryProfiles(b.startup)
+	b.historyMu.Unlock()
+}
 func (b *Bridge) disconnect() {
 	b.mu.Lock()
+	b.historyMu.Lock()
+	defer b.historyMu.Unlock()
+	b.reader = nil
+	b.sources = nil
 	b.screenshotDir = ""
+	b.listed = nil
 	b.mu.Unlock()
 	if b.client != nil {
 		b.client.Close()
@@ -196,10 +216,7 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	if ctx.Err() != nil {
 		return State{}, ctx.Err()
 	}
-	b.mu.Lock()
-	b.screenshotDir = b.cfg.Directory
-	b.mu.Unlock()
-	b.client = c
+	b.attach(c)
 	b.threads[local] = last
 	success = true
 	return state, nil
@@ -413,7 +430,7 @@ func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
 		c.Close()
 		return err
 	}
-	b.client = c
+	b.attach(c)
 	if e.ConversationID == "" {
 		return ErrDisconnected
 	}

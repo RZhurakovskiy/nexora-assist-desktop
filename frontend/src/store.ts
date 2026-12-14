@@ -4,7 +4,8 @@ import { create } from "zustand";
 import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
-type Thread = Conversation & {
+export type Thread = Conversation & {
+  archived?: boolean;
   model?: string;
   models?: Connection["models"];
   effort?: string;
@@ -33,6 +34,7 @@ type State = {
   createThread: () => void;
   connected: (id: number, session: Connection) => void;
   logout: () => void;
+  remove: (ids: number[], archive?: boolean) => void;
   update: (id: number, mutate: (thread: Thread) => Thread) => void;
 };
 
@@ -58,10 +60,27 @@ export const useChat = create<State>((set, get) => ({
         threads: [next, ...threads.filter((t) => t.id !== id)],
       };
     }),
+  remove: (ids, archive) =>
+    set(({ threads, active }) => {
+      const next = threads.flatMap((t) => {
+        if (!ids.includes(t.id)) return [t];
+        if (t.model)
+          return [{ ...t, messages: [], cursor: undefined, task: undefined }];
+        return archive ? [{ ...t, archived: true }] : [];
+      });
+      if (!next.some((t) => !t.model && !t.archived))
+        next.push(empty(Math.max(...threads.map((t) => t.id)) + 1));
+      return {
+        threads: next,
+        active: next.some((t) => t.id === active && !t.archived)
+          ? active
+          : next.find((t) => !t.archived)!.id,
+      };
+    }),
   logout: () =>
     set(({ threads }) => {
       const demo = threads.filter((t) => !t.model);
-      return { threads: demo, active: demo[0].id };
+      return { threads: demo, active: demo.find((t) => !t.archived)!.id };
     }),
   switchMode: (mode) => {
     const { active, update } = get();

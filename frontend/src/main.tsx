@@ -1,4 +1,5 @@
 import { Bubble, useReadingPosition } from "./Transcript";
+import { History } from "./History";
 import { Browser } from "./browser/Browser";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -217,24 +218,26 @@ function App({ initialTheme }: { initialTheme: string }) {
             </button>
             <div className="caption section-label px-3 pt-2">Беседы</div>
             <nav className="min-h-0 flex-1 overflow-auto">
-              {threads.map((t) => (
-                <button
-                  key={t.id}
-                  className="row"
-                  aria-current={active === t.id}
-                  onClick={() => {
-                    browse(false);
-                    select(t.id);
-                    if (compact) collapse(true);
-                  }}
-                >
-                  <MessageSquare />
-                  <span className="truncate">
-                    {t.model ? "Codex · " : ""}
-                    {t.messages[0]?.text || "Новый чат"}
-                  </span>
-                </button>
-              ))}
+              {threads
+                .filter((t) => !t.archived)
+                .map((t) => (
+                  <button
+                    key={t.id}
+                    className="row"
+                    aria-current={active === t.id}
+                    onClick={() => {
+                      browse(false);
+                      select(t.id);
+                      if (compact) collapse(true);
+                    }}
+                  >
+                    <MessageSquare />
+                    <span className="truncate">
+                      {t.model ? "Codex · " : ""}
+                      {t.messages[0]?.text || "Новый чат"}
+                    </span>
+                  </button>
+                ))}
             </nav>
             {codex && (
               <div className="account flex flex-col gap-1">
@@ -271,6 +274,16 @@ function App({ initialTheme }: { initialTheme: string }) {
                 )}
               </div>
             )}
+            <History
+              remote={remote}
+              disabled={pending}
+              working={working}
+              cover={cover}
+              onSelect={() => {
+                browse(false);
+                if (compact) collapse(true);
+              }}
+            />
             <Dialog.Root onOpenChange={cover}>
               <Dialog.Trigger className="row">
                 <Settings2 />

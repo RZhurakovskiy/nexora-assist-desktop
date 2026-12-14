@@ -448,3 +448,26 @@ summary {
   cursor: pointer;
   color: var(--accent);
 }
+
+.history .options {
+  margin-block: 1em;
+}
+.history :is(input, textarea) {
+  width: 100%;
+  padding: 0.65em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.history .options :is(button, select) {
+  padding: 0.45em 0.75em;
+  background: var(--side);
+  border: 1px solid var(--line);
+  max-width: 100%;
+}
+.history .options button:hover {
+  background: var(--active);
+}
+.history [role="alert"] {
+  color: var(--accent);
+}

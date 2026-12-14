@@ -10,6 +10,7 @@ type Request = {
   profileId?: string;
 };
 export type Connection = {
+  local?: number;
   models?: {
     model: string;
     supportedReasoningEfforts?: { reasoningEffort: string }[];
@@ -45,6 +46,27 @@ declare global {
       codex?: {
         Bridge: {
           Connect(local: number, login: boolean): Promise<Connection>;
+          BrowseHistory?(
+            profile: string,
+            archive: boolean,
+            cursor: string,
+          ): Promise<{
+            sources: { id: string; name: string }[];
+            threads: { id: string; preview: string }[];
+            next: string;
+          }>;
+          ReadHistory?(
+            profile: string,
+            id: string,
+            cursor: string,
+            local: number,
+          ): Promise<Connection>;
+          ChangeHistory?(
+            profile: string,
+            id: string,
+            action: string,
+            confirmed: boolean,
+          ): Promise<number[]>;
           Screenshot?(path: string): Promise<string>;
           Steer?(task: string, text: string): Promise<void>;
           Logout(): Promise<void>;
