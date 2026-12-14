@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/chat"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -17,6 +18,10 @@ import (
 var assets embed.FS
 
 func main() {
+	run(&browser.Service{}, nil)
+}
+
+func run(panel *browser.Service, readyDOM func(context.Context)) {
 	var runtimeCtx context.Context
 	ready := make(chan struct{})
 	service, closeService := chat.New(func(event app.Event) {
@@ -24,6 +29,7 @@ func main() {
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
 	})
 	err := wails.Run(&options.App{
+		OnDomReady: readyDOM,
 		OnStartup: func(ctx context.Context) {
 			runtimeCtx = ctx
 			close(ready)
@@ -33,7 +39,7 @@ func main() {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{service},
+		Bind:             []interface{}{service, panel},
 	})
 	if err != nil {
 		log.Fatal(err)
