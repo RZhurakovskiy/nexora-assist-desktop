@@ -1,3 +1,4 @@
+import { useTheme } from "./theme";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -36,7 +37,7 @@ function App() {
   const { active, threads, update, select, createThread } = useChat();
   const thread = threads.find((t) => t.id === active)!;
   const [collapsed, collapse] = useState(false);
-  const [light, setLight] = useState(localStorage.getItem("theme") === "light");
+  const { theme, light, choose } = useTheme();
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -53,9 +54,6 @@ function App() {
   useEffect(() => {
     if (follow.current) end.current?.scrollIntoView();
   }, [thread.messages]);
-  useEffect(() => {
-    localStorage.setItem("theme", light ? "light" : "dark");
-  }, [light]);
   return (
     <MotionConfig reducedMotion="user">
       <div className={"shell flex h-dvh " + (light ? "light" : "")}>
@@ -99,23 +97,24 @@ function App() {
                   <Dialog.Description className="caption mt-1 mb-5">
                     Выберите тему Nexora Assist
                   </Dialog.Description>
-                  <div className="flex gap-2">
-                    <button
-                      className="row"
-                      aria-pressed={!light}
-                      onClick={() => setLight(false)}
-                    >
-                      <Moon />
-                      Тёмная
-                    </button>
-                    <button
-                      className="row"
-                      aria-pressed={light}
-                      onClick={() => setLight(true)}
-                    >
-                      <Sun />
-                      Светлая
-                    </button>
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ["system", "Системная", Laptop],
+                        ["light", "Светлая", Sun],
+                        ["dark", "Тёмная", Moon],
+                      ] as const
+                    ).map(([value, label, Icon]) => (
+                      <button
+                        key={value}
+                        className="row"
+                        aria-pressed={theme === value}
+                        onClick={() => choose(value)}
+                      >
+                        <Icon />
+                        {label}
+                      </button>
+                    ))}
                   </div>
                   <Dialog.Close
                     className="icon absolute top-4 right-4"

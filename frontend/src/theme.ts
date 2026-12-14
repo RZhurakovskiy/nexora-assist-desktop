@@ -1,0 +1,33 @@
+import { useState, useSyncExternalStore } from "react";
+
+export type Theme = "system" | "dark" | "light";
+
+export function preference(value: string | null): Theme {
+  return value === "dark" || value === "light" ? value : "system";
+}
+
+export function isLight(theme: Theme, systemDark: boolean) {
+  return theme === "system" ? !systemDark : theme === "light";
+}
+
+const query = "(prefers-color-scheme: dark)";
+function subscribe(notify: () => void) {
+  const media = window.matchMedia(query);
+  media.addEventListener("change", notify);
+  return () => media.removeEventListener("change", notify);
+}
+
+export function useTheme() {
+  const [theme, setTheme] = useState(() =>
+    preference(localStorage.getItem("theme")),
+  );
+  const dark = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(query).matches,
+  );
+  function choose(value: Theme) {
+    localStorage.setItem("theme", value);
+    setTheme(value);
+  }
+  return { theme, light: isLight(theme, dark), choose };
+}
