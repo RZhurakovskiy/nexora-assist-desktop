@@ -2,8 +2,9 @@ package profiles
 
 // Startup публикует только идентификатор активного профиля.
 type Startup struct {
-	ready  chan struct{}
-	active string
+	session *Session
+	ready   chan struct{}
+	active  string
 }
 
 func NewStartup() *Startup        { return &Startup{ready: make(chan struct{})} }
@@ -20,5 +21,6 @@ func Start(s *Startup) (func(), error) {
 		return nil, err
 	}
 	s.active = session.Active()
+	s.session = session
 	return func() { session.Close() }, nil
 }

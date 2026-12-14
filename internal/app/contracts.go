@@ -52,10 +52,13 @@ type Request struct {
 }
 
 type Event struct {
-	ThreadID int        `json:"threadId"`
-	TaskID   string     `json:"taskId"`
-	Seq      int        `json:"seq"`
-	Kind     string     `json:"kind"`
-	Text     string     `json:"text,omitempty"`
-	Error    *ChatError `json:"error,omitempty"`
+	ProfileID      string     `json:"profileId,omitempty"`
+	ConversationID string     `json:"conversationId,omitempty"`
+	TurnID         string     `json:"turnId,omitempty"`
+	ThreadID       int        `json:"threadId"`
+	TaskID         string     `json:"taskId"`
+	Seq            int        `json:"seq"`
+	Kind           string     `json:"kind"`
+	Text           string     `json:"text,omitempty"`
+	Error          *ChatError `json:"error,omitempty"`
 }

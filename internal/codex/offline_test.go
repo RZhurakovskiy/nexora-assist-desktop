@@ -1,0 +1,139 @@
+package codex
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+type fixture struct {
+	Config
+	hits atomic.Int32
+}
+
+func offline(t *testing.T) *fixture {
+	t.Helper()
+	f := &fixture{Config: config(t)}
+	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/responses" || r.Method != "POST" {
+			http.NotFound(w, r)
+			return
+		}
+		n := f.hits.Add(1)
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Connection", "close")
+		event := func(m params) {
+			data, _ := json.Marshal(m)
+			fmt.Fprintf(w, "data: %s\n\n", data)
+			w.(http.Flusher).Flush()
+		}
+		msg := fmt.Sprintf("m%d", n)
+		event(params{"type": "response.created", "response": params{"id": "resp"}})
+		item := params{"id": msg, "type": "message", "role": "assistant", "content": []string{}}
+		event(params{"type": "response.output_item.added", "item": item})
+		event(params{"type": "response.output_text.delta", "delta": "local "})
+		select {
+		case <-r.Context().Done():
+			return
+		case <-time.After(400 * time.Millisecond):
+		}
+		event(params{"type": "response.output_text.delta", "delta": "answer"})
+		item["content"] = []params{{"type": "output_text", "text": "local answer"}}
+		event(params{"type": "response.output_item.done", "item": item})
+		event(params{"type": "response.completed", "response": params{"id": "resp", "status": "completed"}})
+	}))
+	t.Cleanup(srv.Close)
+	if err := os.MkdirAll(f.Home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	settings := fmt.Sprintf(`model_provider="nexora_test"
+model="test"
+[model_providers.nexora_test]
+name="Nexora Test"
+base_url="%s/v1"
+wire_api="responses"
+requires_openai_auth=false
+`, srv.URL)
+	if err := os.WriteFile(filepath.Join(f.Home, "config.toml"), []byte(settings), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+func (f *fixture) open(t *testing.T, ctx context.Context, id string) (*Client, string) {
+	t.Helper()
+	c, err := Dial(ctx, f.Config)
+	if err != nil {
+		t.Fatal("dial", err)
+	}
+	t.Cleanup(c.Close)
+	id, err = c.Thread(ctx, f.Directory, id, "test")
+	if err != nil {
+		t.Fatal("thread", err)
+	}
+	return c, id
+}
+func TestOfflineRoundTrip(t *testing.T) {
+	f := offline(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	c, id := f.open(t, ctx, "")
+	turn, err := c.Begin(ctx, id, "hello", "test")
+	if err != nil {
+		t.Fatal("start", err)
+	}
+	var text strings.Builder
+	err = c.Stream(ctx, id, turn, func(u Update) {
+		if u.Kind == "delta" {
+			text.WriteString(u.Text)
+		}
+	})
+	if err != nil || text.String() != "local answer" {
+		t.Fatal("stream", text.String(), err)
+	}
+	c.Close()
+	next, _ := f.open(t, ctx, id)
+	page, err := next.History(ctx, id, "")
+	if err != nil || len(page.Data) != 1 || page.Data[0].ID != turn || len(page.Data[0].Items) < 2 {
+		t.Fatal("history", len(page.Data), err)
+	}
+	if _, err := next.Threads(ctx, ""); err != nil {
+		t.Fatal("list", err)
+	}
+	if f.hits.Load() != 1 {
+		t.Fatal("replayed request")
+	}
+}
+
+func TestOfflineInterruptAndSteer(t *testing.T) {
+	f := offline(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	c, id := f.open(t, ctx, "")
+	turn, err := c.Begin(ctx, id, "hello", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, stop := context.WithCancel(ctx)
+	defer stop()
+	var steer error
+	sent := false
+	err = c.Stream(work, id, turn, func(u Update) {
+		if !sent && u.Kind == "delta" {
+			sent = true
+			steer = c.Steer(ctx, id, turn, "detail")
+			stop()
+		}
+	})
+	if !sent || steer != nil || err != context.Canceled {
+		t.Fatal("steer/interrupt", sent, steer, err)
+	}
+}

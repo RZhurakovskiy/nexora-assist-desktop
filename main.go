@@ -8,6 +8,7 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/chat"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/codex"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -28,10 +29,16 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 	var release func()
 	var runtimeCtx context.Context
 	ready := make(chan struct{})
-	service, closeService := chat.New(func(event app.Event) {
+	emit := func(event app.Event) {
 		<-ready
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
-	})
+	}
+	service, closeService := chat.New(emit)
+	bridge, closeBridge := codex.NewBridge(startup, func(url string) error {
+		<-ready
+		runtime.BrowserOpenURL(runtimeCtx, url)
+		return nil
+	}, emit)
 	err := wails.Run(&options.App{
 		OnDomReady: func(ctx context.Context) {
 			<-ready
@@ -54,6 +61,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		},
 		OnShutdown: func(context.Context) {
 			<-ready
+			closeBridge()
 			closeService()
 			if release != nil {
 				release()
@@ -63,7 +71,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{service, panel, startup},
+		Bind:             []interface{}{service, panel, startup, bridge},
 	})
 	if err != nil {
 		log.Fatal(err)

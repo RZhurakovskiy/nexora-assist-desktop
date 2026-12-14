@@ -1,0 +1,376 @@
+package codex
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+)
+
+var errBusy = errors.New("Дождитесь завершения текущей операции.")
+var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
+
+type State struct {
+	ProfileID      string        `json:"profileId"`
+	ConversationID string        `json:"conversationId"`
+	Model          string        `json:"model"`
+	Limits         *Limits       `json:"limits,omitempty"`
+	Messages       []app.Message `json:"messages"`
+	NextCursor     string        `json:"nextCursor"`
+}
+
+// Операция владеет состоянием профиля до release. Остановка доступна параллельно.
+type Bridge struct {
+	life   context.Context
+	mu     sync.Mutex
+	closed bool
+	cancel context.CancelFunc
+	task   string
+	wg     sync.WaitGroup
+
+	startup   *profiles.Startup
+	open      func(string) error
+	emit      func(app.Event)
+	profile   profiles.ChatProfile
+	client    *Client
+	cfg       Config
+	model     string
+	threads   map[int]string
+	authorize func(context.Context, *Client, Identity) (Identity, error)
+	persist   func(profiles.ChatProfile) error
+}
+
+func NewBridge(startup *profiles.Startup, open func(string) error, emit func(app.Event)) (*Bridge, func()) {
+	life, shutdown := context.WithCancel(context.Background())
+	b := &Bridge{
+		life: life, startup: startup, open: open, emit: emit,
+		threads:   map[int]string{},
+		authorize: func(ctx context.Context, c *Client, want Identity) (Identity, error) { return c.Account(ctx, want) },
+		persist:   profiles.ChatProfile.Save,
+	}
+	return b, func() {
+		shutdown()
+		b.mu.Lock()
+		b.closed = true
+		if b.cancel != nil {
+			b.cancel()
+		}
+		b.mu.Unlock()
+		b.wg.Wait()
+		b.disconnect()
+	}
+}
+func (b *Bridge) enter(task string) (context.Context, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return nil, ErrDisconnected
+	}
+	if b.cancel != nil {
+		return nil, errBusy
+	}
+	ctx, cancel := context.WithCancel(b.life)
+	b.task = task
+	b.cancel = cancel
+	b.wg.Add(1)
+	return ctx, nil
+}
+func (b *Bridge) release() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.cancel()
+	b.cancel = nil
+	b.task = ""
+	b.wg.Done()
+}
+func (b *Bridge) Cancel(task string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.task == task && b.cancel != nil {
+		b.cancel()
+	}
+}
+func (b *Bridge) disconnect() {
+	if b.client != nil {
+		b.client.Close()
+		b.client = nil
+	}
+}
+func (b *Bridge) identity() Identity { return Identity{b.profile.Owner, b.profile.Email} }
+
+func (b *Bridge) Connect(local int, login bool) (State, error) {
+	ctx, err := b.enter("")
+	if err != nil {
+		return State{}, err
+	}
+	defer b.release()
+	if local < 1 {
+		return State{}, ErrRequest
+	}
+	if b.profile.ID == "" {
+		b.profile, err = profiles.Chat(b.startup)
+		if err != nil {
+			return State{}, errSave
+		}
+		b.cfg = Config{Home: b.profile.Home, Directory: b.profile.Directory}
+	}
+	b.disconnect()
+	c, err := Dial(ctx, b.cfg)
+	if err != nil {
+		return State{}, err
+	}
+	success := false
+	defer func() {
+		if !success {
+			c.Close()
+		}
+	}()
+	id, err := b.authorize(ctx, c, b.identity())
+	if login && errors.Is(err, ErrLogin) {
+		authCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		id, err = c.Login(authCtx, b.identity(), b.open)
+		cancel()
+	}
+	if err != nil {
+		return State{}, err
+	}
+	b.profile.Owner = id.Owner
+	b.profile.Email = id.Email
+	if err = b.persist(b.profile); err != nil {
+		return State{}, errSave
+	}
+	models, err := c.Models(ctx)
+	if err != nil {
+		return State{}, err
+	}
+	b.model = models[0].Model
+	found := false
+	for _, m := range models {
+		if m.IsDefault {
+			b.model = m.Model
+		}
+		if m.Model == b.profile.Model {
+			found = true
+		}
+	}
+	if b.profile.Model != "" {
+		if !found {
+			return State{}, ErrModel
+		}
+		b.model = b.profile.Model
+	}
+	state := State{ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
+	if limits, err := c.Limits(ctx); err == nil {
+		state.Limits = &limits
+	}
+	last := b.profile.Last
+	if last != "" {
+		if _, err = c.Thread(ctx, b.cfg.Directory, last, b.model); err != nil {
+			return State{}, err
+		}
+		page, err := c.History(ctx, last, "")
+		if err != nil {
+			return State{}, err
+		}
+		state.ConversationID = last
+		state.Messages = messages(page)
+		state.NextCursor = page.NextCursor
+	}
+	if ctx.Err() != nil {
+		return State{}, ctx.Err()
+	}
+	b.client = c
+	b.threads[local] = last
+	success = true
+	return state, nil
+}
+func (b *Bridge) Logout() error {
+	ctx, err := b.enter("")
+	if err != nil {
+		return err
+	}
+	defer b.release()
+	if b.client == nil {
+		return ErrLogin
+	}
+	if err = b.client.Logout(ctx); err != nil {
+		return err
+	}
+	b.disconnect()
+	b.threads = map[int]string{}
+	return nil
+}
+
+func messages(page Page) []app.Message {
+	list := []app.Message{}
+	for n := len(page.Data) - 1; n >= 0; n-- {
+		for _, i := range page.Data[n].Items {
+			msg := app.Message{ID: i.ID, Attachments: []app.Attachment{}}
+			switch i.Type {
+			case "userMessage":
+				msg.Role = "user"
+				for _, part := range i.Content {
+					if part.Type == "text" {
+						msg.Text = part.Text
+						break
+					}
+				}
+			case "agentMessage":
+				msg.Role = "assistant"
+				msg.Text = i.Text
+			default:
+				continue
+			}
+			if msg.Text != "" {
+				list = append(list, msg)
+			}
+		}
+	}
+	return list
+}
+func (b *Bridge) Older(local int, cursor string) (State, error) {
+	ctx, err := b.enter("")
+	if err != nil {
+		return State{}, err
+	}
+	defer b.release()
+	id := b.threads[local]
+	if b.client == nil || id == "" || cursor == "" {
+		return State{}, ErrRequest
+	}
+	page, err := b.client.History(ctx, id, cursor)
+	if err != nil {
+		return State{}, err
+	}
+	return State{ProfileID: b.profile.ID, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
+}
+
+func (b *Bridge) Start(req app.Request) error {
+	if req.TaskID == "" || req.ThreadID < 1 || strings.TrimSpace(req.Text) == "" || len([]rune(req.Text)) > 4000 {
+		return ErrRequest
+	}
+	ctx, err := b.enter(req.TaskID)
+	if err != nil {
+		return err
+	}
+	if b.client == nil {
+		b.release()
+		return ErrLogin
+	}
+	go func() {
+		event := app.Event{ThreadID: req.ThreadID, TaskID: req.TaskID, Seq: 1, ProfileID: b.profile.ID, ConversationID: b.threads[req.ThreadID]}
+		err := b.run(ctx, req, &event)
+		event.Text = ""
+		switch {
+		case errors.Is(err, context.Canceled):
+			event.Kind = "cancelled"
+		case err != nil:
+			event.Kind = "failed"
+			event.Error = &app.ChatError{Code: "unavailable", Message: err.Error()}
+		default:
+			event.Kind = "completed"
+		}
+		b.emit(event)
+		b.release()
+	}()
+	return nil
+}
+func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
+	c := b.client
+	if _, err := b.authorize(ctx, c, b.identity()); err != nil {
+		if errors.Is(err, ErrDisconnected) {
+			return b.recover(ctx, e)
+		}
+		return err
+	}
+	id, err := c.Thread(ctx, b.cfg.Directory, e.ConversationID, b.model)
+	if err != nil {
+		if errors.Is(err, ErrDisconnected) {
+			return b.recover(ctx, e)
+		}
+		return err
+	}
+	e.ConversationID = id
+	b.threads[req.ThreadID] = id
+	if b.profile.Last != id {
+		previous := b.profile.Last
+		b.profile.Last = id
+		if err = b.persist(b.profile); err != nil {
+			b.profile.Last = previous
+			return errSave
+		}
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
+	e.TurnID, err = c.Begin(b.life, id, req.Text, b.model)
+	if err == nil {
+		err = c.Stream(ctx, id, e.TurnID, func(u Update) {
+			e.Kind = u.Kind
+			e.Text = u.Text
+			b.emit(*e)
+			e.Seq++
+		})
+	}
+	if errors.Is(err, ErrDisconnected) || errors.Is(err, context.DeadlineExceeded) {
+		return b.recover(ctx, e)
+	}
+	return err
+}
+
+// При разрыве выполняем только чтение истории. turn/start здесь не повторяется.
+func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
+	b.disconnect()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	c, err := Dial(ctx, b.cfg)
+	if err != nil {
+		return err
+	}
+	if _, err = b.authorize(ctx, c, b.identity()); err != nil {
+		c.Close()
+		return err
+	}
+	b.client = c
+	if e.ConversationID == "" {
+		return ErrDisconnected
+	}
+	if _, err = c.Thread(ctx, b.cfg.Directory, e.ConversationID, b.model); err != nil {
+		return err
+	}
+	page, err := c.History(ctx, e.ConversationID, "")
+	if err != nil {
+		return err
+	}
+	for _, turn := range page.Data {
+		if turn.ID != e.TurnID || e.TurnID == "" {
+			continue
+		}
+		var parts []string
+		for _, i := range turn.Items {
+			if i.Type == "agentMessage" {
+				parts = append(parts, i.Text)
+			}
+		}
+		if len(parts) > 0 {
+			e.Kind = "replace"
+			e.Text = strings.Join(parts, "\n")
+			b.emit(*e)
+			e.Seq++
+		}
+		if turn.Status == "completed" {
+			return nil
+		}
+		if turn.Status == "interrupted" {
+			return context.Canceled
+		}
+		break
+	}
+	return ErrDisconnected
+}
