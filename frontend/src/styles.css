@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+:root,
+.modal {
+  font:
+    15px/1.5 "Segoe UI",
+    system-ui,
+    sans-serif;
+  --bg: #161619;
+  --side: #1d1d21;
+  --surface: #24242a;
+  --line: #38383f;
+  --text: #f5f4fa;
+  --muted: #aaa9b6;
+  --active: #382d50;
+  --accent: #c3a5ff;
+}
+.light {
+  --bg: #fff;
+  --side: #f6f6fa;
+  --surface: #fafafd;
+  --line: #dedee7;
+  --text: #21212b;
+  --muted: #616171;
+  --active: #ece5fc;
+  --accent: #6430b5;
+}
+.shell,
+.modal {
+  background: var(--bg);
+  color: var(--text);
+}
+aside {
+  width: clamp(210px, 23vw, 280px);
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+button {
+  cursor: pointer;
+  transition: background 0.15s;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+button:hover {
+  background: var(--surface);
+}
+button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.row,
+.icon {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  border-radius: 10px;
+}
+.row {
+  padding: 10px 12px;
+  width: 100%;
+  font-size: 14px;
+}
+.icon {
+  width: 36px;
+  height: 36px;
+  justify-content: center;
+}
+.new,
+.prompt,
+.modal {
+  border: 1px solid var(--line);
+}
+.new {
+  background: var(--bg);
+}
+[aria-current="true"],
+[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--accent);
+}
+.caption {
+  color: var(--muted);
+  font-size: 13px;
+}
+.prompt {
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+.prompt svg:first-child {
+  color: var(--accent);
+}
+.content {
+  width: min(760px, 92%);
+  margin: auto;
+}
+.user {
+  background: var(--active);
+  width: fit-content;
+  max-width: 80%;
+  margin-left: auto;
+  padding: 11px 16px;
+  border-radius: 18px 18px 4px 18px;
+}
+.composer {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.composer:focus-within {
+  border-color: var(--accent);
+}
+.send {
+  background: #7643d4;
+  color: white;
+  border-radius: 50%;
+}
+.send:hover {
+  background: #8756e3;
+}
+.modal {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(400px, 90%);
+  padding: 24px;
+  border-radius: 20px;
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}

@@ -1,0 +1,244 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import * as Dialog from "@radix-ui/react-dialog";
+import {
+  ArrowUp,
+  ChevronRight,
+  CircleHelp,
+  Laptop,
+  MessageSquare,
+  Moon,
+  PanelLeft,
+  Settings2,
+  Square,
+  SquarePen,
+  Sun,
+  X,
+} from "lucide-react";
+import { MotionConfig, motion } from "motion/react";
+import { send, stop, useChat } from "./store";
+import spark from "./spark.svg";
+import "./styles.css";
+
+declare global {
+  interface Window {
+    go?: { chat: { Service: { Reply(text: string): Promise<string> } } };
+  }
+}
+
+const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
+async function reply(text: string) {
+  if (window.go) return window.go.chat.Service.Reply(text);
+  return "Браузерный просмотр. Для связи с Go запустите wails dev.\n\n" + text;
+}
+
+function App() {
+  const { active, threads, update, select, createThread } = useChat();
+  const thread = threads.find((t) => t.id === active)!;
+  const [collapsed, collapse] = useState(false);
+  const [light, setLight] = useState(localStorage.getItem("theme") === "light");
+  const input = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const draft = (value: string) =>
+    update(active, (t) => ({ ...t, draft: value }));
+  const submit = () => {
+    follow.current = true;
+    void send(active, reply);
+  };
+  useEffect(() => {
+    follow.current = true;
+    input.current?.focus();
+  }, [active]);
+  useEffect(() => {
+    if (follow.current) end.current?.scrollIntoView();
+  }, [thread.messages]);
+  useEffect(() => {
+    localStorage.setItem("theme", light ? "light" : "dark");
+  }, [light]);
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className={"shell flex h-dvh " + (light ? "light" : "")}>
+        {!collapsed && (
+          <aside className="flex flex-col gap-4 p-4">
+            <div className="flex items-center gap-2 px-2 py-1 font-semibold">
+              <img width="29" src={spark} alt="" />
+              Nexora Assist
+            </div>
+            <button className="new row" onClick={createThread}>
+              <SquarePen />
+              Новый чат
+            </button>
+            <div className="caption px-3 pt-2">Беседы</div>
+            <nav className="min-h-0 flex-1 overflow-auto">
+              {threads.map((t) => (
+                <button
+                  key={t.id}
+                  className="row"
+                  aria-current={active === t.id}
+                  onClick={() => select(t.id)}
+                >
+                  <MessageSquare />
+                  <span className="truncate">
+                    {t.messages[0] || "Новый чат"}
+                  </span>
+                </button>
+              ))}
+            </nav>
+            <Dialog.Root>
+              <Dialog.Trigger className="row">
+                <Settings2 />
+                Настройки
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="fixed inset-0 bg-black/50" />
+                <Dialog.Content className={"modal " + (light ? "light" : "")}>
+                  <Dialog.Title className="text-xl font-semibold">
+                    Оформление
+                  </Dialog.Title>
+                  <Dialog.Description className="caption mt-1 mb-5">
+                    Выберите тему Nexora Assist
+                  </Dialog.Description>
+                  <div className="flex gap-2">
+                    <button
+                      className="row"
+                      aria-pressed={!light}
+                      onClick={() => setLight(false)}
+                    >
+                      <Moon />
+                      Тёмная
+                    </button>
+                    <button
+                      className="row"
+                      aria-pressed={light}
+                      onClick={() => setLight(true)}
+                    >
+                      <Sun />
+                      Светлая
+                    </button>
+                  </div>
+                  <Dialog.Close
+                    className="icon absolute top-4 right-4"
+                    aria-label="Закрыть"
+                  >
+                    <X />
+                  </Dialog.Close>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          </aside>
+        )}
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="flex items-center gap-3 px-5 py-3">
+            <button
+              className="icon"
+              aria-label="Боковая панель"
+              onClick={() => collapse(!collapsed)}
+            >
+              <PanelLeft />
+            </button>
+            <strong className="truncate">
+              {thread.messages[0] || "Новый чат"}
+            </strong>
+            <span className="caption ml-auto flex shrink-0 items-center gap-2">
+              <Laptop />
+              Локальное демо
+            </span>
+          </header>
+          <section
+            className="flex-1 overflow-auto"
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              follow.current =
+                el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+            }}
+          >
+            {thread.messages.length === 0 ? (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center"
+              >
+                <img src={spark} width="62" alt="" />
+                <h1 className="mt-5 text-3xl font-semibold tracking-tight">
+                  Добро пожаловать в Nexora
+                </h1>
+                <p className="caption mt-2">
+                  Попробуйте локальный чат без подключения к ИИ
+                </p>
+                <div className="mt-7 flex flex-wrap justify-center gap-2">
+                  {prompts.map((q) => (
+                    <button
+                      className="prompt flex items-center gap-2"
+                      key={q}
+                      onClick={() => {
+                        draft(q);
+                        input.current?.focus();
+                      }}
+                    >
+                      <CircleHelp />
+                      {q}
+                      <ChevronRight />
+                    </button>
+                  ))}
+                </div>
+              </motion.div>
+            ) : (
+              <div className="content space-y-6 py-6">
+                {thread.messages.map((message, i) => (
+                  <div
+                    key={i}
+                    className={i % 2 ? "flex items-start gap-3" : "user"}
+                  >
+                    {i % 2 === 1 && <img src={spark} alt="Nexora" width="26" />}
+                    <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+                      {message || "…"}
+                    </p>
+                  </div>
+                ))}
+                <div ref={end} />
+              </div>
+            )}
+          </section>
+          <footer className="content py-4">
+            <div className="composer flex items-end gap-3 p-3">
+              <textarea
+                aria-label="Сообщение"
+                ref={input}
+                placeholder="Напишите сообщение…"
+                rows={2}
+                maxLength={4000}
+                className="flex-1 resize-none p-2 outline-none"
+                value={thread.draft}
+                onChange={(e) => draft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing
+                  ) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+              />
+              <button
+                className="send icon"
+                disabled={!thread.busy && !thread.draft.trim()}
+                aria-label={thread.busy ? "Остановить" : "Отправить"}
+                onClick={() => (thread.busy ? stop(active) : submit())}
+              >
+                {thread.busy ? <Square /> : <ArrowUp />}
+              </button>
+            </div>
+            <p className="caption mt-2 text-center">
+              История хранится до закрытия приложения
+            </p>
+          </footer>
+        </main>
+      </div>
+    </MotionConfig>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);
