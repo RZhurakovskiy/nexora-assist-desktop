@@ -1,6 +1,6 @@
 # Nexora Assist Desktop
 
-Новая реализация клиента Nexora Assist на Go, Wails и React. [План разработки](ROADMAP.md) · [Правила для агентов](AGENTS.md)
+Новая реализация клиента Nexora Assist на Go, Wails и React.
 
 ## Что работает
 
