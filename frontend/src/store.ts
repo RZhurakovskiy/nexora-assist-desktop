@@ -6,6 +6,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   archived?: boolean;
+  unread?: boolean;
   model?: string;
   models?: Connection["models"];
   effort?: string;
@@ -28,6 +29,8 @@ const empty = (id: number): Thread => ({
 
 type State = {
   threads: Thread[];
+  last: Record<string, number>;
+  switchProfile: (profile: string) => void;
   active: number;
   select: (id: number) => void;
   switchMode: (mode: Mode) => void;
@@ -41,7 +44,33 @@ type State = {
 export const useChat = create<State>((set, get) => ({
   threads: [empty(1)],
   active: 1,
-  select: (active) => set({ active }),
+  last: {},
+  select: (active) =>
+    set(({ threads }) => ({
+      active,
+      threads: threads.map((t) =>
+        t.id === active && t.unread ? { ...t, unread: false } : t,
+      ),
+    })),
+  switchProfile: (profile) => {
+    const { active, threads, last, select } = get();
+    const current = threads.find((t) => t.id === active)!;
+    if (current.profileId === profile) return;
+    const candidates = threads.filter(
+      (t) => t.profileId === profile && !t.archived,
+    );
+    const next =
+      candidates.find((t) => t.id === last[profile]) ?? candidates[0];
+    set({ last: { ...last, [current.profileId]: active } });
+    if (next) select(next.id);
+    else {
+      const id = Math.max(...threads.map((t) => t.id)) + 1;
+      set({
+        active: id,
+        threads: [{ ...empty(id), profileId: profile }, ...threads],
+      });
+    }
+  },
   connected: (id, session) =>
     set(({ threads }) => {
       const previous = threads.find((t) => t.id === id);
@@ -68,19 +97,32 @@ export const useChat = create<State>((set, get) => ({
           return [{ ...t, messages: [], cursor: undefined, task: undefined }];
         return archive ? [{ ...t, archived: true }] : [];
       });
-      if (!next.some((t) => !t.model && !t.archived))
-        next.push(empty(Math.max(...threads.map((t) => t.id)) + 1));
+      const owner = threads.find((t) => t.id === active)!.profileId;
+      if (!next.some((t) => t.profileId === owner && !t.model && !t.archived))
+        next.push({
+          ...empty(Math.max(...threads.map((t) => t.id)) + 1),
+          profileId: owner,
+        });
       return {
         threads: next,
         active: next.some((t) => t.id === active && !t.archived)
           ? active
-          : next.find((t) => !t.archived)!.id,
+          : next.find((t) => t.profileId === owner && !t.archived)!.id,
       };
     }),
   logout: () =>
-    set(({ threads }) => {
-      const demo = threads.filter((t) => !t.model);
-      return { threads: demo, active: demo.find((t) => !t.archived)!.id };
+    set(({ threads, active }) => {
+      const owner = threads.find((t) => t.id === active)!.profileId;
+      const remaining = threads.filter(
+        (t) => !t.model || t.profileId !== owner,
+      );
+      const demo = remaining.find((t) => t.profileId === owner && !t.archived);
+      if (demo) return { threads: remaining, active: demo.id };
+      const id = Math.max(...threads.map((t) => t.id)) + 1;
+      return {
+        threads: [{ ...empty(id), profileId: owner }, ...remaining],
+        active: id,
+      };
     }),
   switchMode: (mode) => {
     const { active, update } = get();
@@ -206,6 +248,7 @@ export async function send(id: number, source: Source) {
         ? t.images
         : item.images,
     draft: status === "failed" && !item.draft ? t.draft : item.draft,
+    unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),
   }));

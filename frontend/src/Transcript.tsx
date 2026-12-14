@@ -5,7 +5,13 @@ const RichText = lazy(async () => ({
   default: (await import("./Markdown")).RichText,
 }));
 import spark from "./spark.svg";
-export const Bubble = memo(function Bubble({ message }: { message: Message }) {
+export const Bubble = memo(function Bubble({
+  message,
+  profile,
+}: {
+  message: Message;
+  profile: string;
+}) {
   return (
     <div
       data-message={message.id}
@@ -31,7 +37,7 @@ export const Bubble = memo(function Bubble({ message }: { message: Message }) {
         {message.role === "assistant" &&
         /[#*~_\[<>|\n\x60]/.test(message.text) ? (
           <Suspense fallback={<p>{message.text}</p>}>
-            <RichText text={message.text} />
+            <RichText profile={profile} text={message.text} />
           </Suspense>
         ) : (
           <p className="whitespace-pre-wrap wrap-anywhere">

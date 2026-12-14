@@ -1,0 +1,120 @@
+package codex
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+)
+
+func TestOfflineAccounts(t *testing.T) {
+	for _, crash := range []bool{false, true} {
+		t.Run(fmt.Sprintf("crash=%v", crash), func(t *testing.T) {
+			gate := make(chan struct{})
+			first, second := offlineWithGate(t, gate), offlineWithGate(t, gate)
+			root := t.TempDir()
+			t.Setenv("LOCALAPPDATA", root)
+			t.Setenv("XDG_DATA_HOME", root)
+			dir, err := profiles.DefaultRoot()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			var entries []params
+			for i := 1; i <= 10; i++ {
+				entries = append(entries, params{"id": fmt.Sprintf("11111111-1111-4111-8111-%012d", i), "owner": fmt.Sprint(i), "label": fmt.Sprint(i), "email": "", "workspace": "", "plan": ""})
+			}
+			data, err := json.Marshal(params{"profiles": entries})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.WriteFile(filepath.Join(dir, "profiles.json"), data, 0600); err != nil {
+				t.Fatal(err)
+			}
+			start := profiles.NewStartup()
+			release, err := profiles.Start(start)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer release()
+			events := make(chan app.Event, 100)
+			accounts, shutdown := NewAccounts(start, nil, func(e app.Event) { events <- e })
+			defer shutdown()
+			list, err := accounts.List()
+			if err != nil || len(list) != 10 {
+				t.Fatal(list, err)
+			}
+			if err = accounts.Start("unknown", app.Request{}); err != ErrOwner {
+				t.Fatal("неизвестный профиль", err)
+			}
+			var processes []*Client
+			for i, f := range []*fixture{first, second} {
+				owner := list[i].ID
+				b := accounts.sessions[owner]
+				if err = os.MkdirAll(filepath.Dir(b.cfg.Home), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err = os.Rename(f.Home, b.cfg.Home); err != nil {
+					t.Fatal(err)
+				}
+				b.cfg.Engine = f.Engine
+				b.authorize = func(_ context.Context, _ *Client, want Identity) (Identity, error) { return want, nil }
+				state, err := accounts.Connect(owner, 1, false)
+				if err != nil || state.ProfileID != owner {
+					t.Fatal("connect", err)
+				}
+				processes = append(processes, b.client)
+			}
+			for _, p := range list[:2] {
+				if err = accounts.Start(p.ID, app.Request{ThreadID: 1, TaskID: "same", Text: p.Name}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			deadline := time.After(35 * time.Second)
+			seen := map[string]bool{}
+			done := map[string]string{}
+			for len(done) < 2 {
+				select {
+				case <-deadline:
+					t.Fatal("timeout", seen, done)
+				case e := <-events:
+					if e.ProfileID != list[0].ID && e.ProfileID != list[1].ID {
+						t.Fatal("profile", e)
+					}
+					if e.Kind == "delta" && !seen[e.ProfileID] {
+						seen[e.ProfileID] = true
+						if len(seen) == 2 {
+							if crash {
+								if err = processes[0].p.cmd.Process.Kill(); err != nil {
+									t.Fatal(err)
+								}
+							}
+							close(gate)
+						}
+					}
+					if e.Kind == "completed" || e.Kind == "cancelled" || e.Kind == "failed" {
+						if len(seen) != 2 {
+							t.Fatal("ответы не пересекались", e.Kind, e.Error)
+						}
+						done[e.ProfileID] = e.Kind
+					}
+				}
+			}
+			if done[list[1].ID] != "completed" || !crash && done[list[0].ID] != "completed" || first.hits.Load() != 1 || second.hits.Load() != 1 {
+				t.Fatal(done)
+			}
+			saved, err := profiles.Chats(start)
+			if err != nil || saved[0].Last == "" || saved[1].Last == "" || saved[0].Last == saved[1].Last {
+				t.Fatal("потеря истории", err)
+			}
+		})
+	}
+}

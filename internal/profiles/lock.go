@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
 )
 
 var ErrBusy = errors.New("хранилище занято или блокировка недоступна")
@@ -23,8 +24,9 @@ func acquire(root string) (*os.File, error) {
 
 // Session не передаёт Wails содержимое индекса.
 type Session struct {
-	file  *os.File
-	index *Index
+	chatMu sync.Mutex
+	file   *os.File
+	index  *Index
 }
 
 func Open(root string) (*Session, error) {
@@ -45,7 +47,7 @@ func Open(root string) (*Session, error) {
 		f.Close()
 		return nil, ErrIndex
 	}
-	return &Session{f, index}, nil
+	return &Session{file: f, index: index}, nil
 }
 func (s *Session) Close() error   { return s.file.Close() }
 func (s *Session) Active() string { return s.index.Active }

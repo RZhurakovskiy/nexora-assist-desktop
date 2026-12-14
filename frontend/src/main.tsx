@@ -26,15 +26,32 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { send, stop, useChat } from "./store";
-import { codexError, stream } from "./stream";
+import { codexError, stream, forProfile, type Profile } from "./stream";
 import { useTheme } from "./theme";
 import spark from "./spark.svg";
 import "./styles.css";
 
 const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
-function App({ initialTheme }: { initialTheme: string }) {
-  const { active, threads, update, select, createThread } = useChat();
-  const thread = threads.find((t) => t.id === active)!;
+function App({
+  initialTheme,
+  profiles,
+}: {
+  initialTheme: string;
+  profiles: Profile[];
+}) {
+  const {
+    active,
+    threads: all,
+    update,
+    select,
+    createThread,
+    switchProfile,
+  } = useChat();
+  const thread = all.find((t) => t.id === active)!;
+  const owner = thread.profileId;
+  const threads = profiles.length
+    ? all.filter((t) => t.profileId === owner)
+    : all;
   const busy = thread.task?.status === "running";
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
@@ -62,10 +79,14 @@ function App({ initialTheme }: { initialTheme: string }) {
       window.removeEventListener("keydown", key);
     };
   }, [covered]);
-  const codex = window.go?.codex?.Bridge;
+  const codex = forProfile(owner);
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState("");
-  const [limit, setLimit] = useState<number>();
+  const [limits, setLimits] = useState<Record<string, number | undefined>>({});
+  const limit = limits[owner];
+  function setLimit(value?: number) {
+    setLimits((current) => ({ ...current, [owner]: value }));
+  }
   const remote = thread.model ? thread : threads.find((t) => t.model);
   const working = threads.some((t) => t.model && t.task?.status === "running");
   async function account(action: "connect" | "logout" | "older") {
@@ -85,7 +106,7 @@ function App({ initialTheme }: { initialTheme: string }) {
           cursor: page.nextCursor,
         }));
       } else {
-        const id = remote?.id ?? Math.max(...threads.map((t) => t.id)) + 1;
+        const id = remote?.id ?? Math.max(...all.map((t) => t.id)) + 1;
         const session = await codex.Connect(id, true);
         useChat.getState().connected(id, session);
         setLimit(session.limits?.primary?.usedPercent);
@@ -204,6 +225,43 @@ function App({ initialTheme }: { initialTheme: string }) {
                 </button>
               )}
             </div>
+            {profiles.length > 1 && (
+              <label className="account-picker">
+                <span className="caption">
+                  Профиль{" "}
+                  {all.some((t) => t.profileId !== owner && t.unread)
+                    ? "· Есть новые ответы"
+                    : ""}
+                </span>
+                <select
+                  aria-label="Активный профиль"
+                  disabled={pending}
+                  value={owner}
+                  onChange={(e) => {
+                    browse(false);
+                    setNotice("");
+                    warn("");
+                    switchProfile(e.target.value);
+                    if (compact) collapse(true);
+                  }}
+                >
+                  {profiles.map((p, i) => {
+                    const items = all.filter((t) => t.profileId === p.id);
+                    const status = items.some((t) => t.unread)
+                      ? " · Новый ответ"
+                      : items.some((t) => t.task?.status === "running")
+                        ? " · Отвечает"
+                        : "";
+                    return (
+                      <option key={p.id} value={p.id}>
+                        {i + 1}. {p.name || "Профиль"}
+                        {status}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+            )}
             <button
               className="new row"
               disabled={pending}
@@ -232,6 +290,9 @@ function App({ initialTheme }: { initialTheme: string }) {
                     }}
                   >
                     <MessageSquare />
+                    {t.unread && (
+                      <span className="unread" aria-label="Новый ответ" />
+                    )}
                     <span className="truncate">
                       {t.model ? "Codex · " : ""}
                       {t.messages[0]?.text || "Новый чат"}
@@ -452,7 +513,11 @@ function App({ initialTheme }: { initialTheme: string }) {
                 ) : (
                   <div className="content space-y-6 py-6">
                     {thread.messages.map((message) => (
-                      <Bubble key={message.id} message={message} />
+                      <Bubble
+                        key={active + ":" + message.id}
+                        profile={owner}
+                        message={message}
+                      />
                     ))}
                   </div>
                 )}
@@ -605,15 +670,17 @@ function App({ initialTheme }: { initialTheme: string }) {
 
 async function mount() {
   const startup = window.go?.profiles?.Startup;
-  const [profileId, appearance] = await Promise.all([
+  const [profileId, appearance, profiles = []] = await Promise.all([
     startup?.Active(),
     startup?.Appearance(),
+    window.go?.codex?.Accounts?.List(),
   ]);
   document.documentElement.dataset.font = appearance?.font ?? "sans";
   const state = useChat.getState();
-  if (profileId) state.update(state.active, (t) => ({ ...t, profileId }));
+  const owner = profileId || profiles[0]?.id;
+  if (owner) state.update(state.active, (t) => ({ ...t, profileId: owner }));
   createRoot(document.getElementById("root")!).render(
-    <App initialTheme={appearance?.theme ?? "system"} />,
+    <App profiles={profiles} initialTheme={appearance?.theme ?? "system"} />,
   );
 }
 

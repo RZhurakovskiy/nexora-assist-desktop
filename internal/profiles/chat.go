@@ -24,8 +24,40 @@ func Chat(s *Startup) (ChatProfile, error) {
 	return chatProfile(s.session)
 }
 func chatProfile(s *Session) (ChatProfile, error) {
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	return profileByID(s, s.Active())
+}
+
+// Chats возвращает только профили из проверенного индекса.
+func Chats(start *Startup) ([]ChatProfile, error) {
+	<-start.ready
+	s := start.session
+	if s == nil {
+		return nil, ErrIndex
+	}
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	var list []ChatProfile
+	for _, item := range s.index.Profiles {
+		p, err := profileByID(s, item.ID)
+		if err != nil {
+			return nil, err
+		}
+		p.Name = item.Name
+		list = append(list, p)
+	}
+	if len(list) == 0 {
+		p, err := profileByID(s, "")
+		if err != nil {
+			return nil, err
+		}
+		list = append(list, p)
+	}
+	return list, nil
+}
+func profileByID(s *Session, id string) (ChatProfile, error) {
 	root := filepath.Dir(s.file.Name())
-	id := s.Active()
 	if id == "" {
 		id = uid.NewString()
 	}
@@ -45,6 +77,8 @@ func chatProfile(s *Session) (ChatProfile, error) {
 		}
 	}
 	p.save = func(value ChatProfile) error {
+		s.chatMu.Lock()
+		defer s.chatMu.Unlock()
 		if value.ID != id || value.Owner == "" && value.Email == "" {
 			return ErrIndex
 		}
@@ -105,11 +139,13 @@ func chatProfile(s *Session) (ChatProfile, error) {
 	return p, nil
 }
 
-// HistoryProfiles вызывается только из Go под блокировкой операций Bridge.
+// HistoryProfiles читает общий индекс под той же блокировкой, что и Save.
 func HistoryProfiles(s *Startup) []ChatProfile {
 	if s == nil || s.session == nil {
 		return nil
 	}
+	s.session.chatMu.Lock()
+	defer s.session.chatMu.Unlock()
 	index := s.session.index
 	var list []ChatProfile
 	for n, p := range index.Profiles {

@@ -1,15 +1,25 @@
+import { forProfile } from "./stream";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import highlight from "rehype-highlight";
 import { useEffect, useState } from "react";
 
-function Picture({ path, alt }: { path: string; alt: string }) {
+function Picture({
+  path,
+  alt,
+  profile,
+}: {
+  path: string;
+  alt: string;
+  profile: string;
+}) {
   const [url, set] = useState("");
   useEffect(() => {
     let alive = true;
     set("");
     if (/^screenshots\/[a-zA-Z0-9-]+[.]png$/.test(path))
-      void window.go?.codex?.Bridge.Screenshot?.(path)
+      void forProfile(profile)
+        ?.Screenshot?.(path)
         .then((value) => {
           if (alive) set(value);
         })
@@ -17,7 +27,7 @@ function Picture({ path, alt }: { path: string; alt: string }) {
     return () => {
       alive = false;
     };
-  }, [path]);
+  }, [path, profile]);
   if (/^https?:\/\//i.test(path))
     return (
       <a href={path} rel="noreferrer" target="_blank">
@@ -32,7 +42,13 @@ function Picture({ path, alt }: { path: string; alt: string }) {
     <span>{alt || path}</span>
   );
 }
-export function RichText({ text }: { text: string }) {
+export function RichText({
+  text,
+  profile = "",
+}: {
+  text: string;
+  profile?: string;
+}) {
   return (
     <div className="prose min-w-0 wrap-anywhere">
       <Markdown
@@ -42,6 +58,7 @@ export function RichText({ text }: { text: string }) {
         components={{
           img: ({ src, alt }) => (
             <Picture
+              profile={profile}
               path={typeof src === "string" ? src : ""}
               alt={alt ?? ""}
             />

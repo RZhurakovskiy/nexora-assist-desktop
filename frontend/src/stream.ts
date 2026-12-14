@@ -40,39 +40,64 @@ type Bridge = {
   Cancel(threadId: number, taskId: string): Promise<void>;
 };
 
+export type Profile = { id: string; name: string };
+type Live = {
+  Connect(local: number, login: boolean): Promise<Connection>;
+  BrowseHistory?(
+    profile: string,
+    archive: boolean,
+    cursor: string,
+  ): Promise<{
+    sources: { id: string; name: string }[];
+    threads: { id: string; preview: string }[];
+    next: string;
+  }>;
+  ReadHistory?(
+    profile: string,
+    id: string,
+    cursor: string,
+    local: number,
+  ): Promise<Connection>;
+  ChangeHistory?(
+    profile: string,
+    id: string,
+    action: string,
+    confirmed: boolean,
+  ): Promise<number[]>;
+  Screenshot?(path: string): Promise<string>;
+  Steer?(task: string, text: string): Promise<void>;
+  Logout(): Promise<void>;
+  Older(local: number, cursor: string): Promise<Connection>;
+  Start(request: Request): Promise<void>;
+  Cancel(taskId: string): Promise<void>;
+};
+export function forProfile(owner: string): Live | undefined {
+  const codex = window.go?.codex;
+  const a = codex?.Accounts;
+  if (!a) return codex?.Bridge;
+  return {
+    Connect: (...args) => a.Connect(owner, ...args),
+    Logout: () => a.Logout(owner),
+    Start: (req) => a.Start(owner, req),
+    Cancel: (task) => a.Cancel(owner, task),
+    Steer: (...args) => a.Steer(owner, ...args),
+    Older: (...args) => a.Older(owner, ...args),
+    Screenshot: (name) => a.Screenshot(owner, name),
+    BrowseHistory: (...args) => a.BrowseHistory(owner, ...args),
+    ReadHistory: (...args) => a.ReadHistory(owner, ...args),
+    ChangeHistory: (...args) => a.ChangeHistory(owner, ...args),
+  };
+}
 declare global {
   interface Window {
     go?: {
       codex?: {
-        Bridge: {
-          Connect(local: number, login: boolean): Promise<Connection>;
-          BrowseHistory?(
-            profile: string,
-            archive: boolean,
-            cursor: string,
-          ): Promise<{
-            sources: { id: string; name: string }[];
-            threads: { id: string; preview: string }[];
-            next: string;
-          }>;
-          ReadHistory?(
-            profile: string,
-            id: string,
-            cursor: string,
-            local: number,
-          ): Promise<Connection>;
-          ChangeHistory?(
-            profile: string,
-            id: string,
-            action: string,
-            confirmed: boolean,
-          ): Promise<number[]>;
-          Screenshot?(path: string): Promise<string>;
-          Steer?(task: string, text: string): Promise<void>;
-          Logout(): Promise<void>;
-          Older(local: number, cursor: string): Promise<Connection>;
-          Start(request: Request): Promise<void>;
-          Cancel(taskId: string): Promise<void>;
+        Bridge?: Live;
+        Accounts?: { List(): Promise<Profile[]> } & {
+          [K in keyof Required<Live>]: (
+            owner: string,
+            ...args: Parameters<Required<Live>[K]>
+          ) => ReturnType<Required<Live>[K]>;
         };
       };
       profiles?: {
@@ -108,7 +133,7 @@ const lost: Result = {
 };
 
 export const stream: Source = async (request, append, signal) => {
-  const live = window.go?.codex?.Bridge;
+  const live = forProfile(request.profileId ?? "");
   const service = request.profileId ? live : window.go?.chat.Service;
   const runtime = window.runtime;
   if (!service || !runtime) {

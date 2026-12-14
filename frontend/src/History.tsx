@@ -2,7 +2,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { History as HistoryIcon, X } from "lucide-react";
 import { useState } from "react";
 import { useChat, type Thread } from "./store";
-import { codexError, type Connection } from "./stream";
+import { forProfile, codexError, type Connection } from "./stream";
 
 type Entry = { id: string; preview: string };
 type Action = "archive" | "unarchive" | "delete";
@@ -21,7 +21,10 @@ export function History({
 }) {
   const { threads, select, update, connected, remove, createThread } =
     useChat();
-  const api = window.go?.codex?.Bridge;
+  const owner = threads.find(
+    (t) => t.id === useChat.getState().active,
+  )!.profileId;
+  const api = forProfile(owner);
   const [open, setOpen] = useState(false);
   const [query, search] = useState("");
   const [profile, source] = useState("");
@@ -36,7 +39,9 @@ export function History({
   const [draft, edit] = useState("");
   const [confirm, ask] = useState(false);
   const own = profile === remote?.profileId;
-  const demo = threads.filter((t) => !t.model && !!t.archived === archive);
+  const demo = threads.filter(
+    (t) => t.profileId === owner && !t.model && !!t.archived === archive,
+  );
   const local = profile
     ? undefined
     : demo.find((t) => String(t.id) === selected);

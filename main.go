@@ -34,7 +34,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
 	}
 	service, closeService := chat.New(emit)
-	bridge, closeBridge := codex.NewBridge(startup, func(url string) error {
+	bridge, closeBridge := codex.NewAccounts(startup, func(url string) error {
 		<-ready
 		runtime.BrowserOpenURL(runtimeCtx, url)
 		return nil

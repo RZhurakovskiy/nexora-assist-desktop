@@ -19,7 +19,8 @@ type fixture struct {
 	hits atomic.Int32
 }
 
-func offline(t *testing.T) *fixture {
+func offline(t *testing.T) *fixture { return offlineWithGate(t, nil) }
+func offlineWithGate(t *testing.T, gate <-chan struct{}) *fixture {
 	t.Helper()
 	f := &fixture{Config: config(t)}
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
@@ -41,10 +42,18 @@ func offline(t *testing.T) *fixture {
 		item := params{"id": msg, "type": "message", "role": "assistant", "content": []string{}}
 		event(params{"type": "response.output_item.added", "item": item})
 		event(params{"type": "response.output_text.delta", "delta": "local "})
+		delay := 400 * time.Millisecond
+		if gate != nil {
+			delay = 20 * time.Second
+		}
 		select {
 		case <-r.Context().Done():
 			return
-		case <-time.After(400 * time.Millisecond):
+		case <-gate:
+		case <-time.After(delay):
+			if gate != nil {
+				return
+			}
 		}
 		event(params{"type": "response.output_text.delta", "delta": "answer"})
 		item["content"] = []params{{"type": "output_text", "text": "local answer"}}

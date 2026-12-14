@@ -471,3 +471,30 @@ summary {
 .history [role="alert"] {
   color: var(--accent);
 }
+
+.account-picker select {
+  display: block;
+  width: 100%;
+  margin-top: var(--unit);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  padding: calc(2 * var(--unit));
+}
+.unread {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (height < 650px) {
+  #sidebar {
+    gap: var(--unit);
+    overflow: auto;
+  }
+  #sidebar nav {
+    min-height: var(--control);
+  }
+}
