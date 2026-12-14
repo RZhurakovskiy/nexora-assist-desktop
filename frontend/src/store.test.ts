@@ -16,3 +16,22 @@ test("ответ и остановка относятся только к исх
   expect(old.task?.status).toBe("cancelled");
   expect(old.messages.map((m) => m.role)).toEqual(["user", "assistant"]);
 });
+
+test("пакет обновлений сохраняет ключ и последний фрагмент", async () => {
+  const state = useChat.getState();
+  state.createThread();
+  const id = useChat.getState().active;
+  state.update(id, (t) => ({ ...t, draft: "запрос" }));
+  const last = () => useChat.getState().threads[0].messages.at(-1)!;
+  await send(id, async (_, append) => {
+    const original = last();
+    for (let i = 0; i < 100; i++) append("а");
+    expect(last()).toBe(original);
+    await new Promise((r) => setTimeout(r, 32));
+    expect(last().id).toBe(original.id);
+    expect(last().text.length).toBe(100);
+    append("итог", true);
+    return { kind: "completed" };
+  });
+  expect(last().text).toBe("итог");
+});

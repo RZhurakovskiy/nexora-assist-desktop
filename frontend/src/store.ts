@@ -139,6 +139,7 @@ export async function send(id: number, source: Source) {
     messages: [...start, answer],
   }));
   let shown = "";
+  let frame: ReturnType<typeof setTimeout> | undefined;
   const messages = () => [...start, { ...answer, text: shown }];
   let result: Awaited<ReturnType<Source>>;
   try {
@@ -154,7 +155,10 @@ export async function send(id: number, source: Source) {
       },
       (chunk, replace) => {
         shown = replace ? chunk : shown + chunk;
-        update(id, (item) => ({ ...item, messages: messages() }));
+        frame ??= setTimeout(() => {
+          frame = undefined;
+          update(id, (item) => ({ ...item, messages: messages() }));
+        }, 16);
       },
       controller.signal,
     );
@@ -168,6 +172,7 @@ export async function send(id: number, source: Source) {
       },
     };
   }
+  clearTimeout(frame);
   requests.delete(id);
   const error = result.kind === "failed" ? result.error : undefined;
   const status = controller.signal.aborted ? "cancelled" : result.kind;

@@ -1,3 +1,4 @@
+import { Bubble, useReadingPosition } from "./Transcript";
 import { Browser } from "./browser/Browser";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -97,8 +98,7 @@ function App({ initialTheme }: { initialTheme: string }) {
   }
   const { theme, choose } = useTheme(initialTheme);
   const input = useRef<HTMLTextAreaElement>(null);
-  const end = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
+  const viewport = useReadingPosition(active, browsing, thread.messages);
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
   const [steering, setSteering] = useState(false);
@@ -169,16 +169,12 @@ function App({ initialTheme }: { initialTheme: string }) {
       return;
     }
     if (pending || (thread.model && working)) return;
-    follow.current = true;
     void send(active, stream);
   };
   useEffect(() => {
-    follow.current = true;
     if (!browsing) input.current?.focus();
   }, [active, browsing]);
-  useEffect(() => {
-    if (follow.current) end.current?.scrollIntoView();
-  }, [thread.messages]);
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="shell flex h-dvh">
@@ -371,14 +367,7 @@ function App({ initialTheme }: { initialTheme: string }) {
           />
           {!browsing && (
             <>
-              <section
-                className="flex-1 overflow-auto"
-                onScroll={(e) => {
-                  const el = e.currentTarget;
-                  follow.current =
-                    el.scrollHeight - el.scrollTop - el.clientHeight < 60;
-                }}
-              >
+              <section ref={viewport} className="flex-1 overflow-auto">
                 {thread.cursor && (
                   <button
                     className="row"
@@ -450,31 +439,8 @@ function App({ initialTheme }: { initialTheme: string }) {
                 ) : (
                   <div className="content space-y-6 py-6">
                     {thread.messages.map((message) => (
-                      <div
-                        key={message.id}
-                        className={
-                          message.role === "assistant"
-                            ? "flex items-start gap-3"
-                            : "user"
-                        }
-                      >
-                        {message.role === "assistant" && (
-                          <img src={spark} alt="Nexora" className="avatar" />
-                        )}
-                        {message.images?.map((url, i) => (
-                          <img
-                            key={i}
-                            src={url}
-                            alt="Вложение"
-                            className="thumb"
-                          />
-                        ))}
-                        <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-                          {message.text || "…"}
-                        </p>
-                      </div>
+                      <Bubble key={message.id} message={message} />
                     ))}
-                    <div ref={end} />
                   </div>
                 )}
               </section>
