@@ -33,6 +33,21 @@ try {
       if (width < 960) await page.locator("header button").first().click();
       await page.locator(".new").click();
       assert.ok(await fits());
+      const input = page.locator("textarea");
+      await input.fill("Привет");
+      await input.press("Shift+Enter");
+      await input.pressSequentially("мир");
+      await input.press("Control+Shift+ArrowLeft");
+      assert.equal(
+        await input.evaluate((el) =>
+          el.value.slice(el.selectionStart, el.selectionEnd),
+        ),
+        "мир",
+      );
+      assert.equal(await input.inputValue(), "Привет\nмир");
+      await input.press("Enter");
+      await page.waitForSelector(".user");
+
       await page.close();
     }
   console.log("12 layouts OK");

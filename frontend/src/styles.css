@@ -364,3 +364,23 @@ textarea {
     display: none;
   }
 }
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  margin-bottom: var(--unit);
+}
+.options select,
+.options button {
+  max-width: 45%;
+  background: var(--surface);
+  color: var(--text);
+  padding: var(--unit);
+  border-radius: var(--radius-menu);
+}
+.thumb {
+  max-width: 100%;
+  max-height: 90px;
+  border-radius: var(--radius-menu);
+}

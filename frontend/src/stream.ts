@@ -1,12 +1,19 @@
 import type { ChatError, Message } from "./shared/contracts";
 
 type Request = {
+  model?: string;
+  effort?: string;
+  images?: string[];
   threadId: number;
   taskId: string;
   text: string;
   profileId?: string;
 };
 export type Connection = {
+  models?: {
+    model: string;
+    supportedReasoningEfforts?: { reasoningEffort: string }[];
+  }[];
   profileId: string;
   conversationId: string;
   messages: Message[];
@@ -38,6 +45,7 @@ declare global {
       codex?: {
         Bridge: {
           Connect(local: number, login: boolean): Promise<Connection>;
+          Steer?(task: string, text: string): Promise<void>;
           Logout(): Promise<void>;
           Older(local: number, cursor: string): Promise<Connection>;
           Start(request: Request): Promise<void>;

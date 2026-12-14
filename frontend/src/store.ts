@@ -6,6 +6,9 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 type Mode = "chat" | "project" | `dot:${string}`;
 type Thread = Conversation & {
   model?: string;
+  models?: Connection["models"];
+  effort?: string;
+  images?: string[];
   cursor?: string;
   draft: string;
   mode: Mode;
@@ -44,6 +47,8 @@ export const useChat = create<State>((set, get) => ({
         ...empty(id),
         profileId: session.profileId,
         model: session.model,
+        models: session.models,
+        images: previous?.images,
         cursor: session.nextCursor,
         messages: session.messages,
         draft: previous?.draft ?? "",
@@ -80,6 +85,8 @@ export const useChat = create<State>((set, get) => ({
             ...empty(active),
             profileId: parent.profileId,
             model: parent.model,
+            models: parent.models,
+            effort: parent.effort,
           },
           ...threads,
         ],
@@ -113,6 +120,7 @@ export async function send(id: number, source: Source) {
   const user: Message = {
     id: task.id + "-user",
     role: "user",
+    images: t.images,
     text,
     attachments: [],
   };
@@ -126,6 +134,7 @@ export async function send(id: number, source: Source) {
   update(id, (item) => ({
     ...item,
     draft: "",
+    images: undefined,
     task,
     messages: [...start, answer],
   }));
@@ -138,6 +147,9 @@ export async function send(id: number, source: Source) {
         threadId: id,
         taskId: task.id,
         text,
+        model: t.model,
+        effort: t.effort,
+        images: t.images,
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace) => {
@@ -163,6 +175,10 @@ export async function send(id: number, source: Source) {
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
     ...item,
+    images:
+      status === "failed" && !item.draft && !item.images?.length
+        ? t.images
+        : item.images,
     draft: status === "failed" && !item.draft ? t.draft : item.draft,
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),

@@ -17,6 +17,9 @@ type Account struct {
 	Account *struct{ Type, Email, PlanType, WorkspaceName string }
 }
 type Model struct {
+	Efforts []struct {
+		Level string `json:"reasoningEffort"`
+	} `json:"supportedReasoningEfforts"`
 	Model     string `json:"model"`
 	IsDefault bool   `json:"isDefault"`
 	Hidden    bool   `json:"hidden"`

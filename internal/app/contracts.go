@@ -46,9 +46,12 @@ type ChatError struct {
 }
 
 type Request struct {
-	ThreadID int    `json:"threadId"`
-	TaskID   string `json:"taskId"`
-	Text     string `json:"text"`
+	Model    string   `json:"model,omitempty"`
+	Effort   string   `json:"effort,omitempty"`
+	Images   []string `json:"images,omitempty"`
+	ThreadID int      `json:"threadId"`
+	TaskID   string   `json:"taskId"`
+	Text     string   `json:"text"`
 }
 
 type Event struct {

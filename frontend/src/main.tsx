@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  ImagePlus,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -100,7 +101,73 @@ function App({ initialTheme }: { initialTheme: string }) {
   const follow = useRef(true);
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
+  const [steering, setSteering] = useState(false);
+  const [warning, warn] = useState("");
+  async function attach(files: FileList) {
+    const selection = Array.from(files).filter((f) =>
+      f.type.startsWith("image/"),
+    );
+    if (!selection.length) return;
+    if (
+      selection.some(
+        (f) =>
+          !["image/png", "image/jpeg", "image/webp"].includes(f.type) ||
+          f.size > 3145728,
+      ) ||
+      selection.length + (thread.images?.length ?? 0) > 4
+    ) {
+      warn("До четырёх PNG, JPEG или WebP по 3 МБ");
+      return;
+    }
+    try {
+      const data = await Promise.all(
+        selection.map(
+          (f) =>
+            new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result));
+              reader.onerror = reject;
+              reader.readAsDataURL(f);
+            }),
+        ),
+      );
+      update(active, (t) => ({
+        ...t,
+        images: [...(t.images ?? []), ...data].slice(0, 4),
+      }));
+      warn("");
+    } catch {
+      warn("Не удалось прочитать изображение");
+    }
+  }
+  async function steer() {
+    if (
+      !codex?.Steer ||
+      !thread.task ||
+      steering ||
+      !thread.draft.trim() ||
+      thread.images?.length
+    )
+      return;
+    setSteering(true);
+    try {
+      await codex.Steer(thread.task.id, thread.draft);
+      update(active, (t) => ({
+        ...t,
+        draft: t.draft === thread.draft ? "" : t.draft,
+      }));
+      warn("");
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      setSteering(false);
+    }
+  }
   const submit = () => {
+    if (busy) {
+      if (thread.model) void steer();
+      return;
+    }
     if (pending || (thread.model && working)) return;
     follow.current = true;
     void send(active, stream);
@@ -394,6 +461,14 @@ function App({ initialTheme }: { initialTheme: string }) {
                         {message.role === "assistant" && (
                           <img src={spark} alt="Nexora" className="avatar" />
                         )}
+                        {message.images?.map((url, i) => (
+                          <img
+                            key={i}
+                            src={url}
+                            alt="Вложение"
+                            className="thumb"
+                          />
+                        ))}
                         <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
                           {message.text || "…"}
                         </p>
@@ -404,8 +479,97 @@ function App({ initialTheme }: { initialTheme: string }) {
                 )}
               </section>
               <footer className="content py-4">
+                {warning && <p role="alert">{warning}</p>}
+                {thread.images?.map((url, i) => (
+                  <button
+                    key={i}
+                    aria-label="Убрать изображение"
+                    onClick={() =>
+                      update(active, (t) => ({
+                        ...t,
+                        images: t.images?.filter((_, j) => j !== i),
+                      }))
+                    }
+                  >
+                    <img className="thumb" src={url} alt="Вложение" />×
+                  </button>
+                ))}
+                {thread.model && (
+                  <div className="options">
+                    <select
+                      disabled={busy}
+                      aria-label="Модель"
+                      value={thread.model}
+                      onChange={(e) =>
+                        update(active, (t) => ({
+                          ...t,
+                          model: e.target.value,
+                          effort: undefined,
+                        }))
+                      }
+                    >
+                      {(thread.models ?? [{ model: thread.model }]).map((m) => (
+                        <option key={m.model}>{m.model}</option>
+                      ))}
+                    </select>
+                    <select
+                      disabled={busy}
+                      aria-label="Уровень рассуждения"
+                      value={thread.effort ?? ""}
+                      onChange={(e) =>
+                        update(active, (t) => ({
+                          ...t,
+                          effort: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">По умолчанию</option>
+                      {thread.models
+                        ?.find((m) => m.model === thread.model)
+                        ?.supportedReasoningEfforts?.map((l) => (
+                          <option key={l.reasoningEffort}>
+                            {l.reasoningEffort}
+                          </option>
+                        ))}
+                    </select>
+                    {busy && (
+                      <button
+                        disabled={
+                          steering ||
+                          !thread.draft.trim() ||
+                          !!thread.images?.length
+                        }
+                        onClick={steer}
+                      >
+                        Уточнить
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="composer flex items-end gap-3 p-3">
+                  <label
+                    className="icon cursor-pointer"
+                    title="Прикрепить изображение"
+                  >
+                    <ImagePlus />
+                    <input
+                      className="sr-only"
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={(e) => {
+                        if (e.target.files) void attach(e.target.files);
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
                   <textarea
+                    onPaste={(e) => {
+                      if (e.clipboardData.files.length) {
+                        e.preventDefault();
+                        void attach(e.clipboardData.files);
+                      }
+                    }}
                     aria-label="Сообщение"
                     ref={input}
                     placeholder="Напишите сообщение…"
@@ -415,6 +579,7 @@ function App({ initialTheme }: { initialTheme: string }) {
                     value={thread.draft}
                     onChange={(e) => draft(e.target.value)}
                     onKeyDown={(e) => {
+                      if (e.key === "Escape" && busy) stop(active);
                       if (
                         e.key === "Enter" &&
                         !e.shiftKey &&
@@ -433,7 +598,13 @@ function App({ initialTheme }: { initialTheme: string }) {
                         pending ||
                         (!!thread.model && working))
                     }
-                    aria-label={busy ? "Остановить" : "Отправить"}
+                    aria-label={
+                      busy
+                        ? "Остановить"
+                        : thread.task?.status === "failed"
+                          ? "Повторить"
+                          : "Отправить"
+                    }
                     onClick={() => (busy ? stop(active) : submit())}
                   >
                     {busy ? <Square /> : <ArrowUp />}

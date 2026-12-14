@@ -84,9 +84,19 @@ func input(text string) []params {
 	return []params{{"type": "text", "text": text, "text_elements": []string{}}}
 }
 func (c *Client) Begin(ctx context.Context, id, text, model string) (string, error) {
-	p := params{"threadId": id, "input": input(text), "approvalPolicy": "never", "environments": []string{}, "sandboxPolicy": params{"type": "readOnly", "networkAccess": false}}
+	return c.begin(ctx, id, text, model, "", nil)
+}
+func (c *Client) begin(ctx context.Context, id, text, model, effort string, images []string) (string, error) {
+	parts := input(text)
+	for _, url := range images {
+		parts = append(parts, params{"type": "image", "url": url})
+	}
+	p := params{"threadId": id, "input": parts, "approvalPolicy": "never", "environments": []string{}, "sandboxPolicy": params{"type": "readOnly", "networkAccess": false}}
 	if model != "" {
 		p["model"] = model
+	}
+	if effort != "" {
+		p["effort"] = effort
 	}
 	var r struct{ Turn Turn }
 	if err := c.call(ctx, "turn/start", p, &r); err != nil {

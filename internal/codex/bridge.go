@@ -2,7 +2,9 @@ package codex
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +17,7 @@ var errBusy = errors.New("Дождитесь завершения текущей
 var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
 
 type State struct {
+	Models         []Model       `json:"models,omitempty"`
 	ProfileID      string        `json:"profileId"`
 	ConversationID string        `json:"conversationId"`
 	Model          string        `json:"model"`
@@ -30,6 +33,8 @@ type Bridge struct {
 	closed bool
 	cancel context.CancelFunc
 	task   string
+	steer  func(string) error
+	models []Model
 	wg     sync.WaitGroup
 
 	startup   *profiles.Startup
@@ -163,7 +168,8 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		}
 		b.model = b.profile.Model
 	}
-	state := State{ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
+	b.models = models
+	state := State{Models: models, ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
 	if limits, err := c.Limits(ctx); err == nil {
 		state.Limits = &limits
 	}
@@ -252,7 +258,40 @@ func (b *Bridge) Older(local int, cursor string) (State, error) {
 	return State{ProfileID: b.profile.ID, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
 }
 
+func (b *Bridge) Steer(task, text string) error {
+	b.mu.Lock()
+	steer := b.steer
+	ok := !b.closed && b.task == task && steer != nil
+	b.mu.Unlock()
+	if !ok || strings.TrimSpace(text) == "" || len([]rune(text)) > 4000 {
+		return ErrRequest
+	}
+	return steer(text)
+}
+func validImages(images []string) bool {
+	if len(images) > 4 {
+		return false
+	}
+	for _, url := range images {
+		prefix, data, ok := strings.Cut(url, ",")
+		if !ok || len(data) > 4<<20 {
+			return false
+		}
+		raw, err := base64.StdEncoding.DecodeString(data)
+		if err != nil {
+			return false
+		}
+		mime := http.DetectContentType(raw)
+		if (mime != "image/png" && mime != "image/jpeg" && mime != "image/webp") || prefix != "data:"+mime+";base64" {
+			return false
+		}
+	}
+	return true
+}
 func (b *Bridge) Start(req app.Request) error {
+	if !validImages(req.Images) {
+		return ErrRequest
+	}
 	if req.TaskID == "" || req.ThreadID < 1 || strings.TrimSpace(req.Text) == "" || len([]rune(req.Text)) > 4000 {
 		return ErrRequest
 	}
@@ -290,6 +329,26 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		}
 		return err
 	}
+	if req.Model != "" {
+		valid := false
+		for _, m := range b.models {
+			if req.Model != m.Model {
+				continue
+			}
+			valid = req.Effort == ""
+			for _, level := range m.Efforts {
+				if level.Level == req.Effort {
+					valid = true
+				}
+			}
+		}
+		if !valid {
+			return ErrModel
+		}
+		b.model = req.Model
+	} else if req.Effort != "" {
+		return ErrModel
+	}
 	id, err := c.Thread(ctx, b.cfg.Directory, e.ConversationID, b.model)
 	if err != nil {
 		if errors.Is(err, ErrDisconnected) {
@@ -311,14 +370,21 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		return ctx.Err()
 	}
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
-	e.TurnID, err = c.Begin(b.life, id, req.Text, b.model)
+	e.TurnID, err = c.begin(b.life, id, req.Text, b.model, req.Effort, req.Images)
 	if err == nil {
+		turn := e.TurnID
+		b.mu.Lock()
+		b.steer = func(text string) error { return c.Steer(ctx, id, turn, text) }
+		b.mu.Unlock()
 		err = c.Stream(ctx, id, e.TurnID, func(u Update) {
 			e.Kind = u.Kind
 			e.Text = u.Text
 			b.emit(*e)
 			e.Seq++
 		})
+		b.mu.Lock()
+		b.steer = nil
+		b.mu.Unlock()
 	}
 	if errors.Is(err, ErrDisconnected) || errors.Is(err, context.DeadlineExceeded) {
 		return b.recover(ctx, e)
