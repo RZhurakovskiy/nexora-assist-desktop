@@ -1,0 +1,175 @@
+package codex
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"time"
+)
+
+type Thread struct {
+	ID      string `json:"id"`
+	Preview string `json:"preview"`
+	Cwd     string `json:"-"`
+}
+type ThreadPage struct {
+	Data       []Thread `json:"data"`
+	NextCursor string   `json:"nextCursor"`
+}
+type Item struct {
+	ID      string                        `json:"id"`
+	Type    string                        `json:"type"`
+	Text    string                        `json:"text"`
+	Content []struct{ Type, Text string } `json:"content"`
+}
+type Turn struct {
+	ID     string                    `json:"id"`
+	Status string                    `json:"status"`
+	Items  []Item                    `json:"items"`
+	Error  *struct{ Message string } `json:"error"`
+}
+type Page struct {
+	Data       []Turn
+	NextCursor string
+}
+
+func (c *Client) Thread(ctx context.Context, dir, id, model string) (string, error) {
+	method := "thread/start"
+	p := params{"sandbox": "read-only", "approvalPolicy": "never",
+		"baseInstructions": "Reply directly in the user's language. Do not use tools, inspect the environment or change files.",
+		"config":           params{"web_search": "disabled", "include_environment_context": false, "features": params{"shell_tool": false, "unified_exec": false, "code_mode": false, "multi_agent": false, "apply_patch_freeform": false}}}
+	if id != "" {
+		method = "thread/resume"
+		p["threadId"] = id
+		p["excludeTurns"] = true
+	} else {
+		p["cwd"] = dir
+		p["environments"] = []string{}
+		p["threadSource"] = "nexora_chat"
+	}
+	if model != "" {
+		p["model"] = model
+	}
+	var res struct{ Thread Thread }
+	if err := c.call(ctx, method, p, &res); err != nil {
+		return "", err
+	}
+	if res.Thread.ID == "" || id != "" && id != res.Thread.ID {
+		return "", ErrRequest
+	}
+	return res.Thread.ID, nil
+}
+func (c *Client) Threads(ctx context.Context, cursor string) (ThreadPage, error) {
+	p := params{"sortKey": "updated_at", "limit": 30, "currentAccountOnly": true, "sourceKinds": []string{"appServer", "vscode", "cli"}}
+	if cursor != "" {
+		p["cursor"] = cursor
+	}
+	var result ThreadPage
+	err := c.call(ctx, "thread/list", p, &result)
+	return result, err
+}
+func (c *Client) History(ctx context.Context, id, cursor string) (Page, error) {
+	p := params{"threadId": id, "limit": 30, "sortDirection": "desc", "itemsView": "full"}
+	if cursor != "" {
+		p["cursor"] = cursor
+	}
+	var page Page
+	err := c.call(ctx, "thread/turns/list", p, &page)
+	return page, err
+}
+func input(text string) []params {
+	return []params{{"type": "text", "text": text, "text_elements": []string{}}}
+}
+func (c *Client) Begin(ctx context.Context, id, text, model string) (string, error) {
+	p := params{"threadId": id, "input": input(text), "approvalPolicy": "never", "environments": []string{}, "sandboxPolicy": params{"type": "readOnly", "networkAccess": false}}
+	if model != "" {
+		p["model"] = model
+	}
+	var r struct{ Turn Turn }
+	if err := c.call(ctx, "turn/start", p, &r); err != nil {
+		return "", err
+	}
+	if r.Turn.ID == "" {
+		return "", ErrRequest
+	}
+	return r.Turn.ID, nil
+}
+func (c *Client) Steer(ctx context.Context, id, turn, text string) error {
+	return c.call(ctx, "turn/steer", params{"threadId": id, "expectedTurnId": turn, "input": input(text)}, nil)
+}
+func (c *Client) Interrupt(ctx context.Context, id, turn string) error {
+	return c.call(ctx, "turn/interrupt", params{"threadId": id, "turnId": turn}, nil)
+}
+
+type Update struct{ Kind, Text string }
+
+func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update)) error {
+	var interrupt <-chan time.Time
+	cancel := ctx.Done()
+	seen := map[string]bool{}
+	for {
+		select {
+		case <-cancel:
+			cancel = nil
+			timeout, stop := context.WithTimeout(context.Background(), 5*time.Second)
+			err := c.Interrupt(timeout, id, turn)
+			stop()
+			if err != nil {
+				return err
+			}
+			interrupt = time.After(5 * time.Second)
+		case <-interrupt:
+			c.stop()
+			return context.Canceled
+		case <-c.done:
+			return ErrDisconnected
+		case e := <-c.events:
+			var p struct {
+				ThreadID, TurnID, ItemID, Delta string
+				Turn                            Turn
+				Item                            Item
+				AuthMode                        *string
+			}
+			if json.Unmarshal(e.Params, &p) != nil {
+				continue
+			}
+			if e.Method == "account/updated" && p.AuthMode == nil {
+				return ErrLogin
+			}
+			if p.ThreadID != id {
+				continue
+			}
+			if e.Method == "turn/completed" && p.Turn.ID == turn {
+				switch p.Turn.Status {
+				case "completed":
+					return nil
+				case "interrupted":
+					return context.Canceled
+				default:
+					if p.Turn.Error != nil {
+						return classify(p.Turn.Error.Message)
+					}
+					return ErrRequest
+				}
+			}
+			if p.TurnID != turn {
+				continue
+			}
+			switch e.Method {
+			case "item/agentMessage/delta":
+				if p.Delta != "" {
+					seen[p.ItemID] = true
+					emit(Update{"delta", p.Delta})
+				}
+			case "item/started", "item/completed":
+				if p.Item.Type == "agentMessage" {
+					if e.Method == "item/completed" && !seen[p.Item.ID] && p.Item.Text != "" {
+						emit(Update{"delta", p.Item.Text})
+					}
+				} else if strings.TrimSpace(p.Item.Type) != "" {
+					emit(Update{"action", p.Item.Type})
+				}
+			}
+		}
+	}
+}
