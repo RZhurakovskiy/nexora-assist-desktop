@@ -1,10 +1,12 @@
-import type { Source } from "./stream";
+import type { Source, Connection } from "./stream";
 import { create } from "zustand";
 
 import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 type Thread = Conversation & {
+  model?: string;
+  cursor?: string;
   draft: string;
   mode: Mode;
   parked: Map<Mode, string>;
@@ -26,6 +28,8 @@ type State = {
   select: (id: number) => void;
   switchMode: (mode: Mode) => void;
   createThread: () => void;
+  connected: (id: number, session: Connection) => void;
+  logout: () => void;
   update: (id: number, mutate: (thread: Thread) => Thread) => void;
 };
 
@@ -33,6 +37,27 @@ export const useChat = create<State>((set, get) => ({
   threads: [empty(1)],
   active: 1,
   select: (active) => set({ active }),
+  connected: (id, session) =>
+    set(({ threads }) => {
+      const previous = threads.find((t) => t.id === id);
+      const next = {
+        ...empty(id),
+        profileId: session.profileId,
+        model: session.model,
+        cursor: session.nextCursor,
+        messages: session.messages,
+        draft: previous?.draft ?? "",
+      };
+      return {
+        active: id,
+        threads: [next, ...threads.filter((t) => t.id !== id)],
+      };
+    }),
+  logout: () =>
+    set(({ threads }) => {
+      const demo = threads.filter((t) => !t.model);
+      return { threads: demo, active: demo[0].id };
+    }),
   switchMode: (mode) => {
     const { active, update } = get();
     update(active, (thread) => {
@@ -47,12 +72,14 @@ export const useChat = create<State>((set, get) => ({
   },
   createThread: () =>
     set(({ threads, active: previous }) => {
-      const active = threads[0].id + 1;
+      const active = Math.max(...threads.map((t) => t.id)) + 1;
+      const parent = threads.find((t) => t.id === previous)!;
       return {
         threads: [
           {
             ...empty(active),
-            profileId: threads.find((t) => t.id === previous)!.profileId,
+            profileId: parent.profileId,
+            model: parent.model,
           },
           ...threads,
         ],
@@ -107,9 +134,14 @@ export async function send(id: number, source: Source) {
   let result: Awaited<ReturnType<Source>>;
   try {
     result = await source(
-      { threadId: id, taskId: task.id, text },
-      (chunk) => {
-        shown += chunk;
+      {
+        threadId: id,
+        taskId: task.id,
+        text,
+        profileId: t.model ? t.profileId : undefined,
+      },
+      (chunk, replace) => {
+        shown = replace ? chunk : shown + chunk;
         update(id, (item) => ({ ...item, messages: messages() }));
       },
       controller.signal,
@@ -131,6 +163,7 @@ export async function send(id: number, source: Source) {
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
     ...item,
+    draft: status === "failed" && !item.draft ? t.draft : item.draft,
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),
   }));

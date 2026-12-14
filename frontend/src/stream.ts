@@ -1,14 +1,29 @@
-import type { ChatError } from "./shared/contracts";
+import type { ChatError, Message } from "./shared/contracts";
 
-type Request = { threadId: number; taskId: string; text: string };
+type Request = {
+  threadId: number;
+  taskId: string;
+  text: string;
+  profileId?: string;
+};
+export type Connection = {
+  profileId: string;
+  conversationId: string;
+  messages: Message[];
+  nextCursor: string;
+  model: string;
+  limits?: { primary?: { usedPercent: number } };
+};
 type Result =
   { kind: "completed" | "cancelled" } | { kind: "failed"; error: ChatError };
-type StreamEvent = Pick<Request, "threadId" | "taskId"> & { seq: number } & (
-    Result | { kind: "delta"; text: string }
-  );
+type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
+  seq: number;
+  conversationId?: string;
+  turnId?: string;
+} & (Result | { kind: "delta" | "replace" | "action"; text: string });
 export type Source = (
   request: Request,
-  append: (text: string) => void,
+  append: (text: string, replace?: boolean) => void,
   signal: AbortSignal,
 ) => Promise<Result>;
 
@@ -20,6 +35,15 @@ type Bridge = {
 declare global {
   interface Window {
     go?: {
+      codex?: {
+        Bridge: {
+          Connect(local: number, login: boolean): Promise<Connection>;
+          Logout(): Promise<void>;
+          Older(local: number, cursor: string): Promise<Connection>;
+          Start(request: Request): Promise<void>;
+          Cancel(taskId: string): Promise<void>;
+        };
+      };
       profiles?: { Startup: { Active(): Promise<string> } };
       browser?: { Service: import("./browser/Browser").BrowserBridge };
       chat: { Service: Bridge };
@@ -30,18 +54,29 @@ declare global {
   }
 }
 
+export function codexError(error: unknown) {
+  const reason = error instanceof Error ? error.message : error;
+  if (reason === "context canceled") return "Операция отменена.";
+  if (reason === "context deadline exceeded")
+    return "Codex не ответил вовремя.";
+  return typeof reason === "string" ? reason : "Codex недоступен.";
+}
+
 const lost: Result = {
   kind: "failed",
   error: {
     code: "disconnected",
-    message: "Соединение прервано. Отправьте сообщение ещё раз.",
+    message:
+      "Соединение прервано. Проверьте историю перед повторной отправкой.",
   },
 };
 
 export const stream: Source = async (request, append, signal) => {
-  const service = window.go?.chat.Service;
+  const live = window.go?.codex?.Bridge;
+  const service = request.profileId ? live : window.go?.chat.Service;
   const runtime = window.runtime;
   if (!service || !runtime) {
+    if (request.profileId) return lost;
     append(
       "Браузерный просмотр. Для связи с Go запустите wails dev.\n\n" +
         request.text,
@@ -51,6 +86,7 @@ export const stream: Source = async (request, append, signal) => {
   const { threadId, taskId } = request;
   return new Promise<Result>((resolve, reject) => {
     let next = 1;
+    let conversationId: string | undefined, turnId: string | undefined;
     let finished = false;
     let timer: ReturnType<typeof setTimeout>;
     function close() {
@@ -65,7 +101,10 @@ export const stream: Source = async (request, append, signal) => {
       resolve(result);
     }
     const cancel = () => {
-      void service.Cancel(threadId, taskId).catch(() => finish(lost));
+      const stopping = request.profileId
+        ? live!.Cancel(taskId)
+        : window.go!.chat.Service.Cancel(threadId, taskId);
+      void stopping.catch(() => finish(lost));
     };
     function disconnect() {
       finish(lost);
@@ -73,11 +112,14 @@ export const stream: Source = async (request, append, signal) => {
     }
     function resetTimeout() {
       clearTimeout(timer);
-      timer = setTimeout(disconnect, 10000);
+      timer = setTimeout(disconnect, request.profileId ? 180000 : 10000);
     }
     const unsubscribe = runtime.EventsOn("chat:stream", (event) => {
       if (
         finished ||
+        event.profileId !== request.profileId ||
+        (conversationId && conversationId !== event.conversationId) ||
+        (turnId && turnId !== event.turnId) ||
         event.threadId !== threadId ||
         event.taskId !== taskId ||
         event.seq < next
@@ -88,12 +130,22 @@ export const stream: Source = async (request, append, signal) => {
         return;
       }
       next++;
-      if (event.kind !== "delta") {
+      conversationId ??= event.conversationId;
+      turnId ??= event.turnId;
+      if (
+        event.kind === "failed" ||
+        event.kind === "cancelled" ||
+        event.kind === "completed"
+      ) {
         finish(event);
         return;
       }
       resetTimeout();
-      if (!signal.aborted) append(event.text);
+      if (
+        !signal.aborted &&
+        (event.kind === "delta" || event.kind === "replace")
+      )
+        append(event.text, event.kind === "replace");
     });
     resetTimeout();
     // Отмена во время запуска должна дойти до уже созданной задачи Go.
@@ -106,6 +158,13 @@ export const stream: Source = async (request, append, signal) => {
       })
       .catch((error: unknown) => {
         if (finished) return;
+        if (request.profileId) {
+          finish({
+            kind: "failed",
+            error: { code: "unavailable", message: codexError(error) },
+          });
+          return;
+        }
         close();
         reject(error);
       });

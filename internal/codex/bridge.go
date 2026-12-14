@@ -168,6 +168,9 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		state.Limits = &limits
 	}
 	last := b.profile.Last
+	if current, ok := b.threads[local]; ok {
+		last = current
+	}
 	if last != "" {
 		if _, err = c.Thread(ctx, b.cfg.Directory, last, b.model); err != nil {
 			return State{}, err

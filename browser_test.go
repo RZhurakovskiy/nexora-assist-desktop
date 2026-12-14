@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +23,12 @@ var scenario string
 
 func TestPanel(t *testing.T) {
 	preparePanel(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, engineErr := os.Stat(filepath.Join(filepath.Dir(exe), "engine"))
+	script := strings.ReplaceAll(scenario, "MISSING_ENGINE", fmt.Sprint(os.IsNotExist(engineErr)))
 	var panel browser.Service
 	reports := make(chan string, 32)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -82,7 +90,7 @@ func TestPanel(t *testing.T) {
 			defer runtime.Quit(ctx)
 			runtime.WindowSetPosition(ctx, 60, 60)
 			time.Sleep(time.Second)
-			runtime.WindowExecJS(ctx, strings.ReplaceAll(scenario, "BASE", srv.URL))
+			runtime.WindowExecJS(ctx, strings.ReplaceAll(script, "BASE", srv.URL))
 			timeout := time.After(60 * time.Second)
 			for {
 				select {

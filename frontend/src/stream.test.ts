@@ -99,3 +99,59 @@ test("ошибка запуска не оставляет активный за�
   expect(useChat.getState().threads[0].task?.status).toBe("failed");
   expect(listeners.size).toBe(0);
 });
+
+test("после разрыва история заменяет частичный ответ только своего хода", async () => {
+  const { emit } = bridge();
+  const Start = vi.fn(async () => {});
+  window.go!.codex = {
+    Bridge: {
+      Start,
+      Cancel: vi.fn(),
+      Connect: vi.fn(),
+      Older: vi.fn(),
+      Logout: vi.fn(),
+    },
+  };
+  const input = { threadId: 1, taskId: "a", profileId: "p", text: "вопрос" };
+  const event = { ...input, conversationId: "c", turnId: "t" };
+  const append = vi.fn();
+  const response = stream(input, append, new AbortController().signal);
+  emit({ ...event, profileId: "other", seq: 1, kind: "delta", text: "лишнее" });
+  emit({ ...event, seq: 1, kind: "delta", text: "начало" });
+  emit({ ...event, turnId: "other", seq: 2, kind: "completed" });
+  emit({ ...event, seq: 2, kind: "replace", text: "итог" });
+  emit({ ...event, seq: 3, kind: "completed" });
+  expect(await response).toMatchObject({ kind: "completed" });
+  expect(append.mock.calls).toEqual([
+    ["начало", false],
+    ["итог", true],
+  ]);
+  expect(Start).toHaveBeenCalledOnce();
+});
+
+test("ошибка Codex сохраняет ввод и не отправляет его в демочат", async () => {
+  const { service } = bridge();
+  const state = useChat.getState();
+  state.connected(2, {
+    profileId: "p",
+    conversationId: "",
+    model: "model",
+    messages: [],
+    nextCursor: "",
+  });
+  state.update(2, (t) => ({ ...t, draft: "мой текст" }));
+  window.go!.codex = {
+    Bridge: {
+      Start: vi.fn().mockRejectedValue("Необходимо войти в профиль."),
+      Cancel: vi.fn(),
+      Connect: vi.fn(),
+      Older: vi.fn(),
+      Logout: vi.fn(),
+    },
+  };
+  await send(2, stream);
+  const thread = useChat.getState().threads[0];
+  expect(thread.draft).toBe("мой текст");
+  expect(thread.task?.error?.message).toContain("войти");
+  expect(service.Start).not.toHaveBeenCalled();
+});

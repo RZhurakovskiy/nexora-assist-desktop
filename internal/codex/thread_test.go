@@ -26,3 +26,16 @@ func TestStream(t *testing.T) {
 		t.Fatal(text, err)
 	}
 }
+
+func TestReasons(t *testing.T) {
+	for message, want := range map[string]error{"401 Unauthorized": ErrLogin, "usage limit exceeded": ErrLimit, "model not found": ErrModel, "internal": ErrRequest} {
+		if classify(message) != want {
+			t.Fatal(message)
+		}
+	}
+	c := &Client{events: make(chan notification, 1)}
+	c.events <- notification{"account/updated", json.RawMessage(`{"authMode":null}`)}
+	if err := c.Stream(t.Context(), "a", "t", func(Update) {}); err != ErrLogin {
+		t.Fatal(err)
+	}
+}

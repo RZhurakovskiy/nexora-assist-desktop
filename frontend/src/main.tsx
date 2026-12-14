@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { MotionConfig, motion } from "motion/react";
 import { send, stop, useChat } from "./store";
-import { stream } from "./stream";
+import { codexError, stream } from "./stream";
 import { useTheme } from "./theme";
 import spark from "./spark.svg";
 import "./styles.css";
@@ -32,6 +32,41 @@ function App() {
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
   const [collapsed, collapse] = useState(false);
+  const codex = window.go?.codex?.Bridge;
+  const [pending, setPending] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [limit, setLimit] = useState<number>();
+  const remote = thread.model ? thread : threads.find((t) => t.model);
+  const working = threads.some((t) => t.model && t.task?.status === "running");
+  async function account(action: "connect" | "logout" | "older") {
+    if (!codex || pending || working) return;
+    setPending(true);
+    setNotice("");
+    try {
+      if (action === "logout") {
+        await codex.Logout();
+        useChat.getState().logout();
+        setLimit(undefined);
+      } else if (action === "older") {
+        const page = await codex.Older(active, thread.cursor!);
+        update(active, (t) => ({
+          ...t,
+          messages: [...page.messages, ...t.messages],
+          cursor: page.nextCursor,
+        }));
+      } else {
+        const id = remote?.id ?? Math.max(...threads.map((t) => t.id)) + 1;
+        const session = await codex.Connect(id, true);
+        useChat.getState().connected(id, session);
+        setLimit(session.limits?.primary?.usedPercent);
+      }
+      browse(false);
+    } catch (error) {
+      setNotice(codexError(error));
+    } finally {
+      setPending(false);
+    }
+  }
   const { theme, light, choose } = useTheme();
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -39,6 +74,7 @@ function App() {
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
   const submit = () => {
+    if (pending || (thread.model && working)) return;
     follow.current = true;
     void send(active, stream);
   };
@@ -60,6 +96,7 @@ function App() {
             </div>
             <button
               className="new row"
+              disabled={pending}
               onClick={() => {
                 browse(false);
                 createThread();
@@ -82,11 +119,45 @@ function App() {
                 >
                   <MessageSquare />
                   <span className="truncate">
+                    {t.model ? "Codex · " : ""}
                     {t.messages[0]?.text || "Новый чат"}
                   </span>
                 </button>
               ))}
             </nav>
+            {codex && (
+              <div className="flex flex-col gap-1">
+                {notice && (
+                  <p role="alert" className="caption px-3">
+                    {notice}
+                  </p>
+                )}
+                {pending ? (
+                  <button className="row" onClick={() => void codex.Cancel("")}>
+                    Отменить
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      className="row"
+                      disabled={working}
+                      onClick={() => void account("connect")}
+                    >
+                      {remote ? "Переподключить" : "Подключить Codex"}
+                    </button>
+                    {remote && (
+                      <button
+                        className="row"
+                        disabled={working}
+                        onClick={() => void account("logout")}
+                      >
+                        Выйти из Codex
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             <Dialog.Root onOpenChange={cover}>
               <Dialog.Trigger className="row">
                 <Settings2 />
@@ -170,6 +241,15 @@ function App() {
                     el.scrollHeight - el.scrollTop - el.clientHeight < 60;
                 }}
               >
+                {thread.cursor && (
+                  <button
+                    className="row"
+                    disabled={working || pending}
+                    onClick={() => void account("older")}
+                  >
+                    Загрузить предыдущие сообщения
+                  </button>
+                )}
                 {thread.messages.length === 0 ? (
                   <motion.div
                     initial={{ opacity: 0, y: 8 }}
@@ -181,23 +261,26 @@ function App() {
                       Добро пожаловать в Nexora
                     </h1>
                     <p className="caption mt-2">
-                      Попробуйте локальный чат без подключения к ИИ
+                      {thread.model
+                        ? "Задайте вопрос Codex"
+                        : "Попробуйте локальный чат без подключения к ИИ"}
                     </p>
                     <div className="mt-7 flex flex-wrap justify-center gap-2">
-                      {prompts.map((q) => (
-                        <button
-                          className="prompt flex items-center gap-2"
-                          key={q}
-                          onClick={() => {
-                            draft(q);
-                            input.current?.focus();
-                          }}
-                        >
-                          <CircleHelp />
-                          {q}
-                          <ChevronRight />
-                        </button>
-                      ))}
+                      {!thread.model &&
+                        prompts.map((q) => (
+                          <button
+                            className="prompt flex items-center gap-2"
+                            key={q}
+                            onClick={() => {
+                              draft(q);
+                              input.current?.focus();
+                            }}
+                          >
+                            <CircleHelp />
+                            {q}
+                            <ChevronRight />
+                          </button>
+                        ))}
                     </div>
                   </motion.div>
                 ) : (
@@ -247,7 +330,12 @@ function App() {
                   />
                   <button
                     className="send icon"
-                    disabled={!busy && !thread.draft.trim()}
+                    disabled={
+                      !busy &&
+                      (!thread.draft.trim() ||
+                        pending ||
+                        (!!thread.model && working))
+                    }
                     aria-label={busy ? "Остановить" : "Отправить"}
                     onClick={() => (busy ? stop(active) : submit())}
                   >
@@ -255,7 +343,9 @@ function App() {
                   </button>
                 </div>
                 <p className="caption mt-2 text-center">
-                  История хранится до закрытия приложения
+                  {thread.model
+                    ? `Codex · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`
+                    : "Демочат · История хранится до закрытия приложения"}
                 </p>
               </footer>
             </>

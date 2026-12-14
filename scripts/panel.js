@@ -84,6 +84,16 @@
     ).set.call(composer, "draft check");
     composer.dispatchEvent(new Event("input", { bubbles: true }));
     await pause(100);
+    if (MISSING_ENGINE) {
+      Array.from(document.querySelectorAll("aside button"))
+        .find((el) => el.textContent.includes("Подключить Codex"))
+        .click();
+      await wait(
+        () => q("aside [role=alert]")?.textContent.includes("engine"),
+        "missing engine",
+      );
+      if (composer.value !== "draft check") throw Error("lost draft");
+    }
     q(".browser-launch").click();
     await pause(300);
     await open("BASE/one");
