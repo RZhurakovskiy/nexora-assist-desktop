@@ -69,7 +69,10 @@ func (c *Client) Threads(ctx context.Context, cursor string) (ThreadPage, error)
 	return result, err
 }
 func (c *Client) History(ctx context.Context, id, cursor string) (Page, error) {
-	p := params{"threadId": id, "limit": 30, "sortDirection": "desc", "itemsView": "full"}
+	return c.historyPage(ctx, id, cursor, 30)
+}
+func (c *Client) historyPage(ctx context.Context, id, cursor string, limit int) (Page, error) {
+	p := params{"threadId": id, "limit": limit, "sortDirection": "desc", "itemsView": "full"}
 	if cursor != "" {
 		p["cursor"] = cursor
 	}

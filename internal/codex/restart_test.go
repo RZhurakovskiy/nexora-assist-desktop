@@ -2,6 +2,9 @@ package codex
 
 import (
 	"context"
+	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -83,5 +86,98 @@ func TestOfflineRestart(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestOfflineProfileReopen(t *testing.T) {
+	f := offline(t)
+	root := t.TempDir()
+	t.Setenv("LOCALAPPDATA", root)
+	t.Setenv("XDG_DATA_HOME", root)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var profileID, threadID string
+	for round := 0; round < 2; round++ {
+		start := profiles.NewStartup()
+		release, err := profiles.Start(start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(release)
+		p, err := profiles.Chat(start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if round == 0 {
+			profileID = p.ID
+			if err = os.MkdirAll(filepath.Dir(p.Home), 0700); err != nil {
+				t.Fatal(err)
+			}
+			if err = os.Rename(f.Home, p.Home); err != nil {
+				t.Fatal(err)
+			}
+		} else if p.ID != profileID || p.Last != threadID {
+			t.Fatal("lost profile or thread")
+		}
+		events := make(chan app.Event, 100)
+		b, closeBridge := NewBridge(start, nil, func(e app.Event) { events <- e })
+		t.Cleanup(closeBridge)
+		b.profile = p
+		b.cfg = Config{Engine: f.Engine, Home: p.Home, Directory: p.Directory}
+		b.authorize = func(context.Context, *Client, Identity) (Identity, error) {
+			return Identity{Owner: "offline-owner"}, nil
+		}
+		state, err := b.Connect(1, false)
+		if err != nil {
+			t.Fatal("connect", err)
+		}
+		if round == 0 {
+			for n := 1; n <= 2; n++ {
+				if err = b.Start(app.Request{ThreadID: 1, TaskID: fmt.Sprint(n), Text: fmt.Sprintf("hello%d", n)}); err != nil {
+					t.Fatal(err)
+				}
+			read:
+				for {
+					select {
+					case <-ctx.Done():
+						t.Fatal("timeout")
+					case e := <-events:
+						switch e.Kind {
+						case "failed", "cancelled":
+							t.Fatal(e.Error)
+						case "completed":
+							if threadID != "" && threadID != e.ConversationID {
+								t.Fatal("new thread")
+							}
+							threadID = e.ConversationID
+							break read
+						}
+					}
+				}
+				b.wg.Wait()
+			}
+		} else {
+			if state.ConversationID != threadID || len(state.Messages) != 4 {
+				t.Fatal("history", len(state.Messages))
+			}
+			for i, want := range []string{"hello1", "local answer", "hello2", "local answer"} {
+				if state.Messages[i].Text != want {
+					t.Fatal("history mismatch", i)
+				}
+			}
+			latest, err := b.client.historyPage(ctx, threadID, "", 1)
+			if err != nil || len(latest.Data) != 1 || latest.NextCursor == "" {
+				t.Fatal("first page", err)
+			}
+			older, err := b.Older(1, latest.NextCursor)
+			if err != nil || len(older.Messages) != 2 || older.Messages[0].Text != "hello1" {
+				t.Fatal("second page", err)
+			}
+		}
+		closeBridge()
+		release()
+	}
+	if f.hits.Load() != 2 {
+		t.Fatal("unexpected replay", f.hits.Load())
 	}
 }
