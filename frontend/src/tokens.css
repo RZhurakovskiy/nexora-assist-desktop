@@ -1,0 +1,78 @@
+/* Палитры Nexora Assist, theme.rs в a4757e4. */
+:root,
+[data-palette="light"] {
+  color-scheme: light;
+  --bg: #fff;
+  --side: #f8f7f8;
+  --surface: #fff;
+  --hover: #efefed;
+  --active: #eee6ff;
+  --line: #ddddda;
+  --text: #222322;
+  --muted: #615a63;
+  --accent: #6c38cc;
+  --warning: #9f3f2d;
+  --shadow: rgb(0 0 0 / 10%);
+  --veil: rgb(28 22 40 / 26%);
+}
+[data-palette="dark"] {
+  color-scheme: dark;
+  --bg: #191919;
+  --side: #1e1d1f;
+  --surface: #272727;
+  --hover: #323232;
+  --active: #392b53;
+  --line: #3e3e3e;
+  --text: #f2f2f0;
+  --muted: #bebac5;
+  --accent: #c3a8ff;
+  --warning: #e8a998;
+  --shadow: rgb(0 0 0 / 35%);
+  --veil: rgb(0 0 0 / 52%);
+}
+:root {
+  --primary: #6c38cc;
+  --on-primary: #fff;
+  --font-ui:
+    "Segoe UI Variable Text", "Segoe UI", "DejaVu Sans", system-ui, sans-serif;
+  --font-book: Georgia, "DejaVu Serif", serif;
+  --font-code: Consolas, "DejaVu Sans Mono", monospace;
+  --font-chat: var(--font-ui);
+  --size-small: 13px;
+  --size-control: 14px;
+  --size-body: 15px;
+  --size-brand: 19px;
+  --size-title: 21px;
+  --size-display: clamp(28px, 3vw, 36px);
+  --density: 1;
+  --unit: calc(4px * var(--density));
+  --pad: calc(6px * var(--density)) calc(10px * var(--density));
+  --gap: calc(7px * var(--density));
+  --control: calc(36px * var(--density));
+  --radius: 8px;
+  --radius-menu: 14px;
+  --radius-window: 16px;
+  --radius-input: 20px;
+  --pill: 999px;
+  --stroke: 1px;
+  --ring: 2px;
+  --icon: 18px;
+  --logo: 30px;
+  --avatar: 26px;
+  --mark: 64px;
+  --orbit: 280px;
+  --preview: 74px;
+  --sidebar: clamp(222px, 23vw, 280px);
+  --measure: min(760px, 92%);
+  --dialog: min(476px, 92%);
+  --shadow-dialog: 0 5px 20px var(--shadow);
+  --shadow-composer: 0 5px 22px
+    color-mix(in srgb, var(--shadow) 55%, transparent);
+  --speed: 150ms;
+}
+:root[data-font="serif"] {
+  --font-chat: var(--font-book);
+}
+:root[data-font="mono"] {
+  --font-chat: var(--font-code);
+}

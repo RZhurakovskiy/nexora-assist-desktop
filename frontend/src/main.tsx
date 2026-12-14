@@ -4,7 +4,11 @@ import { createRoot } from "react-dom/client";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ArrowUp,
-  ChevronRight,
+  ArrowUpRight,
+  Check,
+  ListChecks,
+  Plug,
+  LogOut,
   CircleHelp,
   Globe,
   Laptop,
@@ -25,7 +29,7 @@ import spark from "./spark.svg";
 import "./styles.css";
 
 const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
-function App() {
+function App({ initialTheme }: { initialTheme: string }) {
   const { active, threads, update, select, createThread } = useChat();
   const thread = threads.find((t) => t.id === active)!;
   const busy = thread.task?.status === "running";
@@ -67,7 +71,7 @@ function App() {
       setPending(false);
     }
   }
-  const { theme, light, choose } = useTheme();
+  const { theme, choose } = useTheme(initialTheme);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
@@ -87,12 +91,14 @@ function App() {
   }, [thread.messages]);
   return (
     <MotionConfig reducedMotion="user">
-      <div className={"shell flex h-dvh " + (light ? "light" : "")}>
+      <div className="shell flex h-dvh">
         {!collapsed && (
           <aside className="flex flex-col gap-4 p-4">
-            <div className="flex items-center gap-2 px-2 py-1 font-semibold">
-              <img width="29" src={spark} alt="" />
-              Nexora Assist
+            <div className="brand flex items-center gap-2 px-2 py-1">
+              <img src={spark} alt="" />
+              <span>
+                Nexora <b>Assist</b>
+              </span>
             </div>
             <button
               className="new row"
@@ -105,7 +111,7 @@ function App() {
               <SquarePen />
               Новый чат
             </button>
-            <div className="caption px-3 pt-2">Беседы</div>
+            <div className="caption section-label px-3 pt-2">Беседы</div>
             <nav className="min-h-0 flex-1 overflow-auto">
               {threads.map((t) => (
                 <button
@@ -126,7 +132,7 @@ function App() {
               ))}
             </nav>
             {codex && (
-              <div className="flex flex-col gap-1">
+              <div className="account flex flex-col gap-1">
                 {notice && (
                   <p role="alert" className="caption px-3">
                     {notice}
@@ -143,6 +149,7 @@ function App() {
                       disabled={working}
                       onClick={() => void account("connect")}
                     >
+                      <Plug />
                       {remote ? "Переподключить" : "Подключить Codex"}
                     </button>
                     {remote && (
@@ -151,6 +158,7 @@ function App() {
                         disabled={working}
                         onClick={() => void account("logout")}
                       >
+                        <LogOut />
                         Выйти из Codex
                       </button>
                     )}
@@ -164,15 +172,15 @@ function App() {
                 Настройки
               </Dialog.Trigger>
               <Dialog.Portal>
-                <Dialog.Overlay className="fixed inset-0 bg-black/50" />
-                <Dialog.Content className={"modal " + (light ? "light" : "")}>
+                <Dialog.Overlay className="scrim fixed inset-0" />
+                <Dialog.Content className="modal">
                   <Dialog.Title className="text-xl font-semibold">
                     Оформление
                   </Dialog.Title>
                   <Dialog.Description className="caption mt-1 mb-5">
                     Выберите тему Nexora Assist
                   </Dialog.Description>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="themes">
                     {(
                       [
                         ["system", "Системная", Laptop],
@@ -182,12 +190,31 @@ function App() {
                     ).map(([value, label, Icon]) => (
                       <button
                         key={value}
-                        className="row"
+                        className="theme-option"
                         aria-pressed={theme === value}
                         onClick={() => choose(value)}
                       >
-                        <Icon />
-                        {label}
+                        <span className="swatch" aria-hidden="true">
+                          {(value === "system"
+                            ? ["light", "dark"]
+                            : [value]
+                          ).map((palette) => (
+                            <span
+                              key={palette}
+                              data-palette={palette}
+                              className="mini-chat"
+                            >
+                              <i />
+                              <i />
+                              <i />
+                            </span>
+                          ))}
+                          {theme === value && <Check />}
+                        </span>
+                        <span className="theme-name">
+                          <Icon />
+                          {label}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -256,18 +283,44 @@ function App() {
                     animate={{ opacity: 1, y: 0 }}
                     className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center"
                   >
-                    <img src={spark} width="62" alt="" />
-                    <h1 className="mt-5 text-3xl font-semibold tracking-tight">
-                      Добро пожаловать в Nexora
-                    </h1>
+                    <div className="emblem" aria-hidden="true">
+                      <svg viewBox="0 0 280 88" fill="none">
+                        <path
+                          d="M5 48 Q39 22 107 37 M173 55 Q240 65 275 40"
+                          stroke="currentColor"
+                          strokeDasharray="1 6"
+                          strokeLinecap="round"
+                        />
+                        <g fill="currentColor">
+                          <path
+                            id="glint"
+                            d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9"
+                            transform="translate(78 31)"
+                          />
+                          <use
+                            href="#glint"
+                            transform="translate(163 6) scale(.58)"
+                          />
+                          <use
+                            href="#glint"
+                            transform="translate(198 43) scale(.42)"
+                          />
+                          <circle cx="49" cy="52" r="2" />
+                          <circle cx="92" cy="66" r="1.5" />
+                          <circle cx="193" cy="41" r="2" />
+                        </g>
+                      </svg>
+                      <img src={spark} alt="" />
+                    </div>
+                    <h1 className="mt-4">О чём поговорим?</h1>
                     <p className="caption mt-2">
                       {thread.model
                         ? "Задайте вопрос Codex"
-                        : "Попробуйте локальный чат без подключения к ИИ"}
+                        : "Задайте вопрос или выберите пример для демочата"}
                     </p>
                     <div className="mt-7 flex flex-wrap justify-center gap-2">
                       {!thread.model &&
-                        prompts.map((q) => (
+                        prompts.map((q, i) => (
                           <button
                             className="prompt flex items-center gap-2"
                             key={q}
@@ -276,9 +329,9 @@ function App() {
                               input.current?.focus();
                             }}
                           >
-                            <CircleHelp />
+                            {i === 0 ? <CircleHelp /> : <ListChecks />}
                             {q}
-                            <ChevronRight />
+                            <ArrowUpRight />
                           </button>
                         ))}
                     </div>
@@ -295,7 +348,7 @@ function App() {
                         }
                       >
                         {message.role === "assistant" && (
-                          <img src={spark} alt="Nexora" width="26" />
+                          <img src={spark} alt="Nexora" className="avatar" />
                         )}
                         <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
                           {message.text || "…"}
@@ -357,10 +410,17 @@ function App() {
 }
 
 async function mount() {
-  const profileId = await window.go?.profiles?.Startup.Active();
+  const startup = window.go?.profiles?.Startup;
+  const [profileId, appearance] = await Promise.all([
+    startup?.Active(),
+    startup?.Appearance(),
+  ]);
+  document.documentElement.dataset.font = appearance?.font ?? "sans";
   const state = useChat.getState();
   if (profileId) state.update(state.active, (t) => ({ ...t, profileId }));
-  createRoot(document.getElementById("root")!).render(<App />);
+  createRoot(document.getElementById("root")!).render(
+    <App initialTheme={appearance?.theme ?? "system"} />,
+  );
 }
 
 void mount();

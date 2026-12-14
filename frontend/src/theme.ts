@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
 export type Theme = "system" | "dark" | "light";
 
@@ -17,9 +17,9 @@ function subscribe(notify: () => void) {
   return () => media.removeEventListener("change", notify);
 }
 
-export function useTheme() {
+export function useTheme(initial: string) {
   const [theme, setTheme] = useState(() =>
-    preference(localStorage.getItem("theme")),
+    preference(localStorage.getItem("theme") ?? initial),
   );
   const dark = useSyncExternalStore(
     subscribe,
@@ -29,5 +29,10 @@ export function useTheme() {
     localStorage.setItem("theme", value);
     setTheme(value);
   }
-  return { theme, light: isLight(theme, dark), choose };
+  useLayoutEffect(() => {
+    document.documentElement.dataset.palette = isLight(theme, dark)
+      ? "light"
+      : "dark";
+  }, [theme, dark]);
+  return { theme, choose };
 }

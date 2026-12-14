@@ -61,6 +61,32 @@
       async () => q("[role=dialog]") && !(await command("status")).visible,
       "overlay",
     );
+    const options = Array.from(document.querySelectorAll(".theme-option"));
+    const initial = options.find(
+      (option) => option.getAttribute("aria-pressed") === "true",
+    );
+    const saved = localStorage.getItem("theme");
+    try {
+      for (const [index, color] of [
+        [1, "light"],
+        [2, "dark"],
+        [
+          0,
+          matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
+        ],
+      ]) {
+        options[index].click();
+        await wait(
+          () =>
+            options[index].getAttribute("aria-pressed") === "true" &&
+            document.documentElement.dataset.palette === color,
+          "theme " + color,
+        );
+      }
+    } finally {
+      initial.click();
+      if (saved === null) localStorage.removeItem("theme");
+    }
     const target = button("Закрыть");
     const box = target.getBoundingClientRect();
     document
@@ -78,6 +104,14 @@
   };
   try {
     const composer = q("textarea");
+    const appearance = await window.go.profiles.Startup.Appearance();
+    const preference = localStorage.getItem("theme") ?? appearance.theme;
+    if (
+      document.documentElement.dataset.font !== appearance.font ||
+      (preference !== "system" &&
+        document.documentElement.dataset.palette !== preference)
+    )
+      throw Error("profile appearance");
     Object.getOwnPropertyDescriptor(
       HTMLTextAreaElement.prototype,
       "value",

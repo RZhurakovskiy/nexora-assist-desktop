@@ -44,7 +44,12 @@ declare global {
           Cancel(taskId: string): Promise<void>;
         };
       };
-      profiles?: { Startup: { Active(): Promise<string> } };
+      profiles?: {
+        Startup: {
+          Active(): Promise<string>;
+          Appearance(): Promise<{ theme: string; font: string }>;
+        };
+      };
       browser?: { Service: import("./browser/Browser").BrowserBridge };
       chat: { Service: Bridge };
     };
