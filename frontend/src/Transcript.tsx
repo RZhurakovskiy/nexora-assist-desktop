@@ -1,5 +1,9 @@
 import { memo, useLayoutEffect, useRef } from "react";
 import type { Message } from "./shared/contracts";
+import { lazy, Suspense } from "react";
+const RichText = lazy(async () => ({
+  default: (await import("./Markdown")).RichText,
+}));
 import spark from "./spark.svg";
 export const Bubble = memo(function Bubble({ message }: { message: Message }) {
   return (
@@ -15,9 +19,26 @@ export const Bubble = memo(function Bubble({ message }: { message: Message }) {
       {message.images?.map((url, i) => (
         <img key={i} src={url} alt="Вложение" className="thumb" />
       ))}
-      <p className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-        {message.text || "…"}
-      </p>
+      <div className="min-w-0 flex-1">
+        {!!message.actions?.length && (
+          <details>
+            <summary>Действия ({message.actions.length})</summary>
+            {message.actions.map((a, i) => (
+              <div key={i}>{a}</div>
+            ))}
+          </details>
+        )}
+        {message.role === "assistant" &&
+        /[#*~_\[<>|\n\x60]/.test(message.text) ? (
+          <Suspense fallback={<p>{message.text}</p>}>
+            <RichText text={message.text} />
+          </Suspense>
+        ) : (
+          <p className="whitespace-pre-wrap wrap-anywhere">
+            {message.text || "…"}
+          </p>
+        )}
+      </div>
     </div>
   );
 });

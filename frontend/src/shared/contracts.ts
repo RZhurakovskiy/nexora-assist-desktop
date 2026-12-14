@@ -12,6 +12,7 @@ export type Attachment = {
   size: number;
 };
 export type Message = {
+  actions?: string[];
   images?: string[];
   id: string;
   role: "user" | "assistant";

@@ -30,7 +30,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
 } & (Result | { kind: "delta" | "replace" | "action"; text: string });
 export type Source = (
   request: Request,
-  append: (text: string, replace?: boolean) => void,
+  append: (text: string, replace?: boolean, action?: boolean) => void,
   signal: AbortSignal,
 ) => Promise<Result>;
 
@@ -45,6 +45,7 @@ declare global {
       codex?: {
         Bridge: {
           Connect(local: number, login: boolean): Promise<Connection>;
+          Screenshot?(path: string): Promise<string>;
           Steer?(task: string, text: string): Promise<void>;
           Logout(): Promise<void>;
           Older(local: number, cursor: string): Promise<Connection>;
@@ -154,6 +155,8 @@ export const stream: Source = async (request, append, signal) => {
         return;
       }
       resetTimeout();
+      if (!signal.aborted && event.kind === "action")
+        append(event.text, false, true);
       if (
         !signal.aborted &&
         (event.kind === "delta" || event.kind === "replace")

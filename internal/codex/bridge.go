@@ -28,14 +28,15 @@ type State struct {
 
 // Операция владеет состоянием профиля до release. Остановка доступна параллельно.
 type Bridge struct {
-	life   context.Context
-	mu     sync.Mutex
-	closed bool
-	cancel context.CancelFunc
-	task   string
-	steer  func(string) error
-	models []Model
-	wg     sync.WaitGroup
+	screenshotDir string
+	life          context.Context
+	mu            sync.Mutex
+	closed        bool
+	cancel        context.CancelFunc
+	task          string
+	steer         func(string) error
+	models        []Model
+	wg            sync.WaitGroup
 
 	startup   *profiles.Startup
 	open      func(string) error
@@ -100,6 +101,9 @@ func (b *Bridge) Cancel(task string) {
 	}
 }
 func (b *Bridge) disconnect() {
+	b.mu.Lock()
+	b.screenshotDir = ""
+	b.mu.Unlock()
 	if b.client != nil {
 		b.client.Close()
 		b.client = nil
@@ -192,6 +196,9 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	if ctx.Err() != nil {
 		return State{}, ctx.Err()
 	}
+	b.mu.Lock()
+	b.screenshotDir = b.cfg.Directory
+	b.mu.Unlock()
 	b.client = c
 	b.threads[local] = last
 	success = true

@@ -399,3 +399,52 @@ textarea {
 [data-message]:nth-last-child(-n + 30) {
   content-visibility: visible;
 }
+
+.prose {
+  line-height: 1.6;
+  overflow-x: auto;
+}
+.prose :is(pre, table, blockquote, p, ul, ol) + * {
+  margin-top: 0.75em;
+}
+.prose :is(h1, h2, h3, h4) {
+  font-weight: 650;
+  font-size: 1.15em;
+  margin-block: 0.6em;
+}
+.prose :is(ul, ol) {
+  list-style: revert;
+  padding-left: 1.5em;
+}
+.prose a {
+  text-decoration: underline;
+  color: var(--accent);
+}
+.prose pre,
+.prose code,
+.prose th {
+  background: var(--side);
+  border-radius: var(--radius-menu);
+}
+.prose pre {
+  padding: 1em;
+  overflow: auto;
+  user-select: text;
+}
+.prose :is(td, th) {
+  border: 1px solid var(--line);
+  padding: 0.35em 0.65em;
+}
+.prose .hljs-keyword,
+.prose .hljs-title {
+  color: var(--accent);
+  font-weight: bold;
+}
+.prose .hljs-string,
+.prose .hljs-number {
+  color: light-dark(#087456, #68d9b2);
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+}

@@ -139,8 +139,9 @@ export async function send(id: number, source: Source) {
     messages: [...start, answer],
   }));
   let shown = "";
+  let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
-  const messages = () => [...start, { ...answer, text: shown }];
+  const messages = () => [...start, { ...answer, text: shown, actions }];
   let result: Awaited<ReturnType<Source>>;
   try {
     result = await source(
@@ -153,8 +154,9 @@ export async function send(id: number, source: Source) {
         images: t.images,
         profileId: t.model ? t.profileId : undefined,
       },
-      (chunk, replace) => {
-        shown = replace ? chunk : shown + chunk;
+      (chunk, replace, action) => {
+        if (action) actions = [...actions, chunk];
+        else shown = replace ? chunk : shown + chunk;
         frame ??= setTimeout(() => {
           frame = undefined;
           update(id, (item) => ({ ...item, messages: messages() }));
