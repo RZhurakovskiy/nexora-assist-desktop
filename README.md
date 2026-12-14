@@ -10,9 +10,11 @@
 
 ## Среда
 
-- Go 1.26.x, Node.js 24 и npm.
+- Go 1.26.x, Node.js 24 и npm. Проверены Go 1.26.5, Node.js 24.18.1 и npm 11.16.0.
 - Wails CLI 2.17.2. Каталог с установленным CLI должен быть в PATH.
 - Windows x64 с WebView2 либо Ubuntu 24.04 x64 с GTK 3 и WebKitGTK 4.1.
+
+Версии прямых зависимостей зафиксированы в [go.mod](go.mod) и [package.json](frontend/package.json), контрольные суммы и дерево npm в [go.sum](go.sum) и [package-lock.json](frontend/package-lock.json). В проверенной сборке используются React 19.3.1, TypeScript 7.0.2, Vite 8.4.2 и Tailwind CSS 4.3.5.
 
 Для Ubuntu перед сборкой установите зависимости.
 
@@ -29,6 +31,8 @@ go mod download
 npm --prefix frontend ci
 npm --prefix frontend run build
 ```
+
+После установки Wails проверьте `wails version`. Если команда недоступна, добавьте каталог из `go env GOBIN` в PATH. При пустом GOBIN используйте подкаталог bin в `go env GOPATH`.
 
 В Windows запустите `wails dev`, в Linux используйте `wails dev -tags webkit2_41`. Для просмотра только интерфейса выполните `npm --prefix frontend run dev`. В обычном браузере вместо вызова Go появится пояснение.
 

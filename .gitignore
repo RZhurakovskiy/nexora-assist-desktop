@@ -6,6 +6,7 @@
 /frontend/dist/*
 !/frontend/dist/.gitkeep
 /frontend/wailsjs/
+/frontend/package.json.md5
 *.log
 *.syso
 *.tsbuildinfo
