@@ -1,0 +1,55 @@
+{
+  "profiles": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "email": "",
+      "label": "Тест",
+      "owner": "",
+      "plan": "",
+      "workspace": ""
+    },
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "",
+      "label": "Второй",
+      "owner": "",
+      "plan": "",
+      "workspace": "",
+      "project": "/offline/project",
+      "chat": true,
+      "study": "recall",
+      "modes": [
+        {
+          "model": "model-a",
+          "effort": "high",
+          "thread": "a"
+        },
+        {}
+      ],
+      "assistant": "00000000-0000-0000-0000-000000000000",
+      "assistant_mode": {
+        "model": "model-b"
+      },
+      "dots": [
+        {
+          "id": "33333333-3333-4333-8333-333333333333",
+          "name": "Тест",
+          "role": "роль",
+          "mode": {
+            "thread": "b"
+          }
+        }
+      ],
+      "instructions": "пример"
+    }
+  ],
+  "active": "22222222-2222-4222-8222-222222222222",
+  "appearance": "dark",
+  "font": "mono",
+  "notes": [
+    "пример заметки"
+  ],
+  "mute_notifications": true,
+  "hide_emoji": true,
+  "show_country": false
+}
