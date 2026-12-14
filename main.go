@@ -8,6 +8,7 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/chat"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -22,6 +23,9 @@ func main() {
 }
 
 func run(panel *browser.Service, readyDOM func(context.Context)) {
+	startup := profiles.NewStartup()
+	var startupErr error
+	var release func()
 	var runtimeCtx context.Context
 	ready := make(chan struct{})
 	service, closeService := chat.New(func(event app.Event) {
@@ -29,17 +33,37 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		runtime.EventsEmit(runtimeCtx, "chat:stream", event)
 	})
 	err := wails.Run(&options.App{
-		OnDomReady: readyDOM,
+		OnDomReady: func(ctx context.Context) {
+			<-ready
+			if startupErr != nil {
+				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
+					Type: runtime.ErrorDialog, Title: "Nexora Assist",
+					Message: "Не удалось открыть данные. Закройте другие экземпляры Nexora и проверьте доступ к каталогу и файл profiles.json.",
+				})
+				runtime.Quit(ctx)
+				return
+			}
+			if readyDOM != nil {
+				readyDOM(ctx)
+			}
+		},
 		OnStartup: func(ctx context.Context) {
 			runtimeCtx = ctx
+			release, startupErr = profiles.Start(startup)
 			close(ready)
 		},
-		OnShutdown: func(context.Context) { closeService() },
-		Title:      "Nexora Assist", Width: 1120, Height: 760,
+		OnShutdown: func(context.Context) {
+			<-ready
+			closeService()
+			if release != nil {
+				release()
+			}
+		},
+		Title: "Nexora Assist", Width: 1120, Height: 760,
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{service, panel},
+		Bind:             []interface{}{service, panel, startup},
 	})
 	if err != nil {
 		log.Fatal(err)

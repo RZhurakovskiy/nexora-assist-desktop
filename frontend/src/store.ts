@@ -27,7 +27,13 @@ export const useChat = create<State>((set) => ({
   createThread: () =>
     set(({ threads }) => {
       const active = threads[0].id + 1;
-      return { threads: [empty(active), ...threads], active };
+      return {
+        threads: [
+          { ...empty(active), profileId: threads[0].profileId },
+          ...threads,
+        ],
+        active,
+      };
     }),
   update: (id, mutate) =>
     set(({ threads }) => ({

@@ -266,4 +266,11 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+async function mount() {
+  const profileId = await window.go?.profiles?.Startup.Active();
+  const state = useChat.getState();
+  if (profileId) state.update(state.active, (t) => ({ ...t, profileId }));
+  createRoot(document.getElementById("root")!).render(<App />);
+}
+
+void mount();

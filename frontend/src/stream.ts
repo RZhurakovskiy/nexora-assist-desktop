@@ -20,6 +20,7 @@ type Bridge = {
 declare global {
   interface Window {
     go?: {
+      profiles?: { Startup: { Active(): Promise<string> } };
       browser?: { Service: import("./browser/Browser").BrowserBridge };
       chat: { Service: Bridge };
     };
