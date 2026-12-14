@@ -23,7 +23,11 @@ func (b *Bridge) source(ctx context.Context, profile string) (*Client, string, f
 	}
 	if profile == b.profile.ID {
 		_, err := b.authorize(ctx, b.reader, b.identity())
-		return b.reader, b.cfg.Directory, func() {}, err
+		dir := b.cfg.Directory
+		if b.profile.ProjectMode {
+			dir = b.profile.Project
+		}
+		return b.reader, dir, func() {}, err
 	}
 	for _, p := range b.sources {
 		if p.ID != profile {
@@ -37,7 +41,11 @@ func (b *Bridge) source(ctx context.Context, profile string) (*Client, string, f
 			c.Close()
 			return nil, "", nil, err
 		}
-		return c, p.Directory, c.Close, nil
+		dir := p.Directory
+		if b.profile.ProjectMode {
+			dir = p.Project
+		}
+		return c, dir, c.Close, nil
 	}
 	return nil, "", nil, ErrOwner
 }
@@ -70,6 +78,9 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 		b.listed = make(map[historyKey]bool)
 	}
 	for _, t := range page.Data {
+		if b.profile.ProjectMode && (t.ThreadSource == "nexora_chat" || t.Cwd == "" || filepath.Clean(t.Cwd) != filepath.Clean(dir)) {
+			continue
+		}
 		if t.ID == "" || strings.HasPrefix(t.ThreadSource, "nexora_dot_") || (t.ThreadSource != "nexora_chat" && (dir == "" || filepath.Clean(t.Cwd) != filepath.Clean(dir))) {
 			continue
 		}
@@ -118,7 +129,7 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	if local == 0 {
 		return State{ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
 	}
-	return State{Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}, nil
+	return State{Project: b.profile.ProjectMode, Study: b.profile.Study, Effort: b.profile.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}, nil
 }
 func (b *Bridge) ChangeHistory(profile, id, action string, confirmed bool) ([]int, error) {
 	ctx, err := b.enter("")

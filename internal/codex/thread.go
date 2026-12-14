@@ -34,6 +34,9 @@ type Page struct {
 }
 
 func (c *Client) Thread(ctx context.Context, dir, id, model string) (string, error) {
+	return c.thread(ctx, dir, id, model, false)
+}
+func (c *Client) thread(ctx context.Context, dir, id, model string, project bool) (string, error) {
 	method := "thread/start"
 	p := params{"sandbox": "read-only", "approvalPolicy": "never",
 		"baseInstructions": "Reply directly in the user's language. Do not use tools, inspect the environment or change files.",
@@ -45,7 +48,9 @@ func (c *Client) Thread(ctx context.Context, dir, id, model string) (string, err
 	} else {
 		p["cwd"] = dir
 		p["environments"] = []string{}
-		p["threadSource"] = "nexora_chat"
+		if !project {
+			p["threadSource"] = "nexora_chat"
+		}
 	}
 	if model != "" {
 		p["model"] = model
@@ -86,8 +91,11 @@ func input(text string) []params {
 func (c *Client) Begin(ctx context.Context, id, text, model string) (string, error) {
 	return c.begin(ctx, id, text, model, "", nil)
 }
-func (c *Client) begin(ctx context.Context, id, text, model, effort string, images []string) (string, error) {
+func (c *Client) begin(ctx context.Context, id, text, model, effort string, images []string, extra ...string) (string, error) {
 	parts := input(text)
+	for _, part := range extra {
+		parts = append(parts, input(part)...)
+	}
 	for _, url := range images {
 		parts = append(parts, params{"type": "image", "url": url})
 	}

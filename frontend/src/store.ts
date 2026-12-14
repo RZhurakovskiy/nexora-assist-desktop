@@ -5,6 +5,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  study?: string;
   archived?: boolean;
   unread?: boolean;
   model?: string;
@@ -74,8 +75,11 @@ export const useChat = create<State>((set, get) => ({
   connected: (id, session) =>
     set(({ threads }) => {
       const previous = threads.find((t) => t.id === id);
-      const next = {
+      const next: Thread = {
         ...empty(id),
+        mode: session.project ? "project" : "chat",
+        study: session.study,
+        effort: session.effort,
         profileId: session.profileId,
         model: session.model,
         models: session.models,
@@ -145,6 +149,8 @@ export const useChat = create<State>((set, get) => ({
           {
             ...empty(active),
             profileId: parent.profileId,
+            mode: parent.mode,
+            study: parent.study,
             model: parent.model,
             models: parent.models,
             effort: parent.effort,
@@ -210,6 +216,7 @@ export async function send(id: number, source: Source) {
         threadId: id,
         taskId: task.id,
         text,
+        project: t.mode === "project",
         model: t.model,
         effort: t.effort,
         images: t.images,

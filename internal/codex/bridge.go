@@ -17,6 +17,9 @@ var errBusy = errors.New("Дождитесь завершения текущей
 var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
 
 type State struct {
+	Project        bool          `json:"project"`
+	Effort         string        `json:"effort"`
+	Study          string        `json:"study"`
 	Local          int           `json:"local,omitempty"`
 	Models         []Model       `json:"models,omitempty"`
 	ProfileID      string        `json:"profileId"`
@@ -50,6 +53,7 @@ type Bridge struct {
 	client    *Client
 	cfg       Config
 	model     string
+	parked    map[int]string
 	threads   map[int]string
 	authorize func(context.Context, *Client, Identity) (Identity, error)
 	persist   func(profiles.ChatProfile) error
@@ -193,7 +197,7 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		b.model = b.profile.Model
 	}
 	b.models = models
-	state := State{Models: models, ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
+	state := State{Project: b.profile.ProjectMode, Effort: b.profile.Effort, Study: b.profile.Study, Models: models, ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
 	if limits, err := c.Limits(ctx); err == nil {
 		state.Limits = &limits
 	}
@@ -234,6 +238,7 @@ func (b *Bridge) Logout() error {
 		return err
 	}
 	b.disconnect()
+	b.parked = nil
 	b.threads = map[int]string{}
 	return nil
 }
@@ -353,27 +358,22 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		}
 		return err
 	}
+	if req.Project != b.profile.ProjectMode {
+		return ErrRequest
+	}
 	if req.Model != "" {
-		valid := false
-		for _, m := range b.models {
-			if req.Model != m.Model {
-				continue
-			}
-			valid = req.Effort == ""
-			for _, level := range m.Efforts {
-				if level.Level == req.Effort {
-					valid = true
-				}
-			}
-		}
-		if !valid {
+		if !b.validModel(req.Model, req.Effort) {
 			return ErrModel
 		}
 		b.model = req.Model
 	} else if req.Effort != "" {
 		return ErrModel
 	}
-	id, err := c.Thread(ctx, b.cfg.Directory, e.ConversationID, b.model)
+	dir := b.cfg.Directory
+	if req.Project {
+		dir = b.profile.Project
+	}
+	id, err := c.thread(ctx, dir, e.ConversationID, b.model, req.Project)
 	if err != nil {
 		if errors.Is(err, ErrDisconnected) {
 			return b.recover(ctx, e)
@@ -394,7 +394,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		return ctx.Err()
 	}
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
-	e.TurnID, err = c.begin(b.life, id, req.Text, b.model, req.Effort, req.Images)
+	e.TurnID, err = c.begin(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions()...)
 	if err == nil {
 		turn := e.TurnID
 		b.mu.Lock()

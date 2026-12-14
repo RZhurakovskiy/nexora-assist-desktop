@@ -1,6 +1,7 @@
 import type { ChatError, Message } from "./shared/contracts";
 
 type Request = {
+  project?: boolean;
   model?: string;
   effort?: string;
   images?: string[];
@@ -10,6 +11,9 @@ type Request = {
   profileId?: string;
 };
 export type Connection = {
+  project?: boolean;
+  study?: string;
+  effort?: string;
   local?: number;
   models?: {
     model: string;
@@ -93,7 +97,20 @@ declare global {
     go?: {
       codex?: {
         Bridge?: Live;
-        Accounts?: { List(): Promise<Profile[]> } & {
+        Accounts?: {
+          Mode(
+            owner: string,
+            id: number,
+            project: boolean,
+          ): Promise<Connection>;
+          Preferences(
+            owner: string,
+            model: string,
+            effort: string,
+            study: string,
+          ): Promise<void>;
+          List(): Promise<Profile[]>;
+        } & {
           [K in keyof Required<Live>]: (
             owner: string,
             ...args: Parameters<Required<Live>[K]>
@@ -102,6 +119,8 @@ declare global {
       };
       profiles?: {
         Startup: {
+          Notes(): Promise<string[]>;
+          SaveNotes(notes: string[]): Promise<void>;
           Active(): Promise<string>;
           Appearance(): Promise<{ theme: string; font: string }>;
         };

@@ -30,7 +30,7 @@ func TestOfflineAccounts(t *testing.T) {
 			}
 			var entries []params
 			for i := 1; i <= 10; i++ {
-				entries = append(entries, params{"id": fmt.Sprintf("11111111-1111-4111-8111-%012d", i), "owner": fmt.Sprint(i), "label": fmt.Sprint(i), "email": "", "workspace": "", "plan": ""})
+				entries = append(entries, params{"id": fmt.Sprintf("11111111-1111-4111-8111-%012d", i), "owner": fmt.Sprint(i), "label": fmt.Sprint(i), "email": "", "chat": true, "workspace": "", "plan": ""})
 			}
 			data, err := json.Marshal(params{"profiles": entries})
 			if err != nil {
@@ -110,6 +110,49 @@ func TestOfflineAccounts(t *testing.T) {
 			}
 			if done[list[1].ID] != "completed" || !crash && done[list[0].ID] != "completed" || first.hits.Load() != 1 || second.hits.Load() != 1 {
 				t.Fatal(done)
+			}
+			if !crash {
+				for _, p := range list[:2] {
+					accounts.sessions[p.ID].wg.Wait()
+				}
+				owner := list[0].ID
+				b := accounts.sessions[owner]
+				if err = start.SaveNotes([]string{"общая заметка"}); err != nil {
+					t.Fatal(err)
+				}
+				if err = accounts.Preferences(owner, b.model, "", "recall"); err != nil {
+					t.Fatal(err)
+				}
+				if len(b.additions()) != 2 || len(accounts.sessions[list[1].ID].additions()) != 1 {
+					t.Fatal("обучение и заметки")
+				}
+				if err = start.SaveNotes(nil); err != nil {
+					t.Fatal(err)
+				}
+				if len(b.additions()) != 1 || len(accounts.sessions[list[1].ID].additions()) != 0 {
+					t.Fatal("удаление заметки")
+				}
+				if err = os.MkdirAll(b.profile.Project, 0700); err != nil {
+					t.Fatal(err)
+				}
+				project, err := accounts.Mode(owner, 2, true)
+				if err != nil || len(project.Messages) != 0 || len(b.additions()) != 0 {
+					t.Fatal("проект", err)
+				}
+				if err = accounts.Start(owner, app.Request{ThreadID: 2, TaskID: "project", Text: "проект", Project: true}); err != nil {
+					t.Fatal(err)
+				}
+				b.wg.Wait()
+				if b.profile.Last == "" || b.profile.Last == b.profile.OtherLast {
+					t.Fatal("история проекта")
+				}
+				chat, err := accounts.Mode(owner, 1, false)
+				if err != nil || len(chat.Messages) != 2 || chat.Study != "recall" {
+					t.Fatal("возврат в чат", err)
+				}
+				if err = accounts.Preferences(owner, b.model, "", "off"); err != nil || len(b.additions()) != 0 {
+					t.Fatal("отключение обучения", err)
+				}
 			}
 			saved, err := profiles.Chats(start)
 			if err != nil || saved[0].Last == "" || saved[1].Last == "" || saved[0].Last == saved[1].Last {

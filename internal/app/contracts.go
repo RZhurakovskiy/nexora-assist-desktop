@@ -46,6 +46,7 @@ type ChatError struct {
 }
 
 type Request struct {
+	Project  bool     `json:"project,omitempty"`
 	Model    string   `json:"model,omitempty"`
 	Effort   string   `json:"effort,omitempty"`
 	Images   []string `json:"images,omitempty"`

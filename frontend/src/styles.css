@@ -498,3 +498,10 @@ summary {
     min-height: var(--control);
   }
 }
+
+.mode {
+  border-radius: var(--radius);
+  background: var(--side);
+  color: var(--text);
+  padding: var(--unit);
+}

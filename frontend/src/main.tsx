@@ -1,4 +1,5 @@
 import { Bubble, useReadingPosition } from "./Transcript";
+import { Notes } from "./Notes";
 import { History } from "./History";
 import { Browser } from "./browser/Browser";
 import { useEffect, useRef, useState } from "react";
@@ -88,6 +89,55 @@ function App({
     setLimits((current) => ({ ...current, [owner]: value }));
   }
   const remote = thread.model ? thread : threads.find((t) => t.model);
+  const accounts = window.go?.codex?.Accounts;
+  const previousModes = useRef(new Map<string, number>());
+  async function changeMode() {
+    if (!accounts || !remote || working || pending) return;
+    const project = remote.mode !== "project";
+    const mode = project ? "project" : "chat";
+    previousModes.current.set(owner + remote.mode, remote.id);
+    const other =
+      threads.find(
+        (t) =>
+          t.mode === mode && t.id === previousModes.current.get(owner + mode),
+      ) ?? threads.find((t) => t.model && t.mode === mode);
+    const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
+    setPending(true);
+    try {
+      const state = await accounts.Mode(owner, id, project);
+      useChat.getState().connected(
+        id,
+        other
+          ? {
+              ...state,
+              messages: other.messages,
+              nextCursor: other.cursor ?? "",
+            }
+          : state,
+      );
+      browse(false);
+      warn("");
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  async function preferences(model: string, effort: string, study: string) {
+    if (pending || working) return;
+    setPending(true);
+    try {
+      await accounts?.Preferences(owner, model, effort, study);
+      for (const t of threads)
+        if (t.model && t.mode === thread.mode)
+          update(t.id, (item) => ({ ...item, model, effort, study }));
+      warn("");
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      setPending(false);
+    }
+  }
   const working = threads.some((t) => t.model && t.task?.status === "running");
   async function account(action: "connect" | "logout" | "older") {
     if (!codex || pending || working) return;
@@ -277,7 +327,9 @@ function App({
             <div className="caption section-label px-3 pt-2">Беседы</div>
             <nav className="min-h-0 flex-1 overflow-auto">
               {threads
-                .filter((t) => !t.archived)
+                .filter(
+                  (t) => !t.archived && (!t.model || t.mode === remote?.mode),
+                )
                 .map((t) => (
                   <button
                     key={t.id}
@@ -397,6 +449,7 @@ function App({
                       </button>
                     ))}
                   </div>
+                  {remote && accounts && <Notes />}
                   <Dialog.Close
                     className="icon absolute top-4 right-4"
                     aria-label="Закрыть"
@@ -419,6 +472,18 @@ function App({
             >
               <PanelLeft />
             </button>
+            {remote && accounts && !browsing && (
+              <select
+                className="mode"
+                aria-label="Режим беседы"
+                disabled={pending || working}
+                value={remote.mode}
+                onChange={() => void changeMode()}
+              >
+                <option value="chat">Чат</option>
+                <option value="project">Codex</option>
+              </select>
+            )}
             <strong className="truncate">
               {thread.messages[0]?.text || "Новый чат"}
             </strong>
@@ -541,31 +606,32 @@ function App({
                 {thread.model && (
                   <div className="options">
                     <select
-                      disabled={busy}
+                      disabled={working || pending}
                       aria-label="Модель"
-                      value={thread.model}
                       onChange={(e) =>
-                        update(active, (t) => ({
-                          ...t,
-                          model: e.target.value,
-                          effort: undefined,
-                        }))
+                        void preferences(
+                          e.target.value,
+                          "",
+                          thread.study || "off",
+                        )
                       }
+                      value={thread.model}
                     >
                       {(thread.models ?? [{ model: thread.model }]).map((m) => (
                         <option key={m.model}>{m.model}</option>
                       ))}
                     </select>
                     <select
-                      disabled={busy}
+                      disabled={working || pending}
                       aria-label="Уровень рассуждения"
-                      value={thread.effort ?? ""}
                       onChange={(e) =>
-                        update(active, (t) => ({
-                          ...t,
-                          effort: e.target.value,
-                        }))
+                        void preferences(
+                          thread.model!,
+                          e.target.value,
+                          thread.study || "off",
+                        )
                       }
+                      value={thread.effort ?? ""}
                     >
                       <option value="">По умолчанию</option>
                       {thread.models
@@ -576,6 +642,26 @@ function App({
                           </option>
                         ))}
                     </select>
+                    {thread.mode === "chat" && accounts && (
+                      <select
+                        disabled={working || pending}
+                        aria-label="Обучение"
+                        value={thread.study || "off"}
+                        onChange={(e) =>
+                          void preferences(
+                            thread.model!,
+                            thread.effort || "",
+                            e.target.value,
+                          )
+                        }
+                      >
+                        <option value="off">Без обучения</option>
+                        <option value="socratic">Сократовский диалог</option>
+                        <option value="recall">Активное вспоминание</option>
+                        <option value="explain">Метод Фейнмана</option>
+                        <option value="practice">Практика по шагам</option>
+                      </select>
+                    )}
                     {busy && (
                       <button
                         disabled={

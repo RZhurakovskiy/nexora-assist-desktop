@@ -35,6 +35,13 @@ try {
       codex: {
         Accounts: {
           List: async () => profiles,
+          Mode: async (id, _, project) => ({
+            profileId: id,
+            project,
+            model: "test",
+            messages: [],
+          }),
+          Preferences: async () => {},
           Connect: async (id) => ({
             profileId: id,
             model: "test",
@@ -82,6 +89,17 @@ try {
   assert.equal(await input.inputValue(), "Черновик p0");
   assert.match(await page.locator("footer").innerText(), /23%/);
   assert.equal(await page.getByText(/Есть новые ответы/).count(), 0);
+  await page.getByLabel("Обучение").selectOption("practice");
+  const mode = page.getByLabel("Режим беседы");
+  await mode.selectOption("project");
+  await page.waitForFunction(
+    () => !document.querySelector('[aria-label="Обучение"]'),
+  );
+  assert.equal(await input.inputValue(), "");
+  await input.fill("Текст проекта");
+  await mode.selectOption("chat");
+  await page.getByLabel("Обучение").waitFor();
+  assert.equal(await input.inputValue(), "Черновик p0");
   await click("Выйти из Codex");
   await picker.selectOption("p1");
   assert.equal(await input.inputValue(), "Черновик p1");

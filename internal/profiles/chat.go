@@ -10,6 +10,9 @@ import (
 
 // ChatProfile используется только в Go. Путь и владелец не входят в контракт Wails.
 type ChatProfile struct {
+	Project, Effort, Study                               string
+	ProjectMode                                          bool
+	OtherLast, OtherModel, OtherEffort                   string
 	ID, Name, Home, Directory, Owner, Email, Model, Last string
 	save                                                 func(ChatProfile) error
 }
@@ -62,7 +65,7 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 		id = uid.NewString()
 	}
 	dirs := paths(root, id, "")
-	p := ChatProfile{ID: id, Home: dirs.Home, Directory: dirs.Conversations}
+	p := ChatProfile{ID: id, Home: dirs.Home, Directory: dirs.Conversations, Project: dirs.Project, Study: "off"}
 	pos := -1
 	for n, profile := range s.index.Profiles {
 		if profile.ID == id {
@@ -70,7 +73,19 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 			raw := s.index.data["profiles"].([]any)[n].(object)
 			p.Owner = raw["owner"].(string)
 			p.Email = raw["email"].(string)
-			mode := raw["modes"].([]any)[1].(object)
+			p.Project = profile.Paths.Project
+			p.Study = raw["study"].(string)
+			p.ProjectMode = !raw["chat"].(bool)
+			index := 1
+			if p.ProjectMode {
+				index = 0
+			}
+			other := raw["modes"].([]any)[1-index].(object)
+			p.OtherLast = other["thread"].(string)
+			p.OtherModel, _ = other["model"].(string)
+			p.OtherEffort = other["effort"].(string)
+			mode := raw["modes"].([]any)[index].(object)
+			p.Effort = mode["effort"].(string)
 			p.Last = mode["thread"].(string)
 			p.Model, _ = mode["model"].(string)
 			break
@@ -114,13 +129,24 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 			return ErrIndex
 		}
 		entry := list[n].(object)
-		mode := entry["modes"].([]any)[1].(object)
-		if entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last {
+		index := 1
+		if value.ProjectMode {
+			index = 0
+		}
+		mode := entry["modes"].([]any)[index].(object)
+		currentModel, _ := mode["model"].(string)
+		if entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last && entry["chat"] == !value.ProjectMode && entry["study"] == value.Study && currentModel == value.Model && mode["effort"] == value.Effort {
 			return nil
 		}
 		entry["owner"] = value.Owner
 		entry["email"] = value.Email
 		mode["thread"] = value.Last
+		entry["chat"] = !value.ProjectMode
+		entry["study"] = value.Study
+		mode["effort"] = value.Effort
+		if value.Model != "" {
+			mode["model"] = value.Model
+		}
 		data, err := json.MarshalIndent(next, "", "  ")
 		if err != nil {
 			return err
@@ -150,10 +176,67 @@ func HistoryProfiles(s *Startup) []ChatProfile {
 	var list []ChatProfile
 	for n, p := range index.Profiles {
 		raw := index.data["profiles"].([]any)[n].(object)
-		profile := ChatProfile{ID: p.ID, Name: p.Name, Home: p.Paths.Home, Directory: p.Paths.Conversations, Owner: raw["owner"].(string), Email: raw["email"].(string)}
+		profile := ChatProfile{ID: p.ID, Name: p.Name, Home: p.Paths.Home, Directory: p.Paths.Conversations, Project: p.Paths.Project, Owner: raw["owner"].(string), Email: raw["email"].(string)}
 		if profile.Owner != "" || profile.Email != "" {
 			list = append(list, profile)
 		}
 	}
 	return list
+}
+
+func (p *ChatProfile) Toggle() {
+	p.ProjectMode = !p.ProjectMode
+	p.Model, p.OtherModel = p.OtherModel, p.Model
+	p.Last, p.OtherLast = p.OtherLast, p.Last
+	p.Effort, p.OtherEffort = p.OtherEffort, p.Effort
+}
+func (s *Startup) Notes() []string {
+	result := []string{}
+	if s == nil || s.session == nil {
+		return result
+	}
+	session := s.session
+	session.chatMu.Lock()
+	defer session.chatMu.Unlock()
+	for _, v := range session.index.data["notes"].([]any) {
+		result = append(result, v.(string))
+	}
+	return result
+}
+func (s *Startup) SaveNotes(notes []string) error {
+	<-s.ready
+	session := s.session
+	if session == nil || len(notes) > 256 {
+		return ErrIndex
+	}
+	session.chatMu.Lock()
+	defer session.chatMu.Unlock()
+	root := filepath.Dir(session.file.Name())
+	old, err := regular(filepath.Join(root, filename))
+	if err != nil {
+		return ErrIndex
+	}
+	next, err := parse(root, old)
+	if err != nil {
+		return err
+	}
+	for _, note := range notes {
+		if len(note) > 16384 {
+			return ErrIndex
+		}
+	}
+	next.data["notes"] = append([]string{}, notes...)
+	data, err := json.MarshalIndent(next, "", "  ")
+	if err != nil {
+		return ErrIndex
+	}
+	updated, err := parse(root, data)
+	if err != nil {
+		return err
+	}
+	if _, err = (transaction{root, available}).replace(old, data); err != nil {
+		return ErrIndex
+	}
+	session.index = updated
+	return nil
 }
