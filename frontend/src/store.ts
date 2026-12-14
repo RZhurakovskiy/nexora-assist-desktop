@@ -3,11 +3,19 @@ import { create } from "zustand";
 
 import type { Conversation, Message, Task } from "./shared/contracts";
 
-type Thread = Conversation & { draft: string; task?: Task };
+type Mode = "chat" | "project" | `dot:${string}`;
+type Thread = Conversation & {
+  draft: string;
+  mode: Mode;
+  parked: Map<Mode, string>;
+  task?: Task;
+};
 let nextTask = 0;
 const empty = (id: number): Thread => ({
   id,
   draft: "",
+  mode: "chat",
+  parked: new Map(),
   messages: [],
   profileId: "demo",
 });
@@ -16,20 +24,36 @@ type State = {
   threads: Thread[];
   active: number;
   select: (id: number) => void;
+  switchMode: (mode: Mode) => void;
   createThread: () => void;
   update: (id: number, mutate: (thread: Thread) => Thread) => void;
 };
 
-export const useChat = create<State>((set) => ({
+export const useChat = create<State>((set, get) => ({
   threads: [empty(1)],
   active: 1,
   select: (active) => set({ active }),
+  switchMode: (mode) => {
+    const { active, update } = get();
+    update(active, (thread) => {
+      if (thread.mode === mode || thread.task?.status === "running")
+        return thread;
+      const parked = new Map(thread.parked);
+      if (thread.draft) parked.set(thread.mode, thread.draft);
+      const draft = parked.get(mode) ?? "";
+      parked.delete(mode);
+      return { ...thread, mode, draft, parked };
+    });
+  },
   createThread: () =>
-    set(({ threads }) => {
+    set(({ threads, active: previous }) => {
       const active = threads[0].id + 1;
       return {
         threads: [
-          { ...empty(active), profileId: threads[0].profileId },
+          {
+            ...empty(active),
+            profileId: threads.find((t) => t.id === previous)!.profileId,
+          },
           ...threads,
         ],
         active,

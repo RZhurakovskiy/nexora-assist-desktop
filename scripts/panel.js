@@ -77,6 +77,13 @@
     );
   };
   try {
+    const composer = q("textarea");
+    Object.getOwnPropertyDescriptor(
+      HTMLTextAreaElement.prototype,
+      "value",
+    ).set.call(composer, "draft check");
+    composer.dispatchEvent(new Event("input", { bubbles: true }));
+    await pause(100);
     q(".browser-launch").click();
     await pause(300);
     await open("BASE/one");
@@ -118,6 +125,7 @@
     await command("close", "Demo");
     button("Закрыть браузер").click();
     await wait(() => q(".browser-launch"), "close");
+    if (q("textarea").value !== "draft check") throw Error("draft");
     emit("done");
   } catch (e) {
     emit(String(e));
