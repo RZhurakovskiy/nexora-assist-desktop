@@ -259,41 +259,56 @@ header .icon {
   width: 100%;
   height: auto;
   color: var(--accent);
-  opacity: 0.72;
+}
+.emblem svg > path {
+  opacity: 0.65;
+}
+.comet {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .emblem svg {
-    animation: orbit-sway 6s ease-in-out infinite alternate;
+  .emblem .comet {
+    offset-path: path(
+      "M5 48 Q39 22 107 37 C132 42 150 52 173 55 Q240 65 275 40"
+    );
+    animation: light-pass 4.8s linear infinite;
   }
   .emblem use {
-    animation: starlight 7.5s ease-in-out infinite;
+    animation: starlight 4.8s ease-in-out infinite;
   }
   .emblem use:nth-child(2) {
-    animation-delay: -5s;
+    animation-delay: 1.9s;
   }
   .emblem use:nth-child(3) {
-    animation-delay: -2.5s;
+    animation-delay: 2.6s;
   }
-  .emblem svg.paused,
-  .emblem svg.paused use {
+  .emblem svg.paused :is(.comet, use) {
     animation-play-state: paused;
   }
 }
-@keyframes orbit-sway {
-  from {
-    transform: translateY(-2px) rotate(-1.6deg);
+@keyframes light-pass {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
   }
-  to {
-    transform: translateY(2px) rotate(1.6deg);
+  6%,
+  66% {
+    opacity: 1;
+  }
+  72%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
   }
 }
 @keyframes starlight {
   0%,
-  60%,
+  8%,
+  32%,
   100% {
-    opacity: 0.48;
+    opacity: 0.35;
   }
-  30% {
+  19% {
     opacity: 1;
   }
 }
