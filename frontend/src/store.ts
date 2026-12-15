@@ -31,7 +31,7 @@ const empty = (id: number): Thread => ({
   mode: "chat",
   parked: new Map(),
   messages: [],
-  profileId: "demo",
+  profileId: "",
 });
 
 type State = {
@@ -44,7 +44,7 @@ type State = {
   createThread: () => void;
   connected: (id: number, session: Connection) => void;
   logout: () => void;
-  remove: (ids: number[], archive?: boolean) => void;
+  remove: (ids: number[]) => void;
   update: (id: number, mutate: (thread: Thread) => Thread) => void;
 };
 
@@ -99,35 +99,18 @@ export const useChat = create<State>((set, get) => ({
         threads: [next, ...threads.filter((t) => t.id !== id)],
       };
     }),
-  remove: (ids, archive) =>
-    set(({ threads, active }) => {
-      const next = threads.flatMap((t) => {
-        if (!ids.includes(t.id)) return [t];
-        if (t.model)
-          return [{ ...t, messages: [], cursor: undefined, task: undefined }];
-        return archive ? [{ ...t, archived: true }] : [];
-      });
-      const owner = threads.find((t) => t.id === active)!.profileId;
-      if (!next.some((t) => t.profileId === owner && !t.model && !t.archived))
-        next.push({
-          ...empty(Math.max(...threads.map((t) => t.id)) + 1),
-          profileId: owner,
-        });
-      return {
-        threads: next,
-        active: next.some((t) => t.id === active && !t.archived)
-          ? active
-          : next.find((t) => t.profileId === owner && !t.archived)!.id,
-      };
-    }),
+  remove: (ids) =>
+    set(({ threads }) => ({
+      threads: threads.map((t) =>
+        ids.includes(t.id)
+          ? { ...t, messages: [], cursor: undefined, task: undefined }
+          : t,
+      ),
+    })),
   logout: () =>
     set(({ threads, active }) => {
       const owner = threads.find((t) => t.id === active)!.profileId;
-      const remaining = threads.filter(
-        (t) => !t.model || t.profileId !== owner,
-      );
-      const demo = remaining.find((t) => t.profileId === owner && !t.archived);
-      if (demo) return { threads: remaining, active: demo.id };
+      const remaining = threads.filter((t) => t.profileId !== owner);
       const id = Math.max(...threads.map((t) => t.id)) + 1;
       return {
         threads: [{ ...empty(id), profileId: owner }, ...remaining],
@@ -258,8 +241,7 @@ export async function send(id: number, source: Source, launch = false) {
       kind: "failed",
       error: {
         code: "unavailable",
-        message:
-          "Не удалось получить ответ от приложения. Проверьте запуск Wails.",
+        message: "Не удалось получить ответ. Попробуйте ещё раз.",
       },
     };
   }

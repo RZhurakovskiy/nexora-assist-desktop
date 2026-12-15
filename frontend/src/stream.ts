@@ -47,11 +47,6 @@ export type Source = (
   signal: AbortSignal,
 ) => Promise<Result>;
 
-type Bridge = {
-  Start(request: Request): Promise<void>;
-  Cancel(threadId: number, taskId: string): Promise<void>;
-};
-
 export type Profile = { id: string; name: string };
 type Live = {
   Connect(local: number, login: boolean): Promise<Connection>;
@@ -144,7 +139,6 @@ declare global {
         };
       };
       browser?: { Service: import("./browser/Browser").BrowserBridge };
-      chat: { Service: Bridge };
     };
     runtime?: {
       EventsOn(name: string, receive: (event: StreamEvent) => void): () => void;
@@ -170,19 +164,12 @@ const lost: Result = {
 };
 
 export const stream: Source = async (request, append, signal) => {
-  const live = forProfile(request.profileId ?? "");
-  const service = request.profileId ? live : window.go?.chat.Service;
+  if (!request.profileId) return lost;
+  const service = forProfile(request.profileId);
   const runtime = window.runtime;
-  if (!service || !runtime) {
-    if (request.profileId) return lost;
-    append(
-      "Браузерный просмотр. Для связи с Go запустите wails dev.\n\n" +
-        request.text,
-    );
-    return { kind: "completed" };
-  }
+  if (!service || !runtime) return lost;
   const { threadId, taskId } = request;
-  return new Promise<Result>((resolve, reject) => {
+  return new Promise<Result>((resolve) => {
     let next = 1;
     let conversationId: string | undefined, turnId: string | undefined;
     let finished = false;
@@ -199,10 +186,7 @@ export const stream: Source = async (request, append, signal) => {
       resolve(result);
     }
     const cancel = () => {
-      const stopping = request.profileId
-        ? live!.Cancel(taskId)
-        : window.go!.chat.Service.Cancel(threadId, taskId);
-      void stopping.catch(() => finish(lost));
+      void service.Cancel(taskId).catch(() => finish(lost));
     };
     function disconnect() {
       finish(lost);
@@ -210,7 +194,7 @@ export const stream: Source = async (request, append, signal) => {
     }
     function resetTimeout() {
       clearTimeout(timer);
-      timer = setTimeout(disconnect, request.profileId ? 180000 : 10000);
+      timer = setTimeout(disconnect, 180000);
     }
     const unsubscribe = runtime.EventsOn("chat:stream", (event) => {
       if (
@@ -260,15 +244,10 @@ export const stream: Source = async (request, append, signal) => {
       })
       .catch((error: unknown) => {
         if (finished) return;
-        if (request.profileId) {
-          finish({
-            kind: "failed",
-            error: { code: "unavailable", message: codexError(error) },
-          });
-          return;
-        }
-        close();
-        reject(error);
+        finish({
+          kind: "failed",
+          error: { code: "unavailable", message: codexError(error) },
+        });
       });
   });
 };

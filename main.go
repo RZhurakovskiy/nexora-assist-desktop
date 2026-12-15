@@ -7,7 +7,6 @@ import (
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/chat"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/codex"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"github.com/wailsapp/wails/v2"
@@ -42,7 +41,6 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			}
 		}
 	}
-	service, closeService := chat.New(emit)
 	bridge, closeBridge := codex.NewAccounts(startup, func(url string) error {
 		<-ready
 		runtime.BrowserOpenURL(runtimeCtx, url)
@@ -80,7 +78,6 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		OnShutdown: func(context.Context) {
 			<-ready
 			closeBridge()
-			closeService()
 			runtime.CleanupNotifications(runtimeCtx)
 			if release != nil {
 				release()
@@ -90,7 +87,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{service, panel, startup, bridge},
+		Bind:             []interface{}{panel, startup, bridge},
 	})
 	if err != nil {
 		log.Fatal(err)

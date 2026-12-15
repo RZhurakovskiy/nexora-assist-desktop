@@ -9,10 +9,10 @@ function bridge() {
   const listeners = new Set<(e: Event) => void>();
   const service = {
     Start: vi.fn(async (_req: Parameters<typeof stream>[0]) => {}),
-    Cancel: vi.fn(async (_thread: number, _task: string) => {}),
+    Cancel: vi.fn(async (_task: string) => {}),
   };
   vi.stubGlobal("window", {
-    go: { chat: { Service: service } },
+    go: { codex: { Bridge: service } },
     runtime: {
       EventsOn: (name: string, fn: (e: Event) => void) => {
         expect(name).toBe("chat:stream");
@@ -21,6 +21,9 @@ function bridge() {
       },
     },
   });
+  useChat
+    .getState()
+    .update(1, (t) => ({ ...t, model: "test", profileId: "p" }));
   return {
     service,
     listeners,
@@ -48,7 +51,7 @@ test("два потока разделены, дубли и устаревшие
   emit({ ...b, seq: 1, kind: "delta", text: "Б" });
   stop(1);
   await Promise.resolve();
-  expect(service.Cancel).toHaveBeenCalledWith(1, a.taskId);
+  expect(service.Cancel).toHaveBeenCalledWith(a.taskId);
   emit({ ...a, seq: 2, kind: "delta", text: "лишнее" });
   emit({ ...a, seq: 3, kind: "cancelled" });
   emit({ ...b, seq: 2, kind: "completed" });
@@ -78,11 +81,11 @@ test("таймаут освобождает подписку и отменяет
   vi.useFakeTimers();
   const { service, listeners } = bridge();
   const pending = stream(
-    { threadId: 1, taskId: "a", text: "тест" },
+    { threadId: 1, taskId: "a", profileId: "p", text: "тест" },
     vi.fn(),
     new AbortController().signal,
   );
-  await vi.advanceTimersByTimeAsync(10000);
+  await vi.advanceTimersByTimeAsync(180000);
   expect(await pending).toMatchObject({
     kind: "failed",
     error: { code: "disconnected" },
@@ -129,7 +132,20 @@ test("после разрыва история заменяет частичны
   expect(Start).toHaveBeenCalledOnce();
 });
 
-test("ошибка Codex сохраняет ввод и не отправляет его в демочат", async () => {
+test("без профиля сообщение не отправляется и локальный ответ не создаётся", async () => {
+  const { service } = bridge();
+  const append = vi.fn();
+  expect(
+    await stream(
+      { threadId: 1, taskId: "a", text: "вопрос" },
+      append,
+      new AbortController().signal,
+    ),
+  ).toMatchObject({ kind: "failed" });
+  expect(append).not.toHaveBeenCalled();
+  expect(service.Start).not.toHaveBeenCalled();
+});
+test("ошибка Codex сохраняет ввод без повторной отправки", async () => {
   const { service } = bridge();
   const state = useChat.getState();
   state.connected(2, {

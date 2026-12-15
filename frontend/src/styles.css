@@ -153,24 +153,6 @@ header .icon {
     0 5px 9px color-mix(in srgb, var(--primary) 20%, transparent)
   );
 }
-.prompt {
-  padding: calc(2.5 * var(--unit)) calc(3.5 * var(--unit));
-  font-size: var(--size-control);
-  border-radius: var(--pill);
-  border: var(--stroke) solid var(--line);
-  background: var(--surface);
-}
-.prompt svg:first-child {
-  color: var(--accent);
-}
-.prompt svg:last-child {
-  color: var(--muted);
-  width: var(--size-body);
-}
-.prompt:enabled:hover {
-  border-color: var(--accent);
-  background: var(--active);
-}
 .content {
   width: var(--measure);
   margin: auto;

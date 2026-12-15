@@ -2,6 +2,7 @@ import { Bubble, useReadingPosition } from "./Transcript";
 import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
 import { History } from "./History";
+import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -9,12 +10,9 @@ import * as Dialog from "@radix-ui/react-dialog";
 import {
   ImagePlus,
   ArrowUp,
-  ArrowUpRight,
   Check,
-  ListChecks,
   Plug,
   LogOut,
-  CircleHelp,
   Globe,
   Laptop,
   MessageSquare,
@@ -33,11 +31,12 @@ import { useTheme } from "./theme";
 import ribbon from "./ribbon.svg";
 import "./styles.css";
 
-const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
 function App({
+  restore,
   initialTheme,
   profiles,
 }: {
+  restore: boolean;
   initialTheme: string;
   profiles: Profile[];
 }) {
@@ -91,9 +90,8 @@ function App({
   function setLimit(value?: number) {
     setLimits((current) => ({ ...current, [owner]: value }));
   }
-  const remote = thread.model
-    ? thread
-    : threads.find((t) => t.model && !t.archived);
+  const remote = thread;
+  const signedOut = useRef(new Set<string>());
   const accounts = window.go?.codex?.Accounts;
   const previousModes = useRef(new Map<string, number>());
   async function changeMode() {
@@ -154,6 +152,7 @@ function App({
     try {
       if (action === "logout") {
         await codex.Logout();
+        signedOut.current.add(owner);
         useChat.getState().logout();
         setLimit(undefined);
       } else if (action === "older") {
@@ -164,7 +163,7 @@ function App({
           cursor: page.nextCursor,
         }));
       } else {
-        const id = remote?.id ?? Math.max(...all.map((t) => t.id)) + 1;
+        const id = active;
         const session = await codex.Connect(id, true);
         useChat.getState().connected(id, session);
         setLimit(session.limits?.primary?.usedPercent);
@@ -253,8 +252,28 @@ function App({
   };
   useEffect(() => {
     if (!browsing) input.current?.focus();
-  }, [active, browsing]);
+  }, [active, browsing, !!thread.model]);
 
+  if (!thread.model)
+    return (
+      <SignIn
+        key={owner}
+        owner={owner}
+        profiles={profiles}
+        active={active}
+        restore={restore && !signedOut.current.has(owner)}
+        switchProfile={(id) => {
+          setNotice("");
+          warn("");
+          switchProfile(id);
+        }}
+        connected={(session) => {
+          signedOut.current.delete(owner);
+          useChat.getState().connected(active, session);
+          setLimit(session.limits?.primary?.usedPercent);
+        }}
+      />
+    );
   return (
     <MotionConfig reducedMotion="user">
       <div className="shell flex h-dvh">
@@ -339,9 +358,7 @@ function App({
             <div className="caption section-label px-3 pt-2">Беседы</div>
             <nav className="min-h-0 flex-1 overflow-auto">
               {threads
-                .filter(
-                  (t) => !t.archived && (!t.model || t.mode === remote?.mode),
-                )
+                .filter((t) => !t.archived && t.model && t.mode === remote.mode)
                 .map((t) => (
                   <button
                     key={t.id}
@@ -359,11 +376,7 @@ function App({
                       <span className="unread" aria-label="Новый ответ" />
                     )}
                     <span className="truncate">
-                      {t.model
-                        ? t.mode === "project"
-                          ? "Codex · "
-                          : "Чат · "
-                        : "Демо · "}
+                      {t.mode === "project" ? "Codex · " : "Чат · "}
                       {t.messages[0]?.text || "Новый чат"}
                     </span>
                   </button>
@@ -388,7 +401,7 @@ function App({
                       onClick={() => void account("connect")}
                     >
                       <Plug />
-                      {remote ? "Обновить сессию" : "Войти через ChatGPT"}
+                      Обновить сессию
                     </button>
                     {remote && (
                       <button
@@ -502,8 +515,7 @@ function App({
               </select>
             )}
             <strong className="truncate">
-              {thread.messages[0]?.text ||
-                (thread.model ? "Новый чат" : "Демочат")}
+              {thread.messages[0]?.text || "Новый чат"}
             </strong>
             {!browsing && (
               <button
@@ -573,33 +585,12 @@ function App({
                       </svg>
                       <img src={ribbon} alt="" />
                     </div>
-                    <h1 className="mt-4">
-                      {thread.model ? "О чём поговорим?" : "Демочат"}
-                    </h1>
+                    <h1 className="mt-4">О чём поговорим?</h1>
                     <p className="caption mt-2">
-                      {thread.model
-                        ? thread.mode === "project"
-                          ? "Опишите задачу для проекта"
-                          : "Задайте вопрос"
-                        : "Задайте вопрос или выберите пример для демочата"}
+                      {thread.mode === "project"
+                        ? "Опишите задачу для проекта"
+                        : "Задайте вопрос"}
                     </p>
-                    <div className="mt-7 flex flex-wrap justify-center gap-2">
-                      {!thread.model &&
-                        prompts.map((q, i) => (
-                          <button
-                            className="prompt flex items-center gap-2"
-                            key={q}
-                            onClick={() => {
-                              draft(q);
-                              input.current?.focus();
-                            }}
-                          >
-                            {i === 0 ? <CircleHelp /> : <ListChecks />}
-                            {q}
-                            <ArrowUpRight />
-                          </button>
-                        ))}
-                    </div>
                   </motion.div>
                 ) : (
                   <div className="content space-y-6 py-6">
@@ -779,9 +770,7 @@ function App({
                   </button>
                 </div>
                 <p className="caption mt-2 text-center">
-                  {thread.model
-                    ? `${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`
-                    : "Демочат · История хранится до закрытия приложения"}
+                  {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
                 </p>
               </footer>
             </>
@@ -804,8 +793,15 @@ async function mount() {
   const owner = profileId || profiles[0]?.id;
   if (owner) state.update(state.active, (t) => ({ ...t, profileId: owner }));
   createRoot(document.getElementById("root")!).render(
-    <App profiles={profiles} initialTheme={appearance?.theme ?? "system"} />,
+    <App
+      restore={!!profileId || profiles.length > 1}
+      profiles={profiles}
+      initialTheme={appearance?.theme ?? "system"}
+    />,
   );
 }
 
-void mount();
+void mount().catch(() => {
+  document.getElementById("root")!.textContent =
+    "Не удалось загрузить профили. Перезапустите приложение.";
+});

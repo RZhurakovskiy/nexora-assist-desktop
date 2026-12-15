@@ -13,7 +13,7 @@ export function History({
   cover,
   onSelect,
 }: {
-  remote?: Thread;
+  remote: Thread;
   disabled: boolean;
   working: boolean;
   cover: (open: boolean) => void;
@@ -38,21 +38,8 @@ export function History({
   const [preview, show] = useState<Connection>();
   const [draft, edit] = useState("");
   const [confirm, ask] = useState(false);
-  const own = profile === remote?.profileId;
-  const demo = threads.filter(
-    (t) => t.profileId === owner && !t.model && !!t.archived === archive,
-  );
-  const local = profile
-    ? undefined
-    : demo.find((t) => String(t.id) === selected);
-  const entries = profile
-    ? list
-    : demo.map((t) => ({
-        id: String(t.id),
-        preview:
-          t.messages.map((m) => m.text).join(" ") || t.draft || "Новый чат",
-      }));
-  const filtered = entries.filter((item) =>
+  const own = profile === remote.profileId;
+  const filtered = list.filter((item) =>
     item.preview.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
   function reset() {
@@ -100,10 +87,6 @@ export function History({
   }
   async function read(id: string, next = "") {
     if (!next) reset();
-    if (!profile) {
-      pick(id);
-      return;
-    }
     const view = await api!.ReadHistory!(profile, id, next, 0);
     const messages = [
       ...view.messages,
@@ -117,28 +100,18 @@ export function History({
     edit(next ? [prefix, draft].filter(Boolean).join("\n\n") : prefix);
   }
   async function change(action: Action) {
-    if (profile) {
-      const ids = await api!.ChangeHistory!(profile, selected, action, confirm);
-      remove(ids ?? []);
-      await load(profile, archive);
-    } else if (local) {
-      if (action === "unarchive")
-        update(local.id, (t) => ({ ...t, archived: false }));
-      else remove([local.id], action === "archive");
-      reset();
-    }
+    const ids = await api!.ChangeHistory!(profile, selected, action, confirm);
+    remove(ids ?? []);
+    await load(profile, archive);
   }
   async function resume() {
-    if (local) select(local.id);
-    else {
-      const session = await api!.ReadHistory!(
-        profile,
-        selected,
-        "",
-        Math.max(...threads.map((t) => t.id)) + 1,
-      );
-      if (session.local) connected(session.local, session);
-    }
+    const session = await api!.ReadHistory!(
+      profile,
+      selected,
+      "",
+      Math.max(...threads.map((t) => t.id)) + 1,
+    );
+    if (session.local) connected(session.local, session);
     finish();
   }
   function transfer() {
@@ -159,7 +132,7 @@ export function History({
         }
         cover(true);
         setOpen(true);
-        void run(() => load(remote?.profileId ?? "", false));
+        void run(() => load(remote.profileId, false));
       }}
     >
       <Dialog.Trigger className="row" disabled={disabled}>
@@ -190,7 +163,6 @@ export function History({
                 value={profile}
                 onChange={(e) => void run(() => load(e.target.value, false))}
               >
-                <option value="">Демочат</option>
                 {remote && (
                   <option value={remote.profileId}>Текущий профиль</option>
                 )}
@@ -261,7 +233,7 @@ export function History({
                   </button>
                 )}
                 <div className="max-h-[30dvh] overflow-auto">
-                  {(preview?.messages ?? local?.messages)?.map((m) => (
+                  {preview?.messages.map((m) => (
                     <p
                       className="whitespace-pre-wrap wrap-anywhere mb-2"
                       key={m.id}
@@ -270,7 +242,7 @@ export function History({
                     </p>
                   ))}
                 </div>
-                {profile && !own ? (
+                {!own ? (
                   <>
                     <label>
                       Черновик для текущего профиля
@@ -305,14 +277,14 @@ export function History({
                   <div className="options">
                     {!archive && (
                       <button
-                        disabled={working && !!profile}
+                        disabled={working}
                         onClick={() => void run(resume)}
                       >
                         Открыть
                       </button>
                     )}
                     <button
-                      disabled={working || local?.task?.status === "running"}
+                      disabled={working}
                       onClick={() =>
                         void run(() =>
                           change(archive ? "unarchive" : "archive"),
@@ -321,10 +293,7 @@ export function History({
                     >
                       {archive ? "Восстановить" : "В архив"}
                     </button>
-                    <button
-                      disabled={working || local?.task?.status === "running"}
-                      onClick={() => ask(true)}
-                    >
+                    <button disabled={working} onClick={() => ask(true)}>
                       Удалить
                     </button>
                   </div>
