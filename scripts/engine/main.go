@@ -79,7 +79,14 @@ func install() error {
 	if err = check.Run(); err != nil {
 		return err
 	}
-	return os.Rename(stage, dest)
+	// После проверки версии Windows может ненадолго удерживать файл codex.exe.
+	for attempt := 0; ; attempt++ {
+		err = os.Rename(stage, dest)
+		if runtime.GOOS != "windows" || !errors.Is(err, os.ErrPermission) || attempt >= 5 {
+			return err
+		}
+		time.Sleep(100 * time.Millisecond << attempt)
+	}
 }
 func download(b bundle, path string) error {
 	client := http.Client{Timeout: 5 * time.Minute}

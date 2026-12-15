@@ -9,6 +9,24 @@ permissions:
   contents: read
 
 jobs:
+  # Проверяем изоляцию команд отдельно от сборки GTK. На образе 24.04
+  # bubblewrap завершается с ошибкой RTM_NEWADDR до запуска команды.
+  linux-app-server:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go run ./scripts/engine
+      - name: Проверка App Server с локальными ответами
+        env:
+          NEXORA_ENGINE: ${{ github.workspace }}/build/bin/engine
+        run: go test -count=1 -timeout 120s ./internal/codex
+
   desktop:
     strategy:
       fail-fast: false
@@ -44,7 +62,7 @@ jobs:
             -o Dir::Etc::sourceparts=-
           )
           sudo apt-get "${ubuntu_sources[@]}" update
-          sudo apt-get "${ubuntu_sources[@]}" install -y libgtk-3-dev libwebkit2gtk-4.1-dev bubblewrap
+          sudo apt-get "${ubuntu_sources[@]}" install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - name: Установка Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
       - name: Установка зависимостей интерфейса
@@ -62,6 +80,7 @@ jobs:
       - name: Установка проверенной версии Codex
         run: go run ./scripts/engine
       - name: Проверка App Server с локальными ответами
+        if: runner.os == 'Windows'
         env:
           NEXORA_ENGINE: ${{ github.workspace }}/build/bin/engine
         run: go test -count=1 -timeout 120s ./internal/codex
