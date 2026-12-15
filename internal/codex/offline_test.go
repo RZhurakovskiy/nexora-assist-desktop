@@ -25,6 +25,10 @@ func offlineWithGate(t *testing.T, gate <-chan struct{}) *fixture {
 }
 func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request) params) *fixture {
 	t.Helper()
+	return offlineSequence(t, gate, tool)
+}
+func offlineSequence(t *testing.T, gate <-chan struct{}, tools ...func(*http.Request) params) *fixture {
+	t.Helper()
 	f := &fixture{Config: config(t)}
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -42,14 +46,16 @@ func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request
 		}
 		msg := fmt.Sprintf("m%d", n)
 		event(params{"type": "response.created", "response": params{"id": "resp"}})
-		if tool != nil && n == 1 {
-			item := tool(r)
+		turn := int(n-1) / 2
+		hasTool := turn < len(tools) && tools[turn] != nil
+		if hasTool && n%2 == 1 {
+			item := tools[turn](r)
 			event(params{"type": "response.output_item.added", "item": item})
 			event(params{"type": "response.output_item.done", "item": item})
 			event(params{"type": "response.completed", "response": params{"id": "resp", "status": "completed"}})
 			return
 		}
-		if tool != nil && n == 2 {
+		if hasTool {
 			// При отказе до запуска команды причина бывает только в ответе инструмента.
 			var body struct {
 				Input []struct{ Type, Output string }

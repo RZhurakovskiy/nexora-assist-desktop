@@ -35,11 +35,19 @@ const assert = require("node:assert/strict");
               skills: [],
               changed: true,
             }),
+            ProjectChanges: async () => [
+              {
+                path: "src/index.html",
+                patch: "@@ -0,0 +1,80 @@\n" + "+<h1>Проект</h1>\n".repeat(80),
+                local: true,
+              },
+            ],
           },
         },
       };
     });
-    await page.goto("http://127.0.0.1:5173/");
+    const port = process.env.NEXORA_DIST ? 4173 : 5173;
+    await page.goto("http://127.0.0.1:" + port + "/");
     const mark = page.locator(".emblem");
     await mark.waitFor();
     assert.equal(await mark.locator("[stroke-dasharray]").count(), 0);
@@ -67,7 +75,9 @@ const assert = require("node:assert/strict");
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Performance.enable");
-    for (let i = 1; i <= 35; i++) {
+    const samples = [];
+    const cycles = process.env.NEXORA_LONG ? 125 : 35;
+    for (let i = 1; i <= cycles; i++) {
       await page.evaluate(async (i) => {
         const click = async (selector) => {
           const button = document.querySelector(selector);
@@ -82,13 +92,22 @@ const assert = require("node:assert/strict");
         await click("#sidebar .profile-cards button:last-child");
         await click("#sidebar .profile-cards button:first-child");
         await click(".project-folder");
-        if (document.querySelector(".project-folder").title !== "folder" + i)
+        if (
+          document.querySelector(".project-folder span").textContent !==
+          "folder" + i
+        )
           throw Error("project");
       }, i);
+      await page.locator(".review-trigger").click();
+      await page.locator(".rv-cell.add").first().waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".review-drawer").waitFor({ state: "detached" });
       if (i % 10 === 5) {
+        await page.waitForTimeout(300);
         await cdp.send("HeapProfiler.collectGarbage");
         const { metrics } = await cdp.send("Performance.getMetrics");
         const m = Object.fromEntries(metrics.map((x) => [x.name, x.value]));
+        samples.push(m);
         console.log(
           i,
           Math.round(m.JSHeapUsedSize / 1024),
@@ -100,6 +119,17 @@ const assert = require("node:assert/strict");
         );
       }
     }
+    const base = samples[1],
+      last = samples.at(-1);
+    assert(last.Nodes < base.Nodes + 100, "Остались узлы закрытых панелей");
+    assert(
+      last.JSEventListeners < base.JSEventListeners + 15,
+      "Растёт число обработчиков",
+    );
+    assert(
+      last.JSHeapUsedSize < base.JSHeapUsedSize + 2 * 1024 * 1024,
+      "Рост кучи превысил 2 МиБ",
+    );
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

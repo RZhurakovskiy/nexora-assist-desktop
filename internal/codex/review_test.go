@@ -46,14 +46,26 @@ func TestReviewChanges(t *testing.T) {
 	write("Тест 1.ts", original)
 	write("keep", "old")
 	write("delete", "deleted\n")
+	write("image.bin", "a\x00b")
 	git("add", ".")
 	initial, err := projectChanges(t.Context(), dir)
-	if err != nil || len(initial) != 3 || initial[0].Version != "" {
+	if err != nil || len(initial) != 4 || initial[0].Version != "" {
 		t.Fatal(initial, err)
 	}
 	git("-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test")
 	write("keep", "new")
 	git("add", "project/keep")
+	write("keep", "newer")
+	write("image.bin", "c\x00d")
+	index := func() string {
+		t.Helper()
+		out, err := gitReview(t.Context(), dir, "", "ls-files", "--stage", "-z")
+		if err != nil || out == "" {
+			t.Fatal("не удалось прочитать индекс Git", err)
+		}
+		return out
+	}
+	before := index()
 	write("Тест 1.ts", "start\n"+middle+"finish\n")
 	write("new", "test\n")
 	if err := os.Remove(filepath.Join(sub, "delete")); err != nil {
@@ -72,8 +84,11 @@ func TestReviewChanges(t *testing.T) {
 	}
 	files := snapshot(sub)
 	version := files["Тест 1.ts"]
-	if len(files) != 4 || version == "" || files["keep"] != "" || files["new"] != "" || files["delete"] == "" {
+	if len(files) != 5 || version == "" || files["keep"] != "" || files["new"] != "" || files["image.bin"] != "" || files["delete"] == "" {
 		t.Fatal(files)
+	}
+	if err := undoChange(t.Context(), sub, version, 2); !errors.Is(err, errStale) {
+		t.Fatal("несуществующий участок", err)
 	}
 	if err := undoChange(t.Context(), sub, version, 1); err != nil {
 		t.Fatal(err)
@@ -91,8 +106,14 @@ func TestReviewChanges(t *testing.T) {
 	if err := undoChange(t.Context(), dir, root["project/delete"], -1); err != nil {
 		t.Fatal(err)
 	}
-	if len(snapshot(dir)) != 2 {
+	if len(snapshot(dir)) != 3 || before != index() {
 		t.Fatal("неверный список после отката")
+	}
+	for path, want := range map[string]string{"new": "test\n", "keep": "newer", "image.bin": "c\x00d"} {
+		data, err := os.ReadFile(filepath.Join(sub, path))
+		if err != nil || string(data) != want {
+			t.Fatalf("изменился файл %s: %v", path, err)
+		}
 	}
 	if err := (&Accounts{}).UndoChange("", "x", 0, false); err != ErrRequest {
 		t.Fatal(err)

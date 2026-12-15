@@ -1,6 +1,13 @@
-import { useState } from "react";
-export function Action({ text }: { text: string }) {
-  const [wrap, setWrap] = useState(false);
+import { memo, useState } from "react";
+
+export const Action = memo(function Action({
+  text,
+  initiallyOpen,
+}: {
+  text: string;
+  initiallyOpen: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
   if (text.startsWith("Команда · "))
     return (
       <pre className="max-h-72 overflow-auto whitespace-pre-wrap">{text}</pre>
@@ -10,20 +17,35 @@ export function Action({ text }: { text: string }) {
     lines.filter(
       (line) => line.startsWith(sign) && !line.startsWith(sign.repeat(3) + " "),
     ).length;
-  let left = 1,
-    right = 1;
   return (
-    <details className="patch" open>
+    <details
+      className="patch"
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
       <summary>
         {file} <b className="plus">+{count("+")}</b>{" "}
         <b className="minus">−{count("-")}</b>
       </summary>
+      {open && <Patch lines={lines} />}
+    </details>
+  );
+});
+
+const pageSize = 400;
+function Patch({ lines }: { lines: string[] }) {
+  const [wrap, setWrap] = useState(false);
+  const [limit, setLimit] = useState(pageSize);
+  let left = 1,
+    right = 1;
+  return (
+    <>
       <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
         {wrap ? "В одну строку" : "Переносить строки"}
       </button>
       <div className="patch-scroll">
         <code style={{ whiteSpace: wrap ? "pre-wrap" : "pre" }}>
-          {lines.map((line, i) => {
+          {lines.slice(0, limit).map((line, i) => {
             const header = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/);
             if (header) {
               left = Number(header[1]);
@@ -46,7 +68,12 @@ export function Action({ text }: { text: string }) {
             );
           })}
         </code>
+        {limit < lines.length && (
+          <button onClick={() => setLimit(limit + pageSize)}>
+            Показать ещё · {limit} из {lines.length}
+          </button>
+        )}
       </div>
-    </details>
+    </>
   );
 }

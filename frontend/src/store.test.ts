@@ -1,6 +1,48 @@
 import { expect, test } from "vitest";
 import { addFollowUp, send, stop, useChat } from "./store";
 
+test("прерванное подключение не оставляет временную папку активной", async () => {
+  const state = useChat.getState();
+  state.createThread();
+  const id = useChat.getState().active;
+  const current = () => useChat.getState().threads.find((t) => t.id === id)!;
+  state.update(id, (t) => ({
+    ...t,
+    mode: "project",
+    folder: "profile",
+    defaultFolder: true,
+    skill: "test",
+    draft: "сайт",
+  }));
+  let pending;
+  await send(id, async (req, append) => {
+    append(
+      JSON.stringify({
+        task: req.taskId,
+        folder: "site",
+        defaultFolder: false,
+        options: ["site"],
+        pending: true,
+      }),
+      false,
+      "project",
+    );
+    pending = current();
+    return { kind: "cancelled" };
+  });
+  expect(pending).toMatchObject({
+    folder: "profile",
+    detected: { pending: true, folder: "site" },
+  });
+  expect(current()).toMatchObject({
+    folder: "profile",
+    defaultFolder: true,
+    skill: "test",
+  });
+  expect(current().detected).toBeUndefined();
+  useChat.setState(state);
+});
+
 test("ответ и остановка относятся только к исходному чату", async () => {
   const state = useChat.getState();
   state.update(1, (t) => ({ ...t, draft: "Привет" }));

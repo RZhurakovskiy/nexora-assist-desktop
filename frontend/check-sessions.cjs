@@ -220,8 +220,15 @@ const assert = require("node:assert/strict");
       "action",
       "src/button.css\n@@ -3,1 +3,1 @@\n-color: red;\n+color: blue;",
     );
-    await p.locator(".actions > summary").click();
-    await p.locator(".patch .plus").last().waitFor();
+    const summary = p.locator(".actions > summary");
+    await summary.waitFor();
+    assert.equal(await p.locator(".patch").count(), 0);
+    await summary.click();
+    await p.locator(".patch-scroll .plus").last().waitFor();
+    await summary.click();
+    await p.locator(".patch").waitFor({ state: "detached" });
+    await summary.click();
+    await p.locator(".patch-scroll .plus").last().waitFor();
     await reply(
       "p",
       "approval",
@@ -250,6 +257,25 @@ const assert = require("node:assert/strict");
     if (process.env.NEXORA_PREVIEW)
       await p.screenshot({ path: "screenshots/nexora-stage8-diff-712d.png" });
     await click("Разрешить один раз");
+    await reply(
+      "p",
+      "action",
+      "large.txt\n@@ -0,0 +1,800 @@\n" + "+example\n".repeat(800),
+    );
+    const large = p.locator(".patch").filter({ hasText: "large.txt" });
+    await large.waitFor();
+    const rows = large.locator("code > span");
+    assert.equal(await rows.count(), 400);
+    await large.getByText(/^Показать ещё/).click();
+    assert.equal(await rows.count(), 800);
+    await large.getByText(/^Показать ещё/).click();
+    assert.equal(await rows.count(), 801);
+    assert.equal(
+      await large.locator(".plus i:nth-child(2)").last().innerText(),
+      "800",
+    );
+    await large.locator("summary").click();
+    await large.locator("code").waitFor({ state: "detached" });
     await reply("p", "completed");
     await p.getByText(/Время выполнения/).waitFor();
     await first.getByText("70%").waitFor();

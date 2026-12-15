@@ -18,6 +18,7 @@ import (
 const maxReview = 4 << 20
 
 var errReview = errors.New("Не удалось прочитать изменения. Проверьте, что Git установлен и в выбранной папке есть репозиторий.")
+var errNoRepository = errors.New("Не найден рабочий каталог Git.")
 var errLargeReview = errors.New("Слишком много изменений для просмотра. Выберите меньшую папку проекта.")
 var errStale = errors.New("Изменения устарели или недоступны для отката. Обновите список.")
 
@@ -30,8 +31,8 @@ type ReviewFile struct {
 }
 
 func newFilePatch(data []byte) string {
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-	return fmt.Sprintf("@@ -0,0 +1,%d @@\n+", len(lines)) + strings.Join(lines, "\n+")
+	body := strings.TrimSuffix(string(data), "\n")
+	return fmt.Sprintf("@@ -0,0 +1,%d @@\n+", strings.Count(body, "\n")+1) + strings.ReplaceAll(body, "\n", "\n+")
 }
 
 func gitReview(ctx context.Context, dir, input string, args ...string) (string, error) {
@@ -60,6 +61,12 @@ func projectChanges(ctx context.Context, dir string) ([]ReviewFile, error) {
 	args := []string{"diff", "--raw", "-z", "--patch", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--relative", "--src-prefix=a/", "--dst-prefix=b/", "--unified=3"}
 	raw, err := gitReview(ctx, dir, "", append(args, "HEAD", "--", ".")...)
 	if errors.Is(err, errReview) {
+		if ctx.Err() != nil {
+			return nil, errReview
+		}
+		if _, gitErr := gitReview(ctx, dir, "", "rev-parse", "--is-inside-work-tree"); gitErr != nil && ctx.Err() == nil {
+			return nil, errNoRepository
+		}
 		// В новом репозитории до первого коммита сравниваем с пустым деревом.
 		if _, headErr := gitReview(ctx, dir, "", "rev-parse", "--verify", "HEAD"); headErr != nil {
 			empty, hashErr := gitReview(ctx, dir, "", "hash-object", "-t", "tree", "--stdin")
@@ -177,10 +184,8 @@ func (a *Accounts) ProjectChanges(owner string) ([]ReviewFile, error) {
 	ctx, cancel := context.WithTimeout(b.life, 10*time.Second)
 	defer cancel()
 	files, err := projectChanges(ctx, dir)
-	if errors.Is(err, errReview) {
-		if _, gitErr := gitReview(ctx, dir, "", "rev-parse", "--is-inside-work-tree"); gitErr != nil {
-			return localChanges(ctx, dir)
-		}
+	if errors.Is(err, errNoRepository) {
+		return localChanges(ctx, dir)
 	}
 	return files, err
 }

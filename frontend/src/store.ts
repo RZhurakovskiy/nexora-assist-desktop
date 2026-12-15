@@ -211,12 +211,15 @@ export function projectSelected(id: number, selection: ProjectSelection) {
           (selection.pending && t.id !== id)
         )
           return t;
+        const detected =
+          t.id === id && selection.options?.length ? selection : undefined;
+        // Пока ответ продолжается, папка доступна только для просмотра.
+        if (selection.pending) return { ...t, detected };
         return {
           ...t,
           folder: selection.folder,
           defaultFolder: selection.defaultFolder,
-          detected:
-            t.id === id && selection.options?.length ? selection : undefined,
+          detected,
           skills: undefined,
           skill: undefined,
           preview: undefined,
@@ -381,6 +384,7 @@ export async function send(id: number, source: Source, launch = false) {
         ? t.images
         : item.images,
     draft: !launch && status === "failed" && !item.draft ? t.draft : item.draft,
+    detected: item.detected?.pending ? undefined : item.detected,
     approval: undefined,
     activity: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",

@@ -3,10 +3,11 @@ package codex
 import (
 	"context"
 	"encoding/json"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
 func TestDiscoverSiteFromCommand(t *testing.T) {
@@ -76,6 +77,38 @@ func TestDiscoverSiteFromCommand(t *testing.T) {
 	}
 	if _, err = api.SelectDetectedProject("owner", "task", site); err != nil || b.workdir() != site {
 		t.Fatal(err)
+	}
+}
+
+func TestProjectFolderReplaced(t *testing.T) {
+	base, desk := t.TempDir(), t.TempDir()
+	w := watchProjects("task", base, desk)
+	site := filepath.Join(desk, "Mini Site")
+	create := func() {
+		t.Helper()
+		if err := os.Mkdir(site, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(site, "index.html"), []byte("mini"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create()
+	w.observe(Item{Type: "commandExecution", Command: "mkdir '" + site + "'"})
+	w.last = w.scan(t.Context())
+	if len(w.last) != 1 || w.last[0] != site {
+		t.Fatal(w.last)
+	}
+	if err := os.Rename(site, filepath.Join(desk, "Saved")); err != nil {
+		t.Fatal(err)
+	}
+	create()
+	b := &Bridge{profile: profiles.ChatProfile{Project: base}}
+	if _, err := b.attachProject(w, site); err != errFolder {
+		t.Fatal("повторный выбор", err)
+	}
+	if len(w.scan(t.Context())) != 0 || b.profile.Project != base {
+		t.Fatal("подключена другая папка с прежним именем")
 	}
 }
 

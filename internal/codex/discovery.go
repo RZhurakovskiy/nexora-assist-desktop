@@ -150,31 +150,49 @@ func (w *discovery) observe(item Item) {
 	if item.Type != "commandExecution" && item.Type != "fileChange" {
 		return
 	}
-	text := item.Command + "\n" + item.Cwd
+	const limit = 64 << 10
+	var text strings.Builder
+	add := func(s string) {
+		text.WriteString(s[:min(len(s), limit-text.Len())])
+		if text.Len() < limit {
+			text.WriteByte('\n')
+		}
+	}
+	add(item.Command)
+	add(item.Cwd)
 	for _, c := range item.Changes {
-		text += "\n" + c.Path
+		if text.Len() == limit {
+			break
+		}
+		add(c.Path)
 	}
-	if len(text) > 65536 {
-		text = text[:65536]
+	hint := strings.ToLower(strings.ReplaceAll(text.String(), "\\", "/"))
+	if len(w.hints) > 0 && w.hints[len(w.hints)-1] == hint {
+		return
 	}
-	w.hints = append(w.hints, strings.ToLower(strings.ReplaceAll(text, "\\", "/")))
+	w.hints = append(w.hints, hint)
 	if len(w.hints) > 32 {
-		w.hints = w.hints[1:]
+		w.hints = slices.Delete(w.hints, 0, 1)
 	}
 }
 
 func (w *discovery) mentioned(name string) bool {
 	name = strings.ToLower(name)
 	for _, hint := range w.hints {
-		for _, part := range strings.FieldsFunc(hint, func(r rune) bool {
+		for part := range strings.FieldsFuncSeq(hint, func(r rune) bool {
 			return !unicode.IsLetter(r) && !unicode.IsNumber(r) && !strings.ContainsRune("._-", r)
 		}) {
 			if part == name {
 				return true
 			}
 		}
-		if strings.Contains(hint, "/"+name+"/") || strings.Contains(hint, "'"+name+"'") || strings.Contains(hint, "\""+name+"\"") {
+		if strings.Contains(hint, "/"+name+"/") {
 			return true
+		}
+		for _, quote := range []string{"'", "\""} {
+			if strings.Contains(hint, quote+name+quote) || strings.Contains(hint, "/"+name+quote) {
+				return true
+			}
 		}
 	}
 	return false
@@ -193,12 +211,19 @@ func (w *discovery) scan(ctx context.Context) []string {
 	for _, p := range w.parents {
 		entries, _ := os.ReadDir(p)
 		for _, e := range entries {
+			if ctx.Err() != nil {
+				return nil
+			}
 			path := filepath.Join(p, e.Name())
 			if w.existed[path] || !e.IsDir() || strings.HasPrefix(e.Name(), ".") || e.Name() == "node_modules" || !w.mentioned(e.Name()) {
 				continue
 			}
-			info, err := e.Info()
-			if err != nil || !sameDirectory(path, info) || !containsSource(ctx, path) {
+			// Привязываем выбор к первой найденной папке, даже если путь использовали повторно.
+			info := w.choices[path]
+			if info == nil {
+				info, _ = e.Info()
+			}
+			if !sameDirectory(path, info) || !containsSource(ctx, path) {
 				continue
 			}
 			w.choices[path] = info

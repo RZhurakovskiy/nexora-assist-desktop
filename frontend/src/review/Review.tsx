@@ -127,14 +127,17 @@ export default function Review({
   const scroll = useRef<HTMLDivElement>(null);
   const target = useRef<number | null>(null);
   const actions = thread.messages.at(-1)?.actions;
+  const folder = thread.detected?.pending
+    ? thread.detected.folder
+    : thread.folder;
   const last = useMemo(
-    () => fromAnswer(thread.lastDiff, actions ?? [], thread.folder),
-    [thread.lastDiff, actions, thread.folder],
+    () => fromAnswer(thread.lastDiff, actions ?? [], folder),
+    [thread.lastDiff, actions, folder],
   );
   const fresh =
     thread.detected?.task === thread.task?.id &&
     !!thread.detected &&
-    !thread.defaultFolder;
+    !thread.detected.defaultFolder;
   const snapshot = answer && fresh && !last.length;
   const files = useMemo(
     () => (answer && !snapshot ? last : project.map(summarize)),
@@ -188,7 +191,7 @@ export default function Review({
       closed = true;
       clearTimeout(timer);
     };
-  }, [api, owner, revision, busy, answer, confirm, thread.folder, snapshot]);
+  }, [api, owner, revision, busy, answer, confirm, folder, snapshot]);
   useEffect(() => {
     const node = scroll.current;
     if (!node) return;

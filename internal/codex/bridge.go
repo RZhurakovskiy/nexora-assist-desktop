@@ -34,6 +34,7 @@ type State struct {
 
 // Операция владеет состоянием профиля до release. Остановка доступна параллельно.
 type Bridge struct {
+	desktop       func() string
 	detected      *discovery
 	approval      *grant
 	skills        map[string]string
@@ -68,7 +69,8 @@ type Bridge struct {
 func NewBridge(startup *profiles.Startup, open func(string) error, emit func(app.Event)) (*Bridge, func()) {
 	life, shutdown := context.WithCancel(context.Background())
 	b := &Bridge{
-		life: life, startup: startup, open: open, emit: emit,
+		desktop: desktopDir,
+		life:    life, startup: startup, open: open, emit: emit,
 		threads:   map[int]string{},
 		authorize: func(ctx context.Context, c *Client, want Identity) (Identity, error) { return c.Account(ctx, want) },
 		persist:   profiles.ChatProfile.Save,
@@ -435,7 +437,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
 	var watch *discovery
 	if req.Project && dir == b.profile.DefaultProject {
-		watch = watchProjects(req.TaskID, dir, desktopDir())
+		watch = watchProjects(req.TaskID, dir, b.desktop())
 	}
 	c.acceptApprovals.Store(true)
 	defer c.acceptApprovals.Store(false)

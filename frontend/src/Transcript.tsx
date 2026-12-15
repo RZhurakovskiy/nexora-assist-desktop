@@ -143,6 +143,7 @@ export const Bubble = memo(function Bubble({
   approval?: boolean;
 }) {
   const hide = useDisplay((s) => s.hideEmoji);
+  const [actionsOpen, setActionsOpen] = useState(false);
   if (message.role === "user") {
     const count = message.acceptedAdditions;
     return (
@@ -179,14 +180,18 @@ export const Bubble = memo(function Bubble({
           <Body text={message.text} profile={profile} />
         )}
         {!!message.actions?.length ? (
-          <details className="actions">
+          <details
+            className="actions"
+            onToggle={(event) => setActionsOpen(event.currentTarget.open)}
+          >
             <summary>
               {activity && <Activity {...activity} approval={!!approval} />}
               <ActionSummary actions={message.actions} />
             </summary>
-            {message.actions.map((a, i) => (
-              <Action key={i} text={a} />
-            ))}
+            {actionsOpen &&
+              message.actions.map((a, i) => (
+                <Action key={i} text={a} initiallyOpen={i < 4} />
+              ))}
           </details>
         ) : activity ? (
           <Activity {...activity} approval={!!approval} />
