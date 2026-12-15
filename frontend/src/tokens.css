@@ -38,11 +38,11 @@
   --font-book: Georgia, "DejaVu Serif", serif;
   --font-code: Consolas, "DejaVu Sans Mono", monospace;
   --font-chat: var(--font-ui);
-  --size-small: 13px;
-  --size-control: 14px;
-  --size-body: 15px;
-  --size-brand: 19px;
-  --size-title: 21px;
+  --size-small: calc(13px * var(--scale, 1));
+  --size-control: calc(14px * var(--scale, 1));
+  --size-body: calc(15px * var(--scale, 1));
+  --size-brand: calc(19px * var(--scale, 1));
+  --size-title: calc(21px * var(--scale, 1));
   --size-display: clamp(28px, 3vw, 36px);
   --density: 1;
   --unit: calc(4px * var(--density));

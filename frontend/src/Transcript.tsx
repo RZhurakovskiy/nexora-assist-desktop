@@ -1,3 +1,4 @@
+import { useDisplay, withoutEmoji } from "./display";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Activity } from "./Activity";
 import { ChevronDown, ListChecks, Terminal } from "lucide-react";
@@ -19,8 +20,13 @@ const Body = memo(function Body({
   profile: string;
   streaming?: boolean;
 }) {
+  const hide = useDisplay((s) => s.hideEmoji);
   if (!text && streaming) return null;
-  const plain = <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>;
+  const plain = (
+    <p className="whitespace-pre-wrap wrap-anywhere">
+      {hide ? withoutEmoji(text) : text}
+    </p>
+  );
   if (!/[#*~_\[<>|\n\x60]/.test(text)) return plain;
   return (
     <Suspense fallback={plain}>
@@ -130,6 +136,7 @@ export const Bubble = memo(function Bubble({
   activity?: Thread["activity"];
   approval?: boolean;
 }) {
+  const hide = useDisplay((s) => s.hideEmoji);
   return (
     <div
       data-message={message.id}
@@ -161,7 +168,9 @@ export const Bubble = memo(function Bubble({
           <Activity {...activity} approval={!!approval} />
         ) : null}
         {message.role === "user" ? (
-          <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+          <p className="whitespace-pre-wrap wrap-anywhere">
+            {hide ? withoutEmoji(message.text) : message.text}
+          </p>
         ) : streaming !== undefined ? (
           <LiveBody
             text={message.text}

@@ -1,3 +1,4 @@
+import { filterEmoji, useDisplay } from "./display";
 import { forProfile } from "./stream";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
@@ -55,6 +56,7 @@ export function RichText({
   profile?: string;
   streaming?: boolean;
 }) {
+  const hide = useDisplay((s) => s.hideEmoji);
   const components = useMemo<Components>(
     () => ({
       img: ({ src, alt }) => (
@@ -79,7 +81,7 @@ export function RichText({
     <div className="prose min-w-0 wrap-anywhere">
       <Markdown
         skipHtml
-        remarkPlugins={[gfm]}
+        remarkPlugins={hide ? [gfm, filterEmoji] : [gfm]}
         rehypePlugins={streaming ? [] : [highlight]}
         components={components}
       >

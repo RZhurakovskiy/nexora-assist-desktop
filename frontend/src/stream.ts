@@ -147,7 +147,11 @@ declare global {
           Notes(): Promise<string[]>;
           SaveNotes(notes: string[]): Promise<void>;
           Active(): Promise<string>;
-          Appearance(): Promise<{ theme: string; font: string }>;
+          Appearance(): Promise<{
+            theme: string;
+            font: string;
+            hideEmoji?: boolean;
+          }>;
         };
       };
       browser?: { Service: import("./browser/Browser").BrowserBridge };

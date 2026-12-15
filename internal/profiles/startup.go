@@ -1,8 +1,9 @@
 package profiles
 
 type Appearance struct {
-	Theme string `json:"theme"`
-	Font  string `json:"font"`
+	HideEmoji bool   `json:"hideEmoji"`
+	Theme     string `json:"theme"`
+	Font      string `json:"font"`
 }
 
 // В Wails доступны только идентификатор активного профиля и оформление.
@@ -29,8 +30,9 @@ func Start(s *Startup) (func(), error) {
 	}
 	s.active = session.Active()
 	s.appearance = Appearance{
-		Theme: session.index.data["appearance"].(string),
-		Font:  session.index.data["font"].(string),
+		HideEmoji: session.index.data["hide_emoji"].(bool),
+		Theme:     session.index.data["appearance"].(string),
+		Font:      session.index.data["font"].(string),
 	}
 	s.session = session
 	return func() { session.Close() }, nil

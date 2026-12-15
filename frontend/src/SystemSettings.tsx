@@ -1,5 +1,23 @@
+import { Type, ZoomIn } from "lucide-react";
+import { Picker } from "./Picker";
+import {
+  fonts,
+  scales,
+  updateDisplay,
+  useDisplay,
+  type Display,
+} from "./display";
 import { useEffect, useState } from "react";
 export function SystemSettings() {
+  const display = useDisplay();
+  function apply(change: Partial<Display>) {
+    try {
+      updateDisplay(change);
+      warn("");
+    } catch {
+      warn("Не удалось сохранить оформление");
+    }
+  }
   const api = window.go?.profiles?.Startup;
   const [notify, setNotify] = useState<boolean>();
   const [error, warn] = useState("");
@@ -25,6 +43,36 @@ export function SystemSettings() {
   }
   return (
     <div className="system-settings">
+      <div className="display-options">
+        <div>
+          <div className="caption">Шрифт беседы</div>
+          <Picker
+            icon={Type}
+            label="Шрифт беседы"
+            options={fonts}
+            value={display.font}
+            onChange={(font) => apply({ font })}
+          />
+        </div>
+        <div>
+          <div className="caption">Масштаб текста</div>
+          <Picker
+            icon={ZoomIn}
+            label="Масштаб текста"
+            options={scales.map((s) => ({ value: String(s), label: s + "%" }))}
+            value={String(display.scale)}
+            onChange={(s) => apply({ scale: Number(s) })}
+          />
+        </div>
+      </div>
+      <label>
+        <input
+          type="checkbox"
+          checked={!display.hideEmoji}
+          onChange={(e) => apply({ hideEmoji: !e.target.checked })}
+        />{" "}
+        Показывать эмодзи в сообщениях
+      </label>
       <label>
         <input
           type="checkbox"

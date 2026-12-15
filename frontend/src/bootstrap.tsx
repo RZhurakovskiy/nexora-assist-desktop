@@ -1,3 +1,4 @@
+import { loadDisplay } from "./display";
 import { createRoot } from "react-dom/client";
 import { App } from "./main";
 import { useChat } from "./store";
@@ -10,7 +11,7 @@ async function mount() {
     startup?.Appearance(),
     window.go?.codex?.Accounts?.List(),
   ]);
-  document.documentElement.dataset.font = appearance?.font ?? "sans";
+  loadDisplay(appearance);
   const state = useChat.getState();
   const owner = profileId || profiles[0]?.id;
   if (owner) state.update(state.active, (t) => ({ ...t, profileId: owner }));
