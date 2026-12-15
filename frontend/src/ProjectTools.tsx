@@ -107,7 +107,6 @@ export function ProjectTools({
             <span className="truncate">
               {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
             </span>
-            <ChevronDown aria-hidden />
           </button>
 
           <Dialog.Root
