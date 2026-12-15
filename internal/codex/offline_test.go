@@ -87,8 +87,12 @@ func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request
 	if err := os.MkdirAll(f.Home, 0700); err != nil {
 		t.Fatal(err)
 	}
+	// Фоновая загрузка плагинов может продолжаться во время удаления временного профиля.
 	settings := fmt.Sprintf(`model_provider="nexora_test"
 model="test"
+[features]
+plugins=false
+remote_plugin=false
 [model_providers.nexora_test]
 name="Nexora Test"
 base_url="%s/v1"
