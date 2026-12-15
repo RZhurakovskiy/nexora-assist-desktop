@@ -44,7 +44,7 @@ jobs:
             -o Dir::Etc::sourceparts=-
           )
           sudo apt-get "${ubuntu_sources[@]}" update
-          sudo apt-get "${ubuntu_sources[@]}" install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get "${ubuntu_sources[@]}" install -y libgtk-3-dev libwebkit2gtk-4.1-dev bubblewrap
       - name: Установка Wails
         run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
       - name: Установка зависимостей интерфейса

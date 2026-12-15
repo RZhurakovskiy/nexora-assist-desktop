@@ -49,6 +49,19 @@ func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request
 			event(params{"type": "response.completed", "response": params{"id": "resp", "status": "completed"}})
 			return
 		}
+		if tool != nil && n == 2 {
+			// При отказе до запуска команды причина бывает только в ответе инструмента.
+			var body struct {
+				Input []struct{ Type, Output string }
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err == nil {
+				for _, item := range body.Input {
+					if item.Type == "function_call_output" {
+						t.Logf("Результат тестовой команды: %.500s", item.Output)
+					}
+				}
+			}
+		}
 		item := params{"id": msg, "type": "message", "role": "assistant", "content": []string{}}
 		event(params{"type": "response.output_item.added", "item": item})
 		event(params{"type": "response.output_text.delta", "delta": "local "})
@@ -121,7 +134,7 @@ func TestChatShell(t *testing.T) {
 		}
 	})
 	if err != nil || !executing || len(actions) != 1 || !strings.Contains(actions[0], "\nnexora_test") {
-		t.Fatal(err, actions)
+		t.Fatalf("Проверка команды: ошибка %v, запуск %t, действия %q", err, executing, actions)
 	}
 }
 func (f *fixture) open(t *testing.T, ctx context.Context, id string) (*Client, string) {
