@@ -2,7 +2,9 @@ import { forProfile } from "./stream";
 import Markdown from "react-markdown";
 import gfm from "remark-gfm";
 import highlight from "rehype-highlight";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { ImagePreview } from "./Images";
+import type { Components } from "react-markdown";
 
 function Picture({
   path,
@@ -35,9 +37,11 @@ function Picture({
       </a>
     );
   return url ? (
-    <a href={url} download={path.split("/").pop()}>
-      <img loading="lazy" className="thumb" src={url} alt={alt} />
-    </a>
+    <ImagePreview
+      url={url}
+      label={alt || "Снимок проекта"}
+      filename={path.split("/").pop()}
+    />
   ) : (
     <span>{alt || path}</span>
   );
@@ -51,29 +55,33 @@ export function RichText({
   profile?: string;
   streaming?: boolean;
 }) {
+  const components = useMemo<Components>(
+    () => ({
+      img: ({ src, alt }) => (
+        <Picture
+          profile={profile}
+          path={typeof src === "string" ? src : ""}
+          alt={alt ?? ""}
+        />
+      ),
+      a: ({ href, children }) =>
+        href && /^https?:\/\//i.test(href) ? (
+          <a href={href} target="_blank" rel="noreferrer">
+            {children}
+          </a>
+        ) : (
+          <span>{children}</span>
+        ),
+    }),
+    [profile],
+  );
   return (
     <div className="prose min-w-0 wrap-anywhere">
       <Markdown
         skipHtml
         remarkPlugins={[gfm]}
         rehypePlugins={streaming ? [] : [highlight]}
-        components={{
-          img: ({ src, alt }) => (
-            <Picture
-              profile={profile}
-              path={typeof src === "string" ? src : ""}
-              alt={alt ?? ""}
-            />
-          ),
-          a: ({ href, children }) =>
-            href && /^https?:\/\//i.test(href) ? (
-              <a href={href} target="_blank" rel="noreferrer">
-                {children}
-              </a>
-            ) : (
-              <span>{children}</span>
-            ),
-        }}
+        components={components}
       >
         {text}
       </Markdown>

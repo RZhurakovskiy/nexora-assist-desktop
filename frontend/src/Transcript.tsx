@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Activity } from "./Activity";
+import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
 import { lazy, Suspense } from "react";
@@ -112,9 +113,7 @@ export const Bubble = memo(function Bubble({
       {message.role === "assistant" && (
         <img src={ribbon} alt="Nexora" className="avatar" />
       )}
-      {message.images?.map((url, i) => (
-        <img key={i} src={url} alt="Вложение" className="thumb" />
-      ))}
+      <Attachments images={message.images} />
       <div className="min-w-0 flex-1">
         {!!message.actions?.length ? (
           <details className="actions">

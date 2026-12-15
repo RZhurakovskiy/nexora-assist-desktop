@@ -439,10 +439,97 @@ textarea {
   padding: var(--unit);
   border-radius: var(--radius-menu);
 }
-.thumb {
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 6px 6px 0 0;
+  margin-bottom: 12px;
+}
+.attachment {
+  position: relative;
+}
+.image-preview {
+  display: block;
+  overflow: hidden;
   max-width: 100%;
-  max-height: 90px;
-  border-radius: var(--radius-menu);
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: zoom-in;
+}
+.image-preview:hover {
+  border-color: var(--accent);
+}
+.image-preview img {
+  max-height: 320px;
+  object-fit: contain;
+}
+.attachment .image-preview {
+  width: 78px;
+  height: 56px;
+}
+.attachment img {
+  width: 100%;
+  height: 100%;
+}
+.remove-image {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 21px;
+  height: 21px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 6px var(--shadow);
+  border-radius: 50%;
+}
+.remove-image svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2;
+}
+.image-veil,
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+}
+.image-veil {
+  background: rgb(10 9 14 / 94%);
+}
+.image-viewer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px 20px 20px;
+  color: white;
+}
+.image-viewer .icon {
+  flex: none;
+}
+.image-viewer .icon:hover {
+  background: #ffffff24;
+}
+.image-canvas {
+  display: flex;
+  overflow: auto;
+}
+.image-canvas img {
+  flex: none;
+  margin: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.image-canvas[data-zoom="true"] img {
+  max-width: none;
+  width: auto;
+  height: auto;
 }
 
 /* Сохраняем узлы для выделения через несколько сообщений. */
@@ -450,9 +537,9 @@ textarea {
   content-visibility: auto;
   contain-intrinsic-block-size: auto 78px;
 }
-[data-message] .thumb {
-  height: 90px;
-  object-fit: contain;
+.user .attachment .image-preview {
+  width: 112px;
+  height: 82px;
 }
 
 [data-message]:nth-child(-n + 60),

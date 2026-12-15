@@ -1,4 +1,5 @@
 import { Picker } from "./Picker";
+import { Attachments } from "./Images";
 import {
   CircleUserRound,
   Boxes,
@@ -697,20 +698,15 @@ function App({
                   />
                 )}
                 {warning && <p role="alert">{warning}</p>}
-                {thread.images?.map((url, i) => (
-                  <button
-                    key={i}
-                    aria-label="Убрать изображение"
-                    onClick={() =>
-                      update(active, (t) => ({
-                        ...t,
-                        images: t.images?.filter((_, j) => j !== i),
-                      }))
-                    }
-                  >
-                    <img className="thumb" src={url} alt="Вложение" />×
-                  </button>
-                ))}
+                <Attachments
+                  images={thread.images}
+                  remove={(i) =>
+                    update(active, (t) => ({
+                      ...t,
+                      images: t.images?.filter((_, j) => j !== i),
+                    }))
+                  }
+                />
                 {thread.model && (
                   <div className="options chat-settings">
                     <Picker
