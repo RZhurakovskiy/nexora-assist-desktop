@@ -1499,8 +1499,31 @@ footer.content {
   flex: none;
   color: var(--muted);
 }
-.modal.thread-actions {
-  max-width: min(410px, 94vw);
+.thread-menu[data-state="open"] {
+  color: var(--accent);
+  background: var(--surface);
+}
+.thread-actions {
+  z-index: 20;
+  width: max-content;
+  min-width: 168px;
+  max-width: min(250px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: 5px;
+  font-size: var(--size-control);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0003;
+}
+.thread-actions .row {
+  padding: 7px 10px;
+}
+.thread-actions .row:focus-visible {
+  outline-offset: -2px;
 }
 .thread-actions .danger {
   color: var(--warning);

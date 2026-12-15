@@ -241,6 +241,21 @@ const assert = require("node:assert/strict");
     await mode("Чат");
     await p.getByText("Фоновый ответ", { exact: true }).waitFor();
     await p.locator(".thread-menu").first().click();
+    const popup = p.locator(".thread-actions");
+    await popup.waitFor();
+    const box = await popup.boundingBox();
+    const anchor = await p.locator(".thread-menu").first().boundingBox();
+    assert(Math.abs(box.y - anchor.y - anchor.height - 5) <= 1);
+    assert(Math.abs(box.x + box.width - anchor.x - anchor.width) <= 1);
+    assert.equal(await p.locator(".scrim:visible").count(), 0);
+    if (process.env.NEXORA_MENU)
+      await p.screenshot({
+        path: "screenshots/nexora-popup-45c1.png",
+        clip: { x: 0, y: Math.floor(anchor.y) - 44, width: 305, height: 210 },
+      });
+    await p.keyboard.press("Escape");
+    await popup.waitFor({ state: "hidden" });
+    await p.locator(".thread-menu").first().click();
     await click("Удалить");
     assert.equal(await p.evaluate(() => window.changed), undefined);
     await click("Подтвердить удаление");

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"embed"
+	"errors"
 	"log"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
@@ -24,6 +25,17 @@ var appIcon []byte
 
 func main() {
 	run(&browser.Service{}, nil)
+}
+
+func startupMessage(err error) string {
+	switch {
+	case errors.Is(err, profiles.ErrBusy):
+		return "Не удалось получить доступ к профилям. Если другая версия Nexora уже открыта, закройте её и повторите запуск. Если других окон нет, проверьте права на запись в папку данных."
+	case errors.Is(err, profiles.ErrIndex):
+		return "Не удалось прочитать список профилей. Проверьте доступ к файлу profiles.json и его содержимое."
+	default:
+		return "Не удалось открыть папку данных Nexora. Проверьте права на чтение и запись."
+	}
 }
 
 func run(panel *browser.Service, readyDOM func(context.Context)) {
@@ -61,7 +73,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			if startupErr != nil {
 				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type: runtime.ErrorDialog, Title: "Nexora Assist",
-					Message: "Не удалось открыть данные. Закройте другие экземпляры Nexora и проверьте доступ к каталогу и файл profiles.json.",
+					Message: startupMessage(startupErr),
 				})
 				runtime.Quit(ctx)
 				return

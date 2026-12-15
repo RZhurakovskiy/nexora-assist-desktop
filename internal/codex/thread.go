@@ -156,18 +156,44 @@ func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update))
 func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit func(Update)) error {
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
-	seen := map[string]bool{}
-	// У пояснения и итогового ответа разные ID. Фрагменты одного сообщения
-	// склеиваются без пробелов, между сообщениями нужен новый абзац Markdown.
-	appendText := func(itemID, text string) {
+	// После дополнения итоговый текст может исправить уже показанный фрагмент.
+	parts := make(map[string]*strings.Builder)
+	var order []string
+	message := func(key, text string, final bool) {
 		if text == "" {
 			return
 		}
-		if !seen[itemID] && len(seen) > 0 {
-			text = "\n\n" + text
+		part := parts[key]
+		if part == nil {
+			part = &strings.Builder{}
+			parts[key] = part
+			order = append(order, key)
+			part.WriteString(text)
+			if len(order) > 1 {
+				text = "\n\n" + text
+			}
+			emit(Update{"delta", text})
+			return
 		}
-		seen[itemID] = true
-		emit(Update{"delta", text})
+		if final {
+			if part.String() == text {
+				return
+			}
+			part.Reset()
+		}
+		part.WriteString(text)
+		if !final && order[len(order)-1] == key {
+			emit(Update{"delta", text})
+			return
+		}
+		var full strings.Builder
+		for i, k := range order {
+			if i > 0 {
+				full.WriteString("\n\n")
+			}
+			full.WriteString(parts[k].String())
+		}
+		emit(Update{"replace", full.String()})
 	}
 	running := map[string]string{}
 	completed := map[string]bool{}
@@ -211,6 +237,11 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 			if e.Method == "turn/completed" && p.Turn.ID == turn {
 				switch p.Turn.Status {
 				case "completed":
+					for _, item := range p.Turn.Items {
+						if item.Type == "agentMessage" {
+							message(item.ID, item.Text, true)
+						}
+					}
 					return nil
 				case "interrupted":
 					return context.Canceled
@@ -226,11 +257,11 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 			}
 			switch e.Method {
 			case "item/agentMessage/delta":
-				appendText(p.ItemID, p.Delta)
+				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":
 				if p.Item.Type == "agentMessage" {
-					if e.Method == "item/completed" && !seen[p.Item.ID] {
-						appendText(p.Item.ID, p.Item.Text)
+					if e.Method == "item/completed" {
+						message(p.Item.ID, p.Item.Text, true)
 					}
 					continue
 				}

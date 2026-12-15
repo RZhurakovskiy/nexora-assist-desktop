@@ -1,5 +1,5 @@
-import * as Dialog from "@radix-ui/react-dialog";
-import { Archive, Ellipsis, Trash2, X } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { Archive, Ellipsis, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useChat, type Thread } from "./store";
 import { codexError } from "./stream";
@@ -44,33 +44,34 @@ export function ThreadActions({
     }
   }
   return (
-    <Dialog.Root
+    <Popover.Root
       open={open}
       onOpenChange={(v) => {
         if (!busy) change(v);
       }}
     >
-      <Dialog.Trigger
+      <Popover.Trigger
         className="icon thread-menu"
         disabled={disabled}
         title="Действия с беседой"
         aria-label={"Действия с беседой " + title.slice(0, 60)}
       >
         <Ellipsis />
-      </Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Overlay className="scrim fixed inset-0" />
-        <Dialog.Content className="modal thread-actions">
-          <Dialog.Title className="text-xl font-semibold">
-            {confirm ? "Удалить беседу?" : "Действия с беседой"}
-          </Dialog.Title>
-          <Dialog.Description className="caption my-3 line-clamp-2 wrap-anywhere">
-            {title}
-          </Dialog.Description>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          className="thread-actions"
+          align="end"
+          side="bottom"
+          sideOffset={5}
+          collisionPadding={8}
+          hideWhenDetached
+          aria-label={"Действия с беседой " + title.slice(0, 60)}
+        >
           {confirm ? (
             <>
-              <p className="mb-3">
-                Восстановить переписку после удаления нельзя.
+              <p className="px-2 py-1 font-semibold">
+                Удалить беседу навсегда?
               </p>
               <button
                 className="row"
@@ -99,15 +100,8 @@ export function ThreadActions({
           </button>
           {busy && <p role="status">Сохраняем изменения…</p>}
           {error && <p role="alert">{error}</p>}
-          <Dialog.Close
-            className="icon absolute top-4 right-4"
-            aria-label="Закрыть"
-            disabled={busy}
-          >
-            <X />
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

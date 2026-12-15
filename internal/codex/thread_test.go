@@ -28,6 +28,32 @@ func TestStream(t *testing.T) {
 	}
 }
 
+func TestStreamAfterFollowUp(t *testing.T) {
+	c := &Client{events: make(chan notification, 8)}
+	push := func(method string, p params) {
+		p["threadId"], p["turnId"] = "a", "t"
+		data, _ := json.Marshal(p)
+		c.events <- notification{method, data}
+	}
+	push("item/agentMessage/delta", params{"itemId": "x", "delta": "1. Один\n2. «там да"})
+	push("item/completed", params{"item": Item{ID: "u", Type: "userMessage"}})
+	push("item/agentMessage/delta", params{"itemId": "y", "delta": "Дальше"})
+	push("item/completed", params{"item": Item{ID: "x", Type: "agentMessage", Text: "1. Один\n2. «там дальше»"}})
+	push("item/completed", params{"item": Item{ID: "y", Type: "agentMessage"}})
+	push("turn/completed", params{"turn": Turn{ID: "t", Status: "completed", Items: []Item{{ID: "y", Type: "agentMessage", Text: "Дальше."}}}})
+	var text string
+	err := c.Stream(t.Context(), "a", "t", func(u Update) {
+		if u.Kind == "replace" {
+			text = u.Text
+		} else if u.Kind == "delta" {
+			text += u.Text
+		}
+	})
+	if err != nil || text != "1. Один\n2. «там дальше»\n\nДальше." {
+		t.Fatal(err, text)
+	}
+}
+
 func TestCommandReplyMarkdown(t *testing.T) {
 	const block = "```powershell\nPS> Get-Date\n15 декабря\n```"
 	for _, streamed := range []bool{false, true} {
