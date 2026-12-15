@@ -234,9 +234,6 @@ nav .row[aria-current="true"],
 header {
   border-bottom: var(--stroke) solid var(--line);
 }
-header strong {
-  font-weight: 600;
-}
 header .icon {
   color: var(--muted);
 }
@@ -710,6 +707,8 @@ summary {
 }
 
 .profile-cards {
+  grid-auto-rows: max-content;
+  overscroll-behavior-y: contain;
   width: 100%;
   display: grid;
   gap: 4px;

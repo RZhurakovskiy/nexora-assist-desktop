@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    for (const count of [1, 2, 10])
+    for (const count of [1, 2, 5, 10])
       for (const theme of ["dark", "light"])
         for (const [width, height] of [
           [840, 540],
@@ -48,7 +48,14 @@ const assert = require("node:assert/strict");
                         },
                         { model: "name".repeat(38) },
                       ],
-                      messages: [],
+                      messages: [
+                        {
+                          id: "first",
+                          role: "user",
+                          text: "Запусти локальный сайт текущего проекта",
+                          attachments: [],
+                        },
+                      ],
                       nextCursor: "",
                     }),
                     Mode: async (o, id, project) => ({
@@ -73,6 +80,24 @@ const assert = require("node:assert/strict");
           };
           await show();
           assert.equal(await cards.count(), count);
+          const prompt = "Запусти локальный сайт текущего проекта";
+          assert(!(await p.locator("header").innerText()).includes(prompt));
+          assert(
+            (await p.locator("#sidebar nav").innerText()).includes(prompt),
+          );
+          if (count >= 5) {
+            const list = p.locator("#sidebar .profile-cards");
+            const before = await list.evaluate((el) => el.scrollTop);
+            await cards.last().focus();
+            assert(
+              await list.evaluate(
+                (el, top) =>
+                  el.scrollHeight > el.clientHeight && el.scrollTop > top,
+                before,
+              ),
+            );
+            await cards.first().focus();
+          }
           const nav = await p.locator("#sidebar nav").boundingBox();
           assert(nav.height >= 35);
           assert(
@@ -96,6 +121,7 @@ const assert = require("node:assert/strict");
           }
           await p.locator(".mode-switch button").last().click();
           await p.locator(".project-folder").waitFor();
+          assert(!(await p.locator("header").innerText()).includes(prompt));
           await p.locator(".mode-switch button").first().press("Space");
           await p.waitForFunction(
             () => document.querySelector("textarea")?.value === "черновик",

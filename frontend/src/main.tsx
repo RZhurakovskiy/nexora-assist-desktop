@@ -605,9 +605,6 @@ export function App({
                 })}
               </div>
             )}
-            <strong className="truncate">
-              {thread.messages[0]?.text || "Новый чат"}
-            </strong>
             {!browsing && (
               <button
                 className="browser-launch ml-auto"
