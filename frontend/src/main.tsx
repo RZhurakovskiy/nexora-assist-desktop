@@ -45,7 +45,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { MotionConfig, motion } from "motion/react";
+import { Welcome } from "./Welcome";
 import { send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
 import { useTheme } from "./theme";
@@ -322,7 +322,7 @@ export function App({
       />
     );
   return (
-    <MotionConfig reducedMotion="user">
+    <>
       <div className="shell flex h-dvh">
         {drawer && (
           <button
@@ -621,47 +621,7 @@ export function App({
                   </button>
                 )}
                 {thread.messages.length === 0 ? (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center"
-                  >
-                    <div className="emblem" aria-hidden="true">
-                      <svg viewBox="0 0 280 88" fill="none">
-                        <path
-                          d="M5 48 Q39 22 107 37 M173 55 Q240 65 275 40"
-                          stroke="currentColor"
-                          strokeDasharray="1 6"
-                          strokeLinecap="round"
-                        />
-                        <g fill="currentColor">
-                          <path
-                            id="glint"
-                            d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9"
-                            transform="translate(78 31)"
-                          />
-                          <use
-                            href="#glint"
-                            transform="translate(163 6) scale(.58)"
-                          />
-                          <use
-                            href="#glint"
-                            transform="translate(198 43) scale(.42)"
-                          />
-                          <circle cx="49" cy="52" r="2" />
-                          <circle cx="92" cy="66" r="1.5" />
-                          <circle cx="193" cy="41" r="2" />
-                        </g>
-                      </svg>
-                      <img src={ribbon} alt="" />
-                    </div>
-                    <h1 className="mt-4">О чём поговорим?</h1>
-                    <p className="caption mt-2">
-                      {thread.mode === "project"
-                        ? "Опишите задачу для проекта"
-                        : "Задайте вопрос"}
-                    </p>
-                  </motion.div>
+                  <Welcome project={thread.mode === "project"} />
                 ) : (
                   <div className="content space-y-6 py-6">
                     {thread.messages.map((message) => {
@@ -867,6 +827,6 @@ export function App({
           )}
         </main>
       </div>
-    </MotionConfig>
+    </>
   );
 }
