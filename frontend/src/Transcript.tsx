@@ -1,3 +1,4 @@
+import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Activity } from "./Activity";
@@ -45,6 +46,7 @@ function LiveBody({
   profile: string;
   streaming: boolean;
 }) {
+  const shown = useWindowVisible();
   const [visible, show] = useState(text);
   const current = useRef(text);
   const target = useRef(text);
@@ -52,9 +54,12 @@ function LiveBody({
   useLayoutEffect(() => {
     target.current = text;
     if (
+      !shown ||
       !text.startsWith(current.current) ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
       show((current.current = text));
       return;
     }
@@ -80,7 +85,7 @@ function LiveBody({
       frame.current = end < full.length ? requestAnimationFrame(advance) : 0;
     }
     frame.current = requestAnimationFrame(advance);
-  }, [text]);
+  }, [text, shown]);
   useLayoutEffect(
     () => () => {
       cancelAnimationFrame(frame.current);

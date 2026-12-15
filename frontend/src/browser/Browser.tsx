@@ -1,3 +1,4 @@
+import { useWindowVisible } from "../visibility";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -63,7 +64,8 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
   const area = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const bridge = window.go?.browser?.Service;
-  const active = visible && !covered;
+  const shown = useWindowVisible();
+  const active = visible && !covered && shown;
   const live = useRef(true);
   function bounds() {
     if (!active || !area.current) return hidden;
@@ -104,11 +106,20 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
     }
     field.current?.focus();
     const resize = () => command("layout");
+    let dpi = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+    function monitorChanged() {
+      dpi.removeEventListener("change", monitorChanged);
+      dpi = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+      dpi.addEventListener("change", monitorChanged);
+      resize();
+    }
+    dpi.addEventListener("change", monitorChanged);
     const observer = new ResizeObserver(resize);
     observer.observe(area.current!);
     window.addEventListener("resize", resize);
     resize();
     return () => {
+      dpi.removeEventListener("change", monitorChanged);
       observer.disconnect();
       window.removeEventListener("resize", resize);
     };

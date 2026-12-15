@@ -1,21 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useWindowVisible } from "./visibility";
 import ribbon from "./ribbon.svg";
 
 export function Welcome({ project }: { project: boolean }) {
-  const sky = useRef<SVGSVGElement>(null);
-
-  useEffect(() => {
-    const svg = sky.current!;
-    const sync = () => svg.classList.toggle("paused", document.hidden);
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => document.removeEventListener("visibilitychange", sync);
-  }, []);
-
+  const visible = useWindowVisible();
   return (
     <div className="welcome mx-auto flex min-h-full flex-col items-center justify-center px-5 py-4 text-center">
       <div className="emblem" aria-hidden="true">
-        <svg ref={sky} viewBox="0 0 280 88" fill="none">
+        <svg
+          className={visible ? undefined : "paused"}
+          viewBox="0 0 280 88"
+          fill="none"
+        >
           <defs>
             <path id="glint" d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9" />
           </defs>

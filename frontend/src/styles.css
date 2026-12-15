@@ -1107,3 +1107,8 @@ footer.content {
     scroll-behavior: auto !important;
   }
 }
+
+.activity[data-paused="true"] .pulse i,
+.browser[hidden] * {
+  animation-play-state: paused;
+}
