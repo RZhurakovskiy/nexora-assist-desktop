@@ -20,13 +20,6 @@ export function Welcome({ project }: { project: boolean }) {
             strokeDasharray="1 6"
             strokeLinecap="round"
           />
-          <g className="comet" fill="currentColor">
-            <circle r="8" opacity=".16" />
-            <circle r="4.5" />
-            <circle r="2" fill="var(--bg)" />
-            <circle cx="-10" r="2.5" opacity=".8" />
-            <circle cx="-17" r="1.8" opacity=".55" />
-          </g>
           <g fill="currentColor">
             <use href="#glint" x="78" y="31" />
             <use href="#glint" transform="translate(230 56) scale(.46)" />

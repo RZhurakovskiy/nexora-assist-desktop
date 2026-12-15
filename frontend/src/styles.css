@@ -260,16 +260,7 @@ header .icon {
 .emblem svg > path {
   opacity: 0.65;
 }
-.comet {
-  opacity: 0;
-}
 @media (prefers-reduced-motion: no-preference) {
-  .emblem .comet {
-    offset-path: path(
-      "M5 48 Q39 22 107 37 C132 42 150 52 173 55 Q240 65 275 40"
-    );
-    animation: light-pass 4.8s linear infinite;
-  }
   .emblem use {
     animation: starlight 4.8s ease-in-out infinite;
   }
@@ -279,23 +270,8 @@ header .icon {
   .emblem use:nth-child(3) {
     animation-delay: 2.6s;
   }
-  .emblem svg.paused :is(.comet, use) {
+  .emblem svg.paused use {
     animation-play-state: paused;
-  }
-}
-@keyframes light-pass {
-  0% {
-    offset-distance: 0%;
-    opacity: 0;
-  }
-  6%,
-  66% {
-    opacity: 1;
-  }
-  72%,
-  100% {
-    offset-distance: 100%;
-    opacity: 0;
   }
 }
 @keyframes starlight {
