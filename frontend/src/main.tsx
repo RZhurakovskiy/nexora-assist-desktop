@@ -572,17 +572,29 @@ export function App({
               <PanelLeft />
             </button>
             {thread.model && remote && accounts && !browsing && (
-              <Picker
-                label="Режим беседы"
-                icon={thread.mode === "chat" ? MessageSquare : SquareTerminal}
-                disabled={pending || working}
-                value={thread.mode}
-                onChange={() => void changeMode()}
-                options={[
-                  { value: "chat", label: "Чат" },
-                  { value: "project", label: "Codex" },
-                ]}
-              />
+              <div
+                className="mode-switch"
+                role="group"
+                aria-label="Режим беседы"
+                data-mode={thread.mode}
+              >
+                {(["chat", "project"] as const).map((mode) => {
+                  const Icon = mode === "chat" ? MessageSquare : SquareTerminal;
+                  return (
+                    <button
+                      key={mode}
+                      aria-pressed={thread.mode === mode}
+                      disabled={pending || working}
+                      onClick={() => {
+                        if (mode !== thread.mode) void changeMode();
+                      }}
+                    >
+                      <Icon aria-hidden />
+                      {mode === "chat" ? "Чат" : "Codex"}
+                    </button>
+                  );
+                })}
+              </div>
             )}
             <strong className="truncate">
               {thread.messages[0]?.text || "Новый чат"}

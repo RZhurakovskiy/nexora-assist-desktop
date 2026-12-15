@@ -947,3 +947,48 @@ footer.content {
   max-height: 65dvh;
   overflow: auto;
 }
+
+.mode-switch {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+}
+.mode-switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc(50% - 3px);
+  border-radius: 9px;
+  background: var(--active);
+  transition: transform var(--speed) ease;
+  z-index: -1;
+}
+.mode-switch[data-mode="project"]::before {
+  transform: translateX(100%);
+}
+.mode-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: var(--size-control);
+  font-weight: 500;
+  border-radius: 9px;
+}
+.mode-switch button[aria-pressed="true"] {
+  color: var(--accent);
+  background: transparent;
+}
+.mode-switch svg {
+  width: 16px;
+  height: 16px;
+}
