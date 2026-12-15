@@ -48,17 +48,17 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
-	project  atomic.Bool
-	requests chan envelope
-	p        *process
-	mu       sync.Mutex
-	serial   uint64
-	pending  map[uint64]chan envelope
-	outgoing chan params
-	events   chan notification
-	done     chan struct{}
-	once     sync.Once
-	wg       sync.WaitGroup
+	acceptApprovals atomic.Bool
+	requests        chan envelope
+	p               *process
+	mu              sync.Mutex
+	serial          uint64
+	pending         map[uint64]chan envelope
+	outgoing        chan params
+	events          chan notification
+	done            chan struct{}
+	once            sync.Once
+	wg              sync.WaitGroup
 }
 
 func connect(cfg Config) (*Client, error) {
@@ -99,7 +99,7 @@ func (c *Client) read() {
 		if msg.Method != "" {
 			if len(msg.ID) > 0 {
 				if msg.Method == commandApproval || msg.Method == fileApproval {
-					if c.project.Load() {
+					if c.acceptApprovals.Load() {
 						select {
 						case c.requests <- msg:
 							continue
@@ -113,7 +113,6 @@ func (c *Client) read() {
 						return
 					}
 				}
-				// Обычный чат не предоставляет действий на компьютере.
 				select {
 				case c.outgoing <- params{"id": msg.ID, "error": params{"code": -32601, "message": "Unsupported request"}}:
 				default:

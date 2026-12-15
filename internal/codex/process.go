@@ -19,12 +19,26 @@ type Config struct {
 	Engine, Home, Directory string
 }
 
+// Для песочницы Windows каталог с коротким именем и его полный путь должны совпадать.
+func sandboxPath(path string) string {
+	if runtime.GOOS == "windows" && strings.Contains(path, "~") {
+		if full, err := filepath.EvalSymlinks(path); err == nil {
+			return full
+		}
+	}
+	return path
+}
+
 func environment(dir, home string) []string {
 	var env []string
 	for _, pair := range os.Environ() {
 		key, _, _ := strings.Cut(strings.ToUpper(pair), "=")
 		if key == "PATH" || strings.HasPrefix(key, "CODEX_") || strings.HasPrefix(key, "OPENAI_") || strings.HasPrefix(key, "CHATGPT_") {
 			continue
+		}
+		if runtime.GOOS == "windows" && (key == "TEMP" || key == "TMP") {
+			_, value, _ := strings.Cut(pair, "=")
+			pair = key + "=" + sandboxPath(value)
 		}
 		env = append(env, pair)
 	}
@@ -67,8 +81,8 @@ func spawn(c Config) (*process, error) {
 		}
 	}
 	cmd := exec.Command(binary, "app-server", "--stdio", "-c", `cli_auth_credentials_store="keyring"`)
-	cmd.Env = environment(c.Engine, c.Home)
-	cmd.Dir = c.Directory
+	cmd.Env = environment(c.Engine, sandboxPath(c.Home))
+	cmd.Dir = sandboxPath(c.Directory)
 	configure(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {

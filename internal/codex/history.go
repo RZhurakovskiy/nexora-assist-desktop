@@ -82,11 +82,13 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 	if cursor == "" || b.listed == nil {
 		b.listed = make(map[historyKey]bool)
 	}
+	root := filepath.Clean(sandboxPath(dir))
 	for _, t := range page.Data {
-		if b.profile.ProjectMode && (t.ThreadSource == "nexora_chat" || t.Cwd == "" || filepath.Clean(t.Cwd) != filepath.Clean(dir)) {
+		sameFolder := dir != "" && t.Cwd != "" && filepath.Clean(sandboxPath(t.Cwd)) == root
+		if b.profile.ProjectMode && (t.ThreadSource == "nexora_chat" || !sameFolder) {
 			continue
 		}
-		if t.ID == "" || strings.HasPrefix(t.ThreadSource, "nexora_dot_") || (t.ThreadSource != "nexora_chat" && (dir == "" || filepath.Clean(t.Cwd) != filepath.Clean(dir))) {
+		if t.ID == "" || strings.HasPrefix(t.ThreadSource, "nexora_dot_") || (t.ThreadSource != "nexora_chat" && !sameFolder) {
 			continue
 		}
 		b.listed[historyKey{profile, t.ID}] = archive

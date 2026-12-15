@@ -53,20 +53,13 @@ func (c *Client) thread(ctx context.Context, dir, id, model string, project bool
 }
 func threadParams(dir, id, model string, project bool) (string, params) {
 	method := "thread/start"
-	p := params{"sandbox": "read-only", "approvalPolicy": "never",
-		"baseInstructions": "Reply directly in the user's language. Do not use tools, inspect the environment or change files.",
-		"config":           params{"web_search": "disabled", "include_environment_context": false, "features": params{"shell_tool": false, "unified_exec": false, "code_mode": false, "multi_agent": false, "apply_patch_freeform": false}}}
-	if project {
-		p = params{"sandbox": "workspace-write", "approvalPolicy": "on-request", "cwd": dir}
-	}
+	p := params{"sandbox": "workspace-write", "approvalPolicy": "on-request", "cwd": sandboxPath(dir)}
 	if id != "" {
 		method = "thread/resume"
 		p["threadId"] = id
 		p["excludeTurns"] = true
 	} else {
-		p["cwd"] = dir
 		if !project {
-			p["environments"] = []string{}
 			p["threadSource"] = "nexora_chat"
 		}
 	}

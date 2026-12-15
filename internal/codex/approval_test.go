@@ -11,17 +11,12 @@ import (
 func TestModeAccess(t *testing.T) {
 	for _, thread := range []string{"", "saved"} {
 		_, chat := threadParams("chat", thread, "m", false)
-		if chat["approvalPolicy"] != "never" || chat["sandbox"] != "read-only" {
+		if chat["approvalPolicy"] != "on-request" || chat["sandbox"] != "workspace-write" || chat["cwd"] != "chat" || chat["environments"] != nil || chat["baseInstructions"] != nil || chat["config"] != nil {
 			t.Fatal(chat)
 		}
-		for _, value := range chat["config"].(params)["features"].(params) {
-			if value != false {
-				t.Fatal(chat)
-			}
-		}
-		turn := projectOptions{}.turnParams(thread, input("test"))
+		turn := projectOptions{dir: "chat"}.turnParams(thread, input("test"))
 		policy := turn["sandboxPolicy"].(params)
-		if len(turn["environments"].([]string)) != 0 || policy["type"] != "readOnly" || policy["networkAccess"] != false || turn["cwd"] != nil {
+		if turn["environments"] != nil || policy["type"] != "workspaceWrite" || policy["networkAccess"] != false || turn["cwd"] != "chat" || turn["approvalPolicy"] != "on-request" {
 			t.Fatal(turn)
 		}
 		_, project := threadParams("folder", thread, "m", true)
@@ -40,14 +35,17 @@ func TestSingleApproval(t *testing.T) {
 	request := envelope{Method: commandApproval, Params: json.RawMessage(`{"threadId":"one","turnId":"turn","command":"example","cwd":"folder"}`)}
 	unexpected := func(Update) { t.Fatal("неожиданный запрос") }
 	if b.approve(ctx, nil, request, "one", "turn", unexpected) {
-		t.Fatal("доступ из чата")
+		t.Fatal("доступ без рабочей папки")
 	}
 	b.profile.ProjectMode = true
 	if b.approve(ctx, nil, request, "another", "turn", unexpected) || b.approve(ctx, nil, request, "one", "old", unexpected) {
 		t.Fatal("чужой запрос")
 	}
 	last := ""
-	for _, allow := range []bool{false, true, false} {
+	b.cfg.Directory = "chat"
+	for n, allow := range []bool{false, true, false, true} {
+		b.profile.ProjectMode = n >= 2
+		request.Method = []string{commandApproval, fileApproval}[n%2]
 		approved := b.approve(ctx, nil, request, "one", "turn", func(u Update) {
 			if u.Text == "" {
 				return
@@ -67,14 +65,13 @@ func TestSingleApproval(t *testing.T) {
 		if approved != allow || b.approval != nil || ctx.Err() != nil {
 			t.Fatal("решение", approved)
 		}
-		request.Method = fileApproval
 	}
 }
 
 func TestApprovalInterrupt(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	b := &Bridge{profile: profiles.ChatProfile{ProjectMode: true}}
+	b := &Bridge{profile: profiles.ChatProfile{ProjectMode: true, Project: "folder"}}
 	request := envelope{Method: fileApproval, Params: json.RawMessage(`{"threadId":"one","turnId":"turn"}`)}
 	if b.approve(ctx, nil, request, "one", "turn", func(Update) { cancel() }) || b.approval != nil {
 		t.Fatal("отмена оставила разрешение")

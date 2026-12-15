@@ -39,7 +39,7 @@ func (a *Accounts) Decide(owner, task, token string, allow bool) error {
 }
 func (b *Bridge) approve(ctx context.Context, done <-chan struct{}, r envelope, id, turn string, emit func(Update)) bool {
 	var p struct{ ThreadID, TurnID, Command, Cwd, Reason, GrantRoot string }
-	if id == "" || turn == "" || !b.profile.ProjectMode || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
+	if id == "" || turn == "" || b.workdir() == "" || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
 		return false
 	}
 	var label string
@@ -50,7 +50,7 @@ func (b *Bridge) approve(ctx context.Context, done <-chan struct{}, r envelope, 
 		}
 		label = "Команда в " + p.Cwd + "\n" + p.Command
 	case fileApproval:
-		label = "Изменить файлы в " + b.profile.Project
+		label = "Изменить файлы в " + b.workdir()
 		if p.GrantRoot != "" {
 			label = "Разрешить запись в " + p.GrantRoot
 		}
@@ -98,11 +98,12 @@ type projectOptions struct {
 }
 
 func (o projectOptions) turnParams(id string, parts []params) params {
-	if !o.enabled {
-		return params{"threadId": id, "input": parts, "approvalPolicy": "never", "environments": []string{}, "sandboxPolicy": params{"type": "readOnly", "networkAccess": false}}
-	}
-	if o.skill != "" {
+	if o.enabled && o.skill != "" {
 		parts = append(parts, params{"type": "skill", "name": o.skill, "path": o.path})
 	}
-	return params{"threadId": id, "input": parts, "approvalPolicy": "on-request", "cwd": o.dir, "sandboxPolicy": params{"type": "workspaceWrite", "writableRoots": []string{}, "networkAccess": false, "excludeTmpdirEnvVar": true, "excludeSlashTmp": true}}
+	p := params{"threadId": id, "input": parts, "approvalPolicy": "on-request", "sandboxPolicy": params{"type": "workspaceWrite", "writableRoots": []string{}, "networkAccess": false, "excludeTmpdirEnvVar": true, "excludeSlashTmp": true}}
+	if o.dir != "" {
+		p["cwd"] = sandboxPath(o.dir)
+	}
+	return p
 }

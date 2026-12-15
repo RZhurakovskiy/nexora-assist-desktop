@@ -664,7 +664,7 @@ function App({
                 )}
               </section>
               <footer className="content py-4">
-                {thread.mode === "project" && accounts && (
+                {accounts && (thread.mode === "project" || thread.approval) && (
                   <ProjectTools
                     openSite={(url) => {
                       setTarget({ url });

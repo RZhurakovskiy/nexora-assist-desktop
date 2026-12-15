@@ -84,48 +84,50 @@ export function ProjectTools({
           Открыть сайт · {thread.preview.url}
         </button>
       )}
-      <fieldset className="options" disabled={disabled || loading}>
-        <button
-          title={thread.folder}
-          className="flex items-center gap-2"
-          onClick={() => void run("choose")}
-        >
-          <FolderOpen />
-          <span className="truncate">
-            {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
-          </span>
-        </button>
-        <button onClick={() => void run("list")}>Навыки</button>
-        <button
-          title="Установить локальный навык"
-          aria-label="Установить локальный навык"
-          onClick={() => void run("install")}
-        >
-          <PackagePlus />
-        </button>
-        {!!thread.skills?.length && (
-          <select
-            aria-label="Навык"
-            value={thread.skill ?? ""}
-            onChange={(e) =>
-              update(id, (t) => ({ ...t, skill: e.target.value }))
-            }
+      {thread.mode === "project" && (
+        <fieldset className="options" disabled={disabled || loading}>
+          <button
+            title={thread.folder}
+            className="flex items-center gap-2"
+            onClick={() => void run("choose")}
           >
-            <option value="">Без навыка</option>
-            {thread.skills.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        )}
-        {thread.skills?.length === 0 && (
-          <span className="caption">Нет доступных навыков</span>
-        )}
-        <button onClick={() => void send(id, stream, true)}>
-          {thread.preview?.launching
-            ? "Проект запускается…"
-            : "Запустить проект через Codex"}
-        </button>
-      </fieldset>
+            <FolderOpen />
+            <span className="truncate">
+              {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
+            </span>
+          </button>
+          <button onClick={() => void run("list")}>Навыки</button>
+          <button
+            title="Установить локальный навык"
+            aria-label="Установить локальный навык"
+            onClick={() => void run("install")}
+          >
+            <PackagePlus />
+          </button>
+          {!!thread.skills?.length && (
+            <select
+              aria-label="Навык"
+              value={thread.skill ?? ""}
+              onChange={(e) =>
+                update(id, (t) => ({ ...t, skill: e.target.value }))
+              }
+            >
+              <option value="">Без навыка</option>
+              {thread.skills.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          )}
+          {thread.skills?.length === 0 && (
+            <span className="caption">Нет доступных навыков</span>
+          )}
+          <button onClick={() => void send(id, stream, true)}>
+            {thread.preview?.launching
+              ? "Проект запускается…"
+              : "Запустить проект через Codex"}
+          </button>
+        </fieldset>
+      )}
     </>
   );
 }

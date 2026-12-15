@@ -21,6 +21,9 @@ type fixture struct {
 
 func offline(t *testing.T) *fixture { return offlineWithGate(t, nil) }
 func offlineWithGate(t *testing.T, gate <-chan struct{}) *fixture {
+	return offlineWithTool(t, gate, nil)
+}
+func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request) params) *fixture {
 	t.Helper()
 	f := &fixture{Config: config(t)}
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
@@ -39,6 +42,13 @@ func offlineWithGate(t *testing.T, gate <-chan struct{}) *fixture {
 		}
 		msg := fmt.Sprintf("m%d", n)
 		event(params{"type": "response.created", "response": params{"id": "resp"}})
+		if tool != nil && n == 1 {
+			item := tool(r)
+			event(params{"type": "response.output_item.added", "item": item})
+			event(params{"type": "response.output_item.done", "item": item})
+			event(params{"type": "response.completed", "response": params{"id": "resp", "status": "completed"}})
+			return
+		}
 		item := params{"id": msg, "type": "message", "role": "assistant", "content": []string{}}
 		event(params{"type": "response.output_item.added", "item": item})
 		event(params{"type": "response.output_text.delta", "delta": "local "})
@@ -76,6 +86,43 @@ requires_openai_auth=false
 		t.Fatal(err)
 	}
 	return f
+}
+func TestChatShell(t *testing.T) {
+	f := offlineWithTool(t, nil, func(r *http.Request) params {
+		var body struct{ Tools []struct{ Name, Type string } }
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		var shell, search bool
+		for _, tool := range body.Tools {
+			shell = shell || tool.Name == "exec_command"
+			search = search || tool.Type == "web_search"
+		}
+		if !shell || !search {
+			t.Error("не подключены консоль или поиск")
+		}
+		return params{"type": "function_call", "name": "exec_command", "id": "fc_test", "call_id": "call_test", "arguments": `{"cmd":"echo nexora_test","login":false}`}
+	})
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	c, id := f.open(t, ctx, "")
+	turn, err := c.startTurn(ctx, id, "test", "test", "", nil, nil, projectOptions{dir: f.Directory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var actions []string
+	var executing bool
+	err = c.Stream(ctx, id, turn, func(u Update) {
+		if u.Kind == "activity" && strings.HasPrefix(u.Text, "Выполняю команду") {
+			executing = true
+		}
+		if u.Kind == "action" {
+			actions = append(actions, u.Text)
+		}
+	})
+	if err != nil || !executing || len(actions) != 1 || !strings.Contains(actions[0], "\nnexora_test") {
+		t.Fatal(err, actions)
+	}
 }
 func (f *fixture) open(t *testing.T, ctx context.Context, id string) (*Client, string) {
 	t.Helper()

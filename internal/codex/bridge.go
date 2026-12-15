@@ -381,15 +381,12 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	} else if req.Effort != "" {
 		return ErrModel
 	}
-	dir := b.cfg.Directory
-	if req.Project {
-		dir = b.profile.Project
-		if !validFolder(dir) {
-			return errFolder
-		}
-		if req.Skill != "" && b.skills[req.Skill] == "" {
-			return ErrRequest
-		}
+	dir := b.workdir()
+	if !validFolder(dir) {
+		return errFolder
+	}
+	if req.Skill != "" && b.skills[req.Skill] == "" {
+		return ErrRequest
 	}
 	id, err := c.thread(ctx, dir, e.ConversationID, b.model, req.Project)
 	if err != nil {
@@ -412,8 +409,8 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		return ctx.Err()
 	}
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
-	c.project.Store(req.Project)
-	defer c.project.Store(false)
+	c.acceptApprovals.Store(true)
+	defer c.acceptApprovals.Store(false)
 	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
 	if err == nil {
 		turn := e.TurnID
