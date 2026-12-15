@@ -103,6 +103,9 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 		id = current
 	}
 	state := State{ProfileID: owner, ConversationID: id, Project: project, Effort: p.Effort, Study: p.Study, Models: b.models, Model: model, Messages: []app.Message{}}
+	if err = state.projectFolder(p); err != nil {
+		return State{}, err
+	}
 	if id != "" {
 		page, err := b.client.History(ctx, id, "")
 		if err != nil {

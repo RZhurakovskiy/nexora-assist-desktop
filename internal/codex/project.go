@@ -7,17 +7,35 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
 var errFolder = errors.New("Выберите доступную папку проекта.")
 var errSkill = errors.New("Проверьте папку навыка и SKILL.md. Существующий навык не заменяется.")
 
 type ProjectInfo struct {
-	Folder  string   `json:"folder"`
-	Skills  []string `json:"skills"`
-	Changed bool     `json:"changed"`
+	DefaultFolder bool     `json:"defaultFolder"`
+	Folder        string   `json:"folder"`
+	Skills        []string `json:"skills"`
+	Changed       bool     `json:"changed"`
 }
 
+// Создаём только каталог Nexora. Исчезнувшая внешняя папка может быть на отключённом диске.
+func ensureProject(p profiles.ChatProfile) error {
+	if p.Project != "" && p.Project == p.DefaultProject && os.MkdirAll(p.Project, 0700) != nil {
+		return errors.New("Не удалось создать рабочую папку профиля. Проверьте права на запись.")
+	}
+	return nil
+}
+func (s *State) projectFolder(p profiles.ChatProfile) error {
+	if !p.ProjectMode {
+		return nil
+	}
+	s.Folder = p.Project
+	s.DefaultFolder = p.Project == p.DefaultProject
+	return ensureProject(p)
+}
 func validFolder(dir string) bool {
 	if !filepath.IsAbs(dir) || filepath.Dir(dir) == dir {
 		return false
@@ -142,11 +160,14 @@ func (a *Accounts) Project(owner, action string) (ProjectInfo, error) {
 	default:
 		return info, ErrRequest
 	}
+	if err = ensureProject(b.profile); err != nil {
+		return info, err
+	}
+	info.DefaultFolder = b.profile.Project == b.profile.DefaultProject
 	info.Folder = b.profile.Project
 	info.Skills = []string{}
 	if !validFolder(info.Folder) {
-		info.Folder = ""
-		return info, nil
+		return info, errFolder
 	}
 	var listing struct {
 		Data []struct {

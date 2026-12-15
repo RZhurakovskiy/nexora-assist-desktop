@@ -207,12 +207,44 @@ func TestOfflineAccounts(t *testing.T) {
 				if len(b.additions()) != 1 || len(accounts.sessions[list[1].ID].additions()) != 0 {
 					t.Fatal("удаление заметки")
 				}
-				if err = os.MkdirAll(b.profile.Project, 0700); err != nil {
-					t.Fatal(err)
+				if validFolder(b.profile.Project) {
+					t.Fatal("unexpected project folder")
 				}
 				project, err := accounts.Mode(owner, 2, true)
 				if err != nil || len(project.Messages) != 0 || len(b.additions()) != 0 {
 					t.Fatal("проект", err)
+				}
+				if !project.DefaultFolder || !validFolder(project.Folder) {
+					t.Fatal("default folder missing")
+				}
+				localSkill := filepath.Join(project.Folder, ".agents", "skills", "local-example")
+				if err = os.MkdirAll(localSkill, 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err = os.WriteFile(filepath.Join(localSkill, "SKILL.md"), []byte("---\nname: local-example\ndescription: Local example for tests\n---\nLocal example.\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				listing, listErr := accounts.Project(owner, "list")
+				if listErr != nil {
+					t.Fatal(listErr)
+				}
+				if b.skills["local-example"] == "" {
+					t.Fatal("не найден локальный навык")
+				}
+				t.Log("доступно навыков", len(listing.Skills))
+				if err = accounts.Start(owner, app.Request{ThreadID: 2, TaskID: "automatic", Project: true, Skill: "local-example", Text: "привет"}); err != nil {
+					t.Fatal(err)
+				}
+				b.wg.Wait()
+				automatic := false
+				for len(events) > 0 {
+					e := <-events
+					if e.TaskID == "automatic" && e.Kind == "completed" {
+						automatic = true
+					}
+				}
+				if !automatic {
+					t.Fatal("запрос без выбора папки не завершился")
 				}
 				folder, err := filepath.EvalSymlinks(t.TempDir())
 				if err != nil {

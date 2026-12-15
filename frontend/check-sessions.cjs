@@ -60,7 +60,15 @@ const assert = require("node:assert/strict");
               { id: "p", name: "Работа" },
               { id: "q", name: "Личный" },
             ],
+            Project: async () => ({
+              folder: "profile/projects",
+              defaultFolder: true,
+              skills: ["design", "local-test"],
+              changed: false,
+            }),
             Connect: async (id, n, login) => {
+              if (id === "p" && login)
+                await new Promise((r) => (window.finishRefresh = r));
               if (id === "q" && !login) {
                 if (attempt++ === 0 && !location.search)
                   await new Promise((r) => (window.release = r));
@@ -71,6 +79,8 @@ const assert = require("node:assert/strict");
                 profileId: id,
                 model: "test",
                 project: true,
+                folder: "profile/projects",
+                defaultFolder: true,
                 messages: [],
                 limits: quota(id === "p" ? 15 : 78),
               };
@@ -97,6 +107,18 @@ const assert = require("node:assert/strict");
     const click = (name) => p.getByText(name, { exact: true }).click();
     const reply = (id, kind, text) =>
       p.evaluate(([id, k, t]) => window.reply[id](k, t), [id, kind, text]);
+    await click("Папка профиля");
+    await click("Навыки");
+    await p.getByLabel("Поиск навыков").fill("LOCAL");
+    await p.getByText("local-test", { exact: true }).waitFor();
+    assert.equal(await p.getByText("design", { exact: true }).count(), 0);
+    await p.keyboard.press("Escape");
+    await draft.fill("Проверка обновления");
+    await click("Обновить сессию");
+    await p.getByText("Обновляем сессию…").waitFor();
+    await p.evaluate(() => window.finishRefresh());
+    await p.getByText("Сессия обновлена").waitFor();
+    assert.equal(await draft.inputValue(), "Проверка обновления");
     await click("С подтверждением");
     await click("Отмена");
     await click("С подтверждением");

@@ -17,6 +17,8 @@ var errBusy = errors.New("Дождитесь завершения текущей
 var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
 
 type State struct {
+	Folder         string        `json:"folder,omitempty"`
+	DefaultFolder  bool          `json:"defaultFolder,omitempty"`
 	Project        bool          `json:"project"`
 	Effort         string        `json:"effort"`
 	Study          string        `json:"study"`
@@ -207,6 +209,9 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	}
 	b.models = models
 	state := State{Project: b.profile.ProjectMode, Effort: b.profile.Effort, Study: b.profile.Study, Models: models, ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
+	if err = state.projectFolder(b.profile); err != nil {
+		return State{}, err
+	}
 	if limits, err := c.Limits(ctx); err == nil {
 		state.Limits = &limits
 	}
@@ -388,6 +393,11 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		b.model = req.Model
 	} else if req.Effort != "" {
 		return ErrModel
+	}
+	if req.Project {
+		if err := ensureProject(b.profile); err != nil {
+			return err
+		}
 	}
 	dir := b.workdir()
 	if !validFolder(dir) {

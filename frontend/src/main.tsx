@@ -27,6 +27,7 @@ import {
   ArrowUp,
   Check,
   Plug,
+  LoaderCircle,
   LogOut,
   Globe,
   Laptop,
@@ -128,6 +129,13 @@ export function App({
   }, [covered, thread.model, pending, toolsBusy, createThread]);
   const codex = forProfile(owner);
 
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshed, setRefreshed] = useState("");
+  useEffect(() => {
+    if (!refreshed) return;
+    const timer = setTimeout(() => setRefreshed(""), 3000);
+    return () => clearTimeout(timer);
+  }, [refreshed]);
   const [notice, setNotice] = useState("");
   const remote = thread;
   const [wanted, want] = useState("");
@@ -230,6 +238,8 @@ export function App({
   }
   async function account(action: "connect" | "logout" | "older") {
     if (!codex || pending || working) return;
+    setRefreshing(action === "connect");
+    setRefreshed("");
     setPending(true);
     setNotice("");
     try {
@@ -250,11 +260,13 @@ export function App({
         const session = await codex.Connect(id, true);
         useChat.getState().connected(id, session);
         ready(session);
+        setRefreshed(owner);
       }
       browse(false);
     } catch (error) {
       setNotice(codexError(error));
     } finally {
+      setRefreshing(false);
       setPending(false);
     }
   }
@@ -431,6 +443,15 @@ export function App({
                 )}
                 {pending ? (
                   <>
+                    {refreshing && (
+                      <div role="status" className="session-refresh">
+                        <LoaderCircle
+                          aria-hidden
+                          className="motion-safe:animate-spin"
+                        />{" "}
+                        Обновляем сессию…
+                      </div>
+                    )}
                     {adding && (
                       <p role="status" className="caption px-3">
                         Войдите в другой аккаунт ChatGPT в браузере.
@@ -464,8 +485,17 @@ export function App({
                       disabled={working}
                       onClick={() => void account("connect")}
                     >
-                      <Plug />
-                      Обновить сессию
+                      {refreshed === owner && owner ? (
+                        <>
+                          <Check />
+                          <span role="status">Сессия обновлена</span>
+                        </>
+                      ) : (
+                        <>
+                          <Plug />
+                          Обновить сессию
+                        </>
+                      )}
                     </button>
                     {remote && (
                       <button

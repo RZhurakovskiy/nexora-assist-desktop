@@ -19,6 +19,8 @@ export type RateWindow = {
 };
 export type Limits = { primary?: RateWindow; secondary?: RateWindow };
 export type Connection = {
+  folder?: string;
+  defaultFolder?: boolean;
   project?: boolean;
   study?: string;
   effort?: string;
@@ -119,7 +121,12 @@ declare global {
           Project(
             owner: string,
             action: string,
-          ): Promise<{ folder: string; skills: string[]; changed: boolean }>;
+          ): Promise<{
+            folder: string;
+            defaultFolder?: boolean;
+            skills: string[];
+            changed: boolean;
+          }>;
           Decide(
             owner: string,
             task: string,

@@ -136,7 +136,9 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	if local == 0 {
 		return State{ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
 	}
-	return State{Project: b.profile.ProjectMode, Study: b.profile.Study, Effort: b.profile.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}, nil
+	state := State{Project: b.profile.ProjectMode, Study: b.profile.Study, Effort: b.profile.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}
+	err = state.projectFolder(b.profile)
+	return state, err
 }
 func (b *Bridge) ChangeHistory(profile, id, action string, confirmed bool) ([]int, error) {
 	ctx, err := b.enter("")

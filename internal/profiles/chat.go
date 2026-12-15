@@ -11,7 +11,7 @@ import (
 
 // ChatProfile используется только в Go. Путь и владелец не входят в контракт Wails.
 type ChatProfile struct {
-	Project, Effort, Study                               string
+	Project, DefaultProject, Effort, Study               string
 	ProjectMode                                          bool
 	OtherLast, OtherModel, OtherEffort                   string
 	ID, Name, Home, Directory, Owner, Email, Model, Last string
@@ -83,7 +83,7 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 		id = uid.NewString()
 	}
 	dirs := paths(root, id, "")
-	p := ChatProfile{ID: id, Home: dirs.Home, Directory: dirs.Conversations, Project: dirs.Project, Study: "off"}
+	p := ChatProfile{ID: id, Home: dirs.Home, Directory: dirs.Conversations, Project: dirs.Project, DefaultProject: dirs.Project, Study: "off"}
 	pos := -1
 	for n, profile := range s.index.Profiles {
 		if profile.ID == id {

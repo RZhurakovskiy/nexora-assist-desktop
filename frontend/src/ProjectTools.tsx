@@ -25,6 +25,10 @@ export function ProjectTools({
 }) {
   const accounts = window.go!.codex!.Accounts!;
   const { profileId, approval, id, task } = thread;
+  const [query, search] = useState("");
+  const visibleSkills = (thread.skills ?? []).filter((s) =>
+    s.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const [error, warn] = useState("");
   const [loading, set] = useState(false);
   const { update, createThread } = useChat();
@@ -40,6 +44,7 @@ export function ProjectTools({
       update(target, (t) => ({
         ...t,
         folder: info.folder,
+        defaultFolder: info.defaultFolder,
         skills: info.skills,
         skill: info.skills.includes(t.skill ?? "") ? t.skill : undefined,
       }));
@@ -137,19 +142,28 @@ export function ProjectTools({
             </Dialog.Root>
           )}
           <button
-            title={thread.folder}
+            title={
+              thread.folder
+                ? thread.folder + " · Выбрать другую папку"
+                : "Выбрать папку проекта"
+            }
             className="project-folder"
             onClick={() => void run("choose")}
           >
             <FolderOpen aria-hidden />
             <span className="truncate">
-              {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
+              {thread.defaultFolder
+                ? "Папка профиля"
+                : thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
             </span>
           </button>
 
           <Dialog.Root
             onOpenChange={(open) => {
-              if (open) void run("list");
+              if (open) {
+                search("");
+                void run("list");
+              }
             }}
           >
             <Dialog.Trigger
@@ -175,23 +189,39 @@ export function ProjectTools({
                         : "Нет доступных навыков")}
                 </Dialog.Description>
                 {!loading && !!thread.skills?.length && (
-                  <div className="skill-list">
-                    {["", ...thread.skills].map((skill) => (
-                      <Dialog.Close
-                        key={skill}
-                        className="row"
-                        aria-pressed={skill === (thread.skill ?? "")}
-                        onClick={() => update(id, (t) => ({ ...t, skill }))}
-                      >
-                        <span className="truncate">
-                          {skill || "Без навыка"}
-                        </span>
-                        {skill === (thread.skill ?? "") && (
-                          <Check className="ml-auto" />
-                        )}
-                      </Dialog.Close>
-                    ))}
-                  </div>
+                  <>
+                    <input
+                      className="skill-search"
+                      type="search"
+                      aria-label="Поиск навыков"
+                      placeholder={"Поиск навыков · " + thread.skills.length}
+                      value={query}
+                      onChange={(e) => search(e.target.value)}
+                    />
+                    <div className="skill-list" key={query}>
+                      {!visibleSkills.length && (
+                        <p className="caption p-2">Ничего не найдено</p>
+                      )}
+                      {(query.trim()
+                        ? visibleSkills
+                        : ["", ...visibleSkills]
+                      ).map((skill) => (
+                        <Dialog.Close
+                          key={skill}
+                          className="row"
+                          aria-pressed={skill === (thread.skill ?? "")}
+                          onClick={() => update(id, (t) => ({ ...t, skill }))}
+                        >
+                          <span className="truncate">
+                            {skill || "Без навыка"}
+                          </span>
+                          {skill === (thread.skill ?? "") && (
+                            <Check className="ml-auto" />
+                          )}
+                        </Dialog.Close>
+                      ))}
+                    </div>
+                  </>
                 )}
                 <button
                   className="row mt-2 text-[var(--accent)]"

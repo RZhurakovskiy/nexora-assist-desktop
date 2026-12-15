@@ -8,6 +8,7 @@ type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   fullAccess?: boolean;
   folder?: string;
+  defaultFolder?: boolean;
   skills?: string[];
   skill?: string;
   approval?: { label: string; reason: string; token: string };
@@ -82,6 +83,8 @@ export const useChat = create<State>((set, get) => ({
       const previous = threads.find((t) => t.id === id);
       const next: Thread = {
         ...empty(id),
+        folder: session.folder,
+        defaultFolder: session.defaultFolder,
         mode: session.project ? "project" : "chat",
         study: session.study,
         effort: session.effort,
@@ -145,6 +148,7 @@ export const useChat = create<State>((set, get) => ({
             profileId: parent.profileId,
             mode: parent.mode,
             folder: parent.folder,
+            defaultFolder: parent.defaultFolder,
             skills: parent.skills,
             study: parent.study,
             model: parent.model,

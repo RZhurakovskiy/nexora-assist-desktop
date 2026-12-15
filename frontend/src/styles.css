@@ -1436,3 +1436,28 @@ footer.content {
   background: var(--side);
   margin-top: 8px;
 }
+
+.skill-search {
+  width: 100%;
+  background: var(--bg);
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.skill-search:focus {
+  outline: 2px solid var(--accent);
+}
+.session-refresh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent);
+  font-size: var(--size-control);
+  padding: 10px 8px;
+}
+.session-refresh svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
