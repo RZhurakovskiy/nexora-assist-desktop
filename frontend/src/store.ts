@@ -23,6 +23,7 @@ export type Thread = Conversation & {
   mode: Mode;
   parked: Map<Mode, string>;
   task?: Task;
+  activity?: { since: number; label: string };
 };
 let nextTask = 0;
 const empty = (id: number): Thread => ({
@@ -199,9 +200,11 @@ export async function send(id: number, source: Source, launch = false) {
     images: launch ? item.images : undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
+    activity: { since: Date.now(), label: "Готовлю ответ" },
     messages: [...start, answer],
   }));
   let shown = "";
+  let label = "Готовлю ответ";
   let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
   const messages = () => [...start, { ...answer, text: shown, actions }];
@@ -227,11 +230,19 @@ export async function send(id: number, source: Source, launch = false) {
           }));
           return;
         }
-        if (action) actions = [...actions, chunk];
-        else shown = replace ? chunk : shown + chunk;
+        if (action === "activity") label = chunk;
+        else if (action) actions = [...actions, chunk];
+        else {
+          label = "Пишу ответ";
+          shown = replace ? chunk : shown + chunk;
+        }
         frame ??= setTimeout(() => {
           frame = undefined;
-          update(id, (item) => ({ ...item, messages: messages() }));
+          update(id, (item) => ({
+            ...item,
+            activity: item.activity && { ...item.activity, label },
+            messages: messages(),
+          }));
         }, 16);
       },
       controller.signal,
@@ -271,6 +282,7 @@ export async function send(id: number, source: Source, launch = false) {
         : item.images,
     draft: !launch && status === "failed" && !item.draft ? t.draft : item.draft,
     approval: undefined,
+    activity: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),

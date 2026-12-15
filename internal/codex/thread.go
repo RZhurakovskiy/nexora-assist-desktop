@@ -135,6 +135,28 @@ func (c *Client) Interrupt(ctx context.Context, id, turn string) error {
 
 type Update struct{ Kind, Text string }
 
+func activity(item Item) string {
+	switch item.Type {
+	case "reasoning":
+		return "Обдумываю ответ"
+	case "commandExecution":
+		command := []rune(strings.Join(strings.Fields(item.Command), " "))
+		if len(command) > 160 {
+			command = append(command[:160], '…')
+		}
+		return strings.TrimSpace("Выполняю команду\n" + string(command))
+	case "fileChange":
+		return "Изменяю файлы"
+	case "webSearch":
+		return "Ищу в интернете"
+	case "mcpToolCall", "dynamicToolCall":
+		return "Использую инструмент"
+	case "plan":
+		return "Составляю план"
+	}
+	return ""
+}
+
 func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update)) error {
 	return c.stream(ctx, id, turn, nil, emit)
 }
@@ -142,6 +164,8 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
 	seen := map[string]bool{}
+	running := map[string]string{}
+	completed := map[string]bool{}
 	for {
 		select {
 		case <-cancel:
@@ -206,9 +230,32 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 					if e.Method == "item/completed" && !seen[p.Item.ID] && p.Item.Text != "" {
 						emit(Update{"delta", p.Item.Text})
 					}
-				} else if strings.TrimSpace(p.Item.Type) != "" {
-					emit(Update{"action", actionText(p.Item)})
+					continue
 				}
+				label := activity(p.Item)
+				if label == "" || completed[p.Item.ID] {
+					continue
+				}
+				if e.Method == "item/started" {
+					running[p.Item.ID] = label
+					emit(Update{"activity", label})
+					continue
+				}
+				if p.Item.ID != "" {
+					completed[p.Item.ID] = true
+				}
+				delete(running, p.Item.ID)
+				if text := actionText(p.Item); text != "" {
+					emit(Update{"action", text})
+				}
+				next := "Готовлю ответ"
+				for _, active := range running {
+					next = active
+					if strings.HasPrefix(active, "Выполняю команду") {
+						break
+					}
+				}
+				emit(Update{"activity", next})
 			}
 		}
 	}

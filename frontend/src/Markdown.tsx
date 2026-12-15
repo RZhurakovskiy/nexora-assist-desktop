@@ -45,16 +45,18 @@ function Picture({
 export function RichText({
   text,
   profile = "",
+  streaming = false,
 }: {
   text: string;
   profile?: string;
+  streaming?: boolean;
 }) {
   return (
     <div className="prose min-w-0 wrap-anywhere">
       <Markdown
         skipHtml
         remarkPlugins={[gfm]}
-        rehypePlugins={[highlight]}
+        rehypePlugins={streaming ? [] : [highlight]}
         components={{
           img: ({ src, alt }) => (
             <Picture

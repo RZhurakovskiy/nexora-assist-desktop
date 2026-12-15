@@ -77,13 +77,13 @@ func actionText(i Item) string {
 	var text strings.Builder
 	switch i.Type {
 	case "commandExecution":
-		text.WriteString(i.Command + "\n" + i.AggregatedOutput)
+		text.WriteString("Команда · " + i.Command + "\n" + i.AggregatedOutput)
 	case "fileChange":
 		for _, change := range i.Changes {
 			text.WriteString(change.Path + "\n" + change.Diff + "\n")
 		}
 	default:
-		return i.Type
+		return ""
 	}
 	runes := []rune(text.String())
 	if len(runes) > 32000 {

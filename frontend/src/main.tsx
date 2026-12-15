@@ -1,4 +1,5 @@
 import { Bubble, useReadingPosition } from "./Transcript";
+import { Activity } from "./Activity";
 import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
 import { History } from "./History";
@@ -651,6 +652,12 @@ function App({
                         key={active + ":" + message.id}
                         profile={owner}
                         message={message}
+                        streaming={
+                          message.id === thread.task?.id + "-reply" &&
+                          (busy || thread.task?.status === "completed")
+                            ? busy
+                            : undefined
+                        }
                       />
                     ))}
                   </div>
@@ -821,9 +828,17 @@ function App({
                     {busy ? <Square /> : <ArrowUp />}
                   </button>
                 </div>
-                <p className="caption mt-2 text-center">
-                  {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
-                </p>
+                {busy && thread.activity ? (
+                  <Activity
+                    key={thread.task!.id}
+                    {...thread.activity}
+                    approval={!!thread.approval}
+                  />
+                ) : (
+                  <p className="caption mt-2 text-center">
+                    {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
+                  </p>
+                )}
               </footer>
             </>
           )}

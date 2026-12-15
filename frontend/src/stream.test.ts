@@ -63,6 +63,38 @@ test("два потока разделены, дубли и устаревшие
   expect(listeners.size).toBe(0);
 });
 
+test("статус команды виден только в своём чате и исчезает после ответа", async () => {
+  vi.useFakeTimers();
+  const { service, emit } = bridge();
+  const state = useChat.getState();
+  state.update(1, (t) => ({ ...t, draft: "тест" }));
+  const pending = send(1, stream);
+  const [request] = service.Start.mock.calls[0];
+  const thread = () => useChat.getState().threads.find((t) => t.id === 1)!;
+  expect(thread().activity?.label).toBe("Готовлю ответ");
+  emit({
+    ...request,
+    seq: 1,
+    kind: "activity",
+    text: "Выполняю команду\ngo test",
+  });
+  state.createThread();
+  await vi.advanceTimersByTimeAsync(20);
+  expect(useChat.getState().threads[0].activity).toBeUndefined();
+  expect(thread().activity?.label).toContain("go test");
+  emit({ ...request, seq: 2, kind: "action", text: "Команда · go test\nok" });
+  emit({ ...request, seq: 3, kind: "delta", text: "Готово" });
+  await vi.advanceTimersByTimeAsync(20);
+  expect(thread().activity?.label).toBe("Пишу ответ");
+  emit({ ...request, seq: 4, kind: "completed" });
+  await pending;
+  expect(thread().activity).toBeUndefined();
+  expect(thread().messages.at(-1)).toMatchObject({
+    text: "Готово",
+    actions: ["Команда · go test\nok"],
+  });
+});
+
 test("пропуск номера завершает задачу, частичный текст сохраняется", async () => {
   const { service, listeners, emit } = bridge();
   useChat.getState().update(1, (t) => ({ ...t, draft: "тест" }));

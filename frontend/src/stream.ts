@@ -34,14 +34,18 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
   conversationId?: string;
   turnId?: string;
 } & (
-    Result | { kind: "delta" | "replace" | "action" | "approval"; text: string }
+    | Result
+    | {
+        kind: "delta" | "replace" | "action" | "approval" | "activity";
+        text: string;
+      }
   );
 export type Source = (
   request: Request,
   append: (
     text: string,
     replace?: boolean,
-    action?: boolean,
+    action?: boolean | "activity",
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
@@ -229,6 +233,8 @@ export const stream: Source = async (request, append, signal) => {
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")
         append(event.text, false, true);
+      if (!signal.aborted && event.kind === "activity")
+        append(event.text, false, "activity");
       if (
         !signal.aborted &&
         (event.kind === "delta" || event.kind === "replace")

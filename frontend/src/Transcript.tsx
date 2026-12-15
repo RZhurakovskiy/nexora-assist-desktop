@@ -1,16 +1,101 @@
-import { memo, useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
+import { Pulse } from "./Activity";
 import type { Message } from "./shared/contracts";
 import { lazy, Suspense } from "react";
 const RichText = lazy(async () => ({
   default: (await import("./Markdown")).RichText,
 }));
 import ribbon from "./ribbon.svg";
+
+const Body = memo(function Body({
+  text,
+  profile,
+  streaming = false,
+}: {
+  text: string;
+  profile: string;
+  streaming?: boolean;
+}) {
+  if (!text && streaming) return <Pulse />;
+  const plain = <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>;
+  if (!/[#*~_\[<>|\n\x60]/.test(text)) return plain;
+  return (
+    <Suspense fallback={plain}>
+      <RichText profile={profile} text={text} streaming={streaming} />
+    </Suspense>
+  );
+});
+
+// Ограничиваем задержку показа, сохраняя полный ответ в хранилище.
+function LiveBody({
+  text,
+  profile,
+  streaming,
+}: {
+  text: string;
+  profile: string;
+  streaming: boolean;
+}) {
+  const [visible, show] = useState(text);
+  const current = useRef(text);
+  const target = useRef(text);
+  const frame = useRef(0);
+  useLayoutEffect(() => {
+    target.current = text;
+    if (
+      !text.startsWith(current.current) ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      show((current.current = text));
+      return;
+    }
+    if (frame.current || current.current === text) return;
+    const segments = new Intl.Segmenter("ru", { granularity: "grapheme" });
+    let last = performance.now();
+    function advance(now: number) {
+      const full = target.current;
+      const start = current.current.length;
+      const remaining = full.length - start;
+      const step = Math.ceil(
+        Math.max(1, now - last) * Math.max(0.08, remaining / 85),
+      );
+      last = now;
+      let end = Math.min(full.length, start + step);
+      if (end < full.length) {
+        const part = segments
+          .segment(full.slice(start))
+          .containing(end - start - 1);
+        if (part) end = start + part.index + part.segment.length;
+      }
+      show((current.current = full.slice(0, end)));
+      frame.current = end < full.length ? requestAnimationFrame(advance) : 0;
+    }
+    frame.current = requestAnimationFrame(advance);
+  }, [text]);
+  useLayoutEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    [],
+  );
+  return (
+    <Body
+      text={visible}
+      profile={profile}
+      streaming={streaming || visible !== text}
+    />
+  );
+}
+
 export const Bubble = memo(function Bubble({
   message,
   profile,
+  streaming,
 }: {
   message: Message;
   profile: string;
+  streaming?: boolean;
 }) {
   return (
     <div
@@ -39,15 +124,16 @@ export const Bubble = memo(function Bubble({
             ))}
           </details>
         )}
-        {message.role === "assistant" &&
-        /[#*~_\[<>|\n\x60]/.test(message.text) ? (
-          <Suspense fallback={<p>{message.text}</p>}>
-            <RichText profile={profile} text={message.text} />
-          </Suspense>
+        {message.role === "user" ? (
+          <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
+        ) : streaming !== undefined ? (
+          <LiveBody
+            text={message.text}
+            profile={profile}
+            streaming={streaming}
+          />
         ) : (
-          <p className="whitespace-pre-wrap wrap-anywhere">
-            {message.text || "…"}
-          </p>
+          <Body text={message.text} profile={profile} />
         )}
       </div>
     </div>
@@ -60,6 +146,11 @@ export function useReadingPosition(
   messages: Message[],
 ) {
   const viewport = useRef<HTMLElement>(null);
+  const automatic = useRef<number | null>(null);
+  function follow(el: HTMLElement) {
+    el.scrollTop = el.scrollHeight;
+    automatic.current = el.scrollTop;
+  }
   const positions = useRef(
     new Map<number, { top: number; key?: string; offset?: number }>(),
   );
@@ -70,7 +161,9 @@ export function useReadingPosition(
     const el = viewport.current;
     if (!el) return;
     const saved = positions.current.get(id);
-    el.scrollTop = saved?.top ?? el.scrollHeight;
+    automatic.current = null;
+    if (saved) el.scrollTop = saved.top;
+    else follow(el);
     if (saved?.key) {
       const anchor = el.querySelector<HTMLElement>(
         '[data-message="' + CSS.escape(saved.key) + '"]',
@@ -80,12 +173,14 @@ export function useReadingPosition(
           anchor.getBoundingClientRect().top - (saved.offset ?? 0);
     }
     const observer = new ResizeObserver(() => {
-      if (!positions.current.has(id)) el.scrollTop = el.scrollHeight;
+      if (!positions.current.has(id)) follow(el);
     });
     observer.observe(el);
     if (el.lastElementChild) observer.observe(el.lastElementChild);
     function record() {
       if (!el) return;
+      if (el.scrollTop === automatic.current) return;
+      automatic.current = null;
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 48)
         positions.current.delete(id);
       else {
@@ -105,7 +200,7 @@ export function useReadingPosition(
       observer.disconnect();
       el.removeEventListener("scroll", record);
     };
-  }, [id, browsing]);
+  }, [id, browsing, messages.length === 0]);
   useLayoutEffect(() => {
     const el = viewport.current;
     const old = previous.current;
@@ -121,7 +216,7 @@ export function useReadingPosition(
         return;
       }
     }
-    if (!positions.current.has(id)) el.scrollTop = el.scrollHeight;
+    if (!positions.current.has(id)) follow(el);
   }, [messages, id, browsing]);
   return viewport;
 }

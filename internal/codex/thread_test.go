@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 )
@@ -24,6 +25,32 @@ func TestStream(t *testing.T) {
 	err := c.Stream(ctx, "a", "t", func(u Update) { text += u.Text })
 	if err != nil || text != "ok" {
 		t.Fatal(text, err)
+	}
+}
+
+func TestStreamActivity(t *testing.T) {
+	c := &Client{events: make(chan notification, 20)}
+	item := func(method, id, kind string) {
+		data, _ := json.Marshal(params{"threadId": "a", "turnId": "t", "item": params{"type": kind, "id": id, "command": "go test", "aggregatedOutput": "ok", "text": "hidden"}})
+		c.events <- notification{method, data}
+	}
+	for _, kind := range []string{"userMessage", "unknown", "reasoning", "commandExecution"} {
+		item("item/started", kind, kind)
+		item("item/completed", kind, kind)
+	}
+	item("item/completed", "commandExecution", "commandExecution")
+	c.events <- notification{"turn/completed", json.RawMessage(`{"threadId":"a","turn":{"id":"t","status":"completed"}}`)}
+	var got []Update
+	err := c.Stream(t.Context(), "a", "t", func(u Update) { got = append(got, u) })
+	want := []Update{
+		{"activity", "Обдумываю ответ"},
+		{"activity", "Готовлю ответ"},
+		{"activity", "Выполняю команду\ngo test"},
+		{"action", "Команда · go test\nok"},
+		{"activity", "Готовлю ответ"},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatal(got, err)
 	}
 }
 
