@@ -116,10 +116,12 @@ export const Bubble = memo(function Bubble({
         <img key={i} src={url} alt="Вложение" className="thumb" />
       ))}
       <div className="min-w-0 flex-1">
-        {activity && <Activity {...activity} approval={!!approval} />}
-        {!!message.actions?.length && (
-          <details>
-            <summary>Действия ({message.actions.length})</summary>
+        {!!message.actions?.length ? (
+          <details className="actions">
+            <summary>
+              {activity && <Activity {...activity} approval={!!approval} />}
+              <span>Действия ({message.actions.length})</span>
+            </summary>
             {message.actions.map((a, i) => (
               <pre
                 className="max-h-72 overflow-auto whitespace-pre-wrap"
@@ -129,7 +131,9 @@ export const Bubble = memo(function Bubble({
               </pre>
             ))}
           </details>
-        )}
+        ) : activity ? (
+          <Activity {...activity} approval={!!approval} />
+        ) : null}
         {message.role === "user" ? (
           <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>
         ) : streaming !== undefined ? (

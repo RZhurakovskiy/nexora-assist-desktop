@@ -28,6 +28,35 @@ func TestStream(t *testing.T) {
 	}
 }
 
+func TestCommandReplyMarkdown(t *testing.T) {
+	const block = "```powershell\nPS> Get-Date\n15 декабря\n```"
+	for _, streamed := range []bool{false, true} {
+		c := &Client{events: make(chan notification, 10)}
+		push := func(method string, p params) {
+			p["threadId"], p["turnId"] = "a", "t"
+			data, _ := json.Marshal(p)
+			c.events <- notification{method, data}
+		}
+		push("item/agentMessage/delta", params{"itemId": "intro", "delta": "Покажу "})
+		push("item/agentMessage/delta", params{"itemId": "intro", "delta": "вывод."})
+		push("item/completed", params{"item": Item{ID: "cmd", Type: "commandExecution", Command: "Get-Date"}})
+		if streamed {
+			push("item/agentMessage/delta", params{"itemId": "result", "delta": block})
+		}
+		push("item/completed", params{"item": Item{ID: "result", Type: "agentMessage", Text: block}})
+		push("turn/completed", params{"turn": Turn{ID: "t", Status: "completed"}})
+		var text string
+		err := c.Stream(t.Context(), "a", "t", func(u Update) {
+			if u.Kind == "delta" {
+				text += u.Text
+			}
+		})
+		if err != nil || text != "Покажу вывод.\n\n"+block {
+			t.Fatalf("%v: %q", err, text)
+		}
+	}
+}
+
 func TestStreamActivity(t *testing.T) {
 	c := &Client{events: make(chan notification, 20)}
 	item := func(method, id, kind string) {

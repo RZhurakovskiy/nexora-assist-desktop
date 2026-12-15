@@ -464,13 +464,13 @@ func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
 		}
 		var parts []string
 		for _, i := range turn.Items {
-			if i.Type == "agentMessage" {
+			if i.Type == "agentMessage" && i.Text != "" {
 				parts = append(parts, i.Text)
 			}
 		}
 		if len(parts) > 0 {
 			e.Kind = "replace"
-			e.Text = strings.Join(parts, "\n")
+			e.Text = strings.Join(parts, "\n\n")
 			b.emit(*e)
 			e.Seq++
 		}

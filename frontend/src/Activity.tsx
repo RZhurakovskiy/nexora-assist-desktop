@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Terminal, ShieldQuestion } from "lucide-react";
+import { ShieldQuestion } from "lucide-react";
 
 export function Activity({
   label,
@@ -18,26 +18,16 @@ export function Activity({
   const seconds = Math.max(0, Math.floor((now - since) / 1000));
   const [status, command] = label.split("\n");
   return (
-    <div className="activity">
-      <div className="flex flex-wrap items-center gap-2">
-        {approval ? <ShieldQuestion aria-hidden /> : <Pulse />}
-        <span role="status">{approval ? "Жду разрешения" : status}…</span>
-        <span className="elapsed">
-          ·{" "}
-          {seconds < 60
-            ? seconds + " сек"
-            : Math.floor(seconds / 60) + " мин " + (seconds % 60) + " сек"}
-        </span>
-      </div>
-      {!approval && command && (
-        <div className="command-preview flex items-center gap-2">
-          <Terminal aria-hidden />
-          <code className="truncate" title={command}>
-            {command}
-          </code>
-        </div>
-      )}
-    </div>
+    <span className="activity" title={approval ? undefined : command}>
+      {approval ? <ShieldQuestion aria-hidden /> : <Pulse />}
+      <span role="status">{approval ? "Жду разрешения" : status}…</span>
+      <span className="elapsed">
+        ·{" "}
+        {seconds < 60
+          ? seconds + " сек"
+          : Math.floor(seconds / 60) + " мин " + (seconds % 60) + " сек"}
+      </span>
+    </span>
   );
 }
 

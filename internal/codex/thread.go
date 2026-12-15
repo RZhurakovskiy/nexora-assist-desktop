@@ -157,6 +157,18 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
 	seen := map[string]bool{}
+	// У пояснения и итогового ответа разные ID. Фрагменты одного сообщения
+	// склеиваются без пробелов, между сообщениями нужен новый абзац Markdown.
+	appendText := func(itemID, text string) {
+		if text == "" {
+			return
+		}
+		if !seen[itemID] && len(seen) > 0 {
+			text = "\n\n" + text
+		}
+		seen[itemID] = true
+		emit(Update{"delta", text})
+	}
 	running := map[string]string{}
 	completed := map[string]bool{}
 	for {
@@ -214,14 +226,11 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 			}
 			switch e.Method {
 			case "item/agentMessage/delta":
-				if p.Delta != "" {
-					seen[p.ItemID] = true
-					emit(Update{"delta", p.Delta})
-				}
+				appendText(p.ItemID, p.Delta)
 			case "item/started", "item/completed":
 				if p.Item.Type == "agentMessage" {
-					if e.Method == "item/completed" && !seen[p.Item.ID] && p.Item.Text != "" {
-						emit(Update{"delta", p.Item.Text})
+					if e.Method == "item/completed" && !seen[p.Item.ID] {
+						appendText(p.Item.ID, p.Item.Text)
 					}
 					continue
 				}

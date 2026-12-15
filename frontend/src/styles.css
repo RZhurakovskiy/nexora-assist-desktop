@@ -19,25 +19,37 @@
   background: var(--bg);
 }
 .activity {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(2 * var(--unit));
+  vertical-align: middle;
   font-size: var(--size-control);
   color: var(--accent);
   line-height: 1.8;
   font-weight: 550;
-  margin-bottom: var(--unit);
 }
 .activity svg {
   width: 1em;
   height: 1em;
 }
-.command-preview {
+.actions summary {
   width: fit-content;
   max-width: 100%;
-  margin-top: var(--unit);
-  padding: var(--unit) calc(2 * var(--unit));
+  font-size: var(--size-control);
+  line-height: 1.8;
+}
+.actions .activity {
+  margin-right: calc(3 * var(--unit));
+}
+.actions summary > span:last-child {
+  white-space: nowrap;
+}
+.actions pre {
+  overflow-wrap: anywhere;
+  margin-block: var(--unit);
+  padding: calc(2 * var(--unit));
   border-radius: var(--radius-menu);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 0.94em;
+  background: var(--side);
 }
 .elapsed {
   color: var(--muted);
@@ -479,6 +491,9 @@ textarea {
   padding: 1em;
   overflow: auto;
   user-select: text;
+}
+.prose pre:has(> code:empty) {
+  display: none;
 }
 .prose :is(td, th) {
   border: 1px solid var(--line);
