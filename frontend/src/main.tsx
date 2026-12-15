@@ -45,6 +45,7 @@ import {
   X,
 } from "lucide-react";
 import { Profiles } from "./Profiles";
+import { Network } from "./Network";
 import { SystemSettings } from "./SystemSettings";
 import { Welcome } from "./Welcome";
 import { send, stop, useChat } from "./store";
@@ -546,6 +547,7 @@ export function App({
                     ))}
                   </div>
                   <SystemSettings />
+                  <Network />
                   {remote && accounts && <Notes />}
                   <Dialog.Close
                     className="icon absolute top-4 right-4"

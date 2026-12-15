@@ -27,6 +27,12 @@ func TestPreferencesReopen(t *testing.T) {
 	if err = s.SaveNotes([]string{"текст"}); err != nil {
 		t.Fatal(err)
 	}
+	if s.CountryEnabled() {
+		t.Fatal("определение страны включено по умолчанию")
+	}
+	if err = s.SetCountry(true); err != nil {
+		t.Fatal(err)
+	}
 	if err = s.SetNotifications(false); err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +43,7 @@ func TestPreferencesReopen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.NotificationsEnabled() || len(s.Notes()) != 1 {
+	if !s.CountryEnabled() || s.NotificationsEnabled() || len(s.Notes()) != 1 {
 		t.Fatal("настройки или заметки потеряны")
 	}
 }

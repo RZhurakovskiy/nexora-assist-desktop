@@ -138,6 +138,10 @@ declare global {
       };
       profiles?: {
         Startup: {
+          CountryEnabled(): Promise<boolean>;
+          SetCountry(enabled: boolean): Promise<void>;
+          Country(): Promise<string>;
+          TestSpeed(): Promise<number>;
           NotificationsEnabled(): Promise<boolean>;
           SetNotifications(enabled: boolean): Promise<void>;
           Notes(): Promise<string[]>;
