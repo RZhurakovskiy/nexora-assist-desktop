@@ -21,9 +21,12 @@ import { ThreadActions } from "./ThreadActions";
 import { History } from "./History";
 import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import "./review/review.css";
+const Review = lazy(() => import("./review/Review"));
 import * as Dialog from "@radix-ui/react-dialog";
 import {
+  GitCompareArrows,
   ImagePlus,
   ArrowUp,
   Check,
@@ -698,6 +701,35 @@ export function App({
             )}
             {!browsing && (
               <div className="ml-auto flex items-center gap-2">
+                {thread.mode === "project" && accounts && (
+                  <Dialog.Root key={"review-" + active} onOpenChange={cover}>
+                    <Dialog.Trigger
+                      className="review-trigger"
+                      title="Изменения проекта"
+                      aria-label="Изменения проекта"
+                      disabled={pending || toolsBusy || preview}
+                    >
+                      <GitCompareArrows />
+                      <span>Изменения</span>
+                    </Dialog.Trigger>
+                    <Dialog.Portal>
+                      <Dialog.Overlay className="fixed inset-0 bg-black/35" />
+                      <Dialog.Content
+                        className="review-drawer"
+                        aria-describedby={undefined}
+                      >
+                        <Dialog.Title className="sr-only">
+                          Изменения проекта
+                        </Dialog.Title>
+                        <Suspense
+                          fallback={<p className="p-5">Загружаем просмотр…</p>}
+                        >
+                          <Review thread={thread} busy={working} />
+                        </Suspense>
+                      </Dialog.Content>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                )}
                 {thread.messages.length > 0 && (
                   <ExportChat
                     key={active}

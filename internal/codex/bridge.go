@@ -46,6 +46,7 @@ type Bridge struct {
 	closed        bool
 	cancel        context.CancelFunc
 	task          string
+	reviewDir     string
 	steer         func(string) error
 	models        []Model
 	wg            sync.WaitGroup
@@ -94,6 +95,9 @@ func (b *Bridge) enter(task string) (context.Context, error) {
 	}
 	ctx, cancel := context.WithCancel(b.life)
 	b.task = task
+	if task != "" && b.profile.ProjectMode && b.client != nil {
+		b.reviewDir = b.profile.Project
+	}
 	b.cancel = cancel
 	b.wg.Add(1)
 	return ctx, nil
@@ -105,6 +109,7 @@ func (b *Bridge) release() {
 	b.cancel()
 	b.cancel = nil
 	b.task = ""
+	b.reviewDir = ""
 	b.wg.Done()
 }
 func (b *Bridge) Cancel(task string) {

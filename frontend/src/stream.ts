@@ -46,7 +46,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
     | Result
     | { kind: "limits"; limits: Limits }
     | {
-        kind: "delta" | "replace" | "action" | "approval" | "activity";
+        kind: "delta" | "replace" | "action" | "approval" | "activity" | "diff";
         text: string;
       }
   );
@@ -55,7 +55,7 @@ export type Source = (
   append: (
     text: string,
     replace?: boolean,
-    action?: boolean | "activity",
+    action?: boolean | "activity" | "diff",
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
@@ -118,6 +118,15 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          ProjectChanges(
+            owner: string,
+          ): Promise<import("./review/patch").ReviewFile[]>;
+          UndoChange(
+            owner: string,
+            version: string,
+            hunk: number,
+            confirmed: boolean,
+          ): Promise<void>;
           ChangeOpenThread(
             owner: string,
             id: number,
@@ -268,6 +277,8 @@ export const stream: Source = async (request, append, signal) => {
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")
         append(event.text, false, true);
+      if (!signal.aborted && event.kind === "diff")
+        append(event.text, false, "diff");
       if (!signal.aborted && event.kind === "activity")
         append(event.text, false, "activity");
       if (

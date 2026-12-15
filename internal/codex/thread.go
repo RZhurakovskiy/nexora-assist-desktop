@@ -221,6 +221,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 		case e := <-c.events:
 			var p struct {
 				ThreadID, TurnID, ItemID, Delta string
+				Diff                            string
 				Turn                            Turn
 				Item                            Item
 				AuthMode                        *string
@@ -256,6 +257,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 				continue
 			}
 			switch e.Method {
+			case "turn/diff/updated":
+				if len(p.Diff) <= maxReview {
+					emit(Update{"diff", p.Diff})
+				}
 			case "item/agentMessage/delta":
 				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":

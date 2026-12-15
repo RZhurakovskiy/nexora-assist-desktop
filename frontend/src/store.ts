@@ -8,6 +8,7 @@ type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   followUpError?: string;
   steering?: boolean;
+  lastDiff?: string;
   modePreview?: boolean;
   fullAccess?: boolean;
   folder?: string;
@@ -97,6 +98,10 @@ export const useChat = create<State>((set, get) => ({
         images: previous?.images,
         cursor: session.nextCursor,
         messages: session.messages,
+        lastDiff:
+          previous?.messages === session.messages
+            ? previous.lastDiff
+            : undefined,
         draft: previous?.draft ?? "",
       };
       return {
@@ -250,6 +255,7 @@ export async function send(id: number, source: Source, launch = false) {
     followUpError: undefined,
     draft: launch ? item.draft : "",
     images: launch ? item.images : undefined,
+    lastDiff: undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
     activity: { since, label: "Готовлю ответ" },
@@ -284,6 +290,10 @@ export async function send(id: number, source: Source, launch = false) {
             ...t,
             approval: chunk ? JSON.parse(chunk) : undefined,
           }));
+          return;
+        }
+        if (action === "diff") {
+          update(id, (item) => ({ ...item, lastDiff: chunk }));
           return;
         }
         if (action === "activity") label = chunk;
