@@ -1,5 +1,4 @@
 import { Bubble, useReadingPosition } from "./Transcript";
-import { Activity } from "./Activity";
 import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
 import { History } from "./History";
@@ -647,19 +646,24 @@ function App({
                   </motion.div>
                 ) : (
                   <div className="content space-y-6 py-6">
-                    {thread.messages.map((message) => (
-                      <Bubble
-                        key={active + ":" + message.id}
-                        profile={owner}
-                        message={message}
-                        streaming={
-                          message.id === thread.task?.id + "-reply" &&
-                          (busy || thread.task?.status === "completed")
-                            ? busy
-                            : undefined
-                        }
-                      />
-                    ))}
+                    {thread.messages.map((message) => {
+                      const reply = message.id === thread.task?.id + "-reply";
+                      return (
+                        <Bubble
+                          key={active + ":" + message.id}
+                          profile={owner}
+                          message={message}
+                          activity={reply ? thread.activity : undefined}
+                          approval={reply && !!thread.approval}
+                          streaming={
+                            reply &&
+                            (busy || thread.task?.status === "completed")
+                              ? busy
+                              : undefined
+                          }
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </section>
@@ -828,17 +832,9 @@ function App({
                     {busy ? <Square /> : <ArrowUp />}
                   </button>
                 </div>
-                {busy && thread.activity ? (
-                  <Activity
-                    key={thread.task!.id}
-                    {...thread.activity}
-                    approval={!!thread.approval}
-                  />
-                ) : (
-                  <p className="caption mt-2 text-center">
-                    {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
-                  </p>
-                )}
+                <p className="caption mt-2 text-center">
+                  {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
+                </p>
               </footer>
             </>
           )}

@@ -21,19 +21,27 @@
 .activity {
   font-size: var(--size-control);
   color: var(--accent);
-  white-space: nowrap;
+  line-height: 1.8;
+  font-weight: 550;
+  margin-bottom: var(--unit);
 }
 .activity svg {
   width: 1em;
   height: 1em;
 }
-.activity code {
-  max-width: 46%;
+.command-preview {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--unit);
+  padding: var(--unit) calc(2 * var(--unit));
+  border-radius: var(--radius-menu);
+  background: var(--surface);
   color: var(--text);
   font-size: 0.94em;
 }
 .elapsed {
   color: var(--muted);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .pulse {

@@ -47,7 +47,7 @@ func TestStreamActivity(t *testing.T) {
 		{"activity", "Готовлю ответ"},
 		{"activity", "Выполняю команду\ngo test"},
 		{"action", "Команда · go test\nok"},
-		{"activity", "Готовлю ответ"},
+		{"activity", "Анализирую результат"},
 	}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatal(got, err)

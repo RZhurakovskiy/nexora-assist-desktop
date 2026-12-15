@@ -242,6 +242,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 					emit(Update{"action", text})
 				}
 				next := "Готовлю ответ"
+				switch p.Item.Type {
+				case "commandExecution", "fileChange", "webSearch", "mcpToolCall", "dynamicToolCall":
+					next = "Анализирую результат"
+				}
 				for _, active := range running {
 					next = active
 					if strings.HasPrefix(active, "Выполняю команду") {

@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
-import { Pulse } from "./Activity";
+import { Activity } from "./Activity";
+import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
 import { lazy, Suspense } from "react";
 const RichText = lazy(async () => ({
@@ -16,7 +17,7 @@ const Body = memo(function Body({
   profile: string;
   streaming?: boolean;
 }) {
-  if (!text && streaming) return <Pulse />;
+  if (!text && streaming) return null;
   const plain = <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>;
   if (!/[#*~_\[<>|\n\x60]/.test(text)) return plain;
   return (
@@ -92,10 +93,14 @@ export const Bubble = memo(function Bubble({
   message,
   profile,
   streaming,
+  activity,
+  approval,
 }: {
   message: Message;
   profile: string;
   streaming?: boolean;
+  activity?: Thread["activity"];
+  approval?: boolean;
 }) {
   return (
     <div
@@ -111,6 +116,7 @@ export const Bubble = memo(function Bubble({
         <img key={i} src={url} alt="Вложение" className="thumb" />
       ))}
       <div className="min-w-0 flex-1">
+        {activity && <Activity {...activity} approval={!!approval} />}
         {!!message.actions?.length && (
           <details>
             <summary>Действия ({message.actions.length})</summary>
