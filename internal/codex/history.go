@@ -4,6 +4,8 @@ import (
 	"context"
 	"path/filepath"
 	"strings"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
 type historyKey struct{ profile, id string }
@@ -53,6 +55,9 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 	var result HistoryList
 	b.historyMu.Lock()
 	defer b.historyMu.Unlock()
+	if b.reader != nil {
+		b.sources = profiles.HistoryProfiles(b.startup)
+	}
 	ctx := b.life
 	c, dir, closeSource, err := b.source(ctx, profile)
 	if err != nil {

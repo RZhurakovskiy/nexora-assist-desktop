@@ -9,15 +9,17 @@ import (
 
 // Accounts направляет вызов в процесс владельца даже после смены профиля в окне.
 type Accounts struct {
-	pick     func(string) (string, error)
-	mu       sync.Mutex
-	closed   bool
-	startup  *profiles.Startup
-	open     func(string) error
-	emit     func(app.Event)
-	list     []HistorySource
-	sessions map[string]*Bridge
-	stops    []func()
+	pick       func(string) (string, error)
+	mu         sync.Mutex
+	closed     bool
+	startup    *profiles.Startup
+	open       func(string) error
+	emit       func(app.Event)
+	list       []HistorySource
+	sessions   map[string]*Bridge
+	stops      []func()
+	adding     *Bridge
+	stopAdding func()
 }
 
 func NewAccounts(start *profiles.Startup, open func(string) error, emit func(app.Event), pick ...func(string) (string, error)) (*Accounts, func()) {
@@ -29,6 +31,9 @@ func NewAccounts(start *profiles.Startup, open func(string) error, emit func(app
 		a.mu.Lock()
 		a.closed = true
 		stops := a.stops
+		if a.adding != nil {
+			stops = append(stops, a.stopAdding)
+		}
 		a.mu.Unlock()
 		var wg sync.WaitGroup
 		for _, stop := range stops {
@@ -44,7 +49,7 @@ func (a *Accounts) List() ([]HistorySource, error) {
 		return nil, ErrDisconnected
 	}
 	if a.list != nil {
-		return a.list, nil
+		return a.names(), nil
 	}
 	items, err := profiles.Chats(a.startup)
 	if err != nil {
@@ -58,7 +63,68 @@ func (a *Accounts) List() ([]HistorySource, error) {
 		a.list = append(a.list, HistorySource{p.ID, p.Name})
 		a.stops = append(a.stops, stop)
 	}
-	return a.list, nil
+	return a.names(), nil
+}
+
+func (a *Accounts) names() []HistorySource {
+	items := append([]HistorySource(nil), a.list...)
+	for _, p := range profiles.HistoryProfiles(a.startup) {
+		for i := range items {
+			if items[i].ID == p.ID {
+				items[i].Name = p.Name
+				break
+			}
+		}
+	}
+	return items
+}
+
+func (a *Accounts) AddProfile(local int) (State, error) {
+	p, err := profiles.NewChatProfile(a.startup)
+	if err != nil {
+		return State{}, errSave
+	}
+	b, stop := NewBridge(a.startup, a.open, a.emit)
+	b.profile = p
+	b.cfg = Config{Home: p.Home, Directory: p.Directory}
+	return a.addProfile(local, b, sync.OnceFunc(stop))
+}
+
+func (a *Accounts) addProfile(local int, b *Bridge, stop func()) (State, error) {
+	a.mu.Lock()
+	if a.closed || a.adding != nil || len(a.list) == 0 {
+		a.mu.Unlock()
+		stop()
+		return State{}, errBusy
+	}
+	a.adding, a.stopAdding = b, stop
+	a.mu.Unlock()
+
+	// Вход в браузере не должен блокировать работу остальных профилей.
+	state, err := b.Connect(local, true)
+	a.mu.Lock()
+	a.adding, a.stopAdding = nil, nil
+	if err != nil || a.closed {
+		a.mu.Unlock()
+		stop()
+		if err == nil {
+			err = ErrDisconnected
+		}
+		return State{}, err
+	}
+	a.sessions[state.ProfileID] = b
+	a.list = append(a.list, HistorySource{state.ProfileID, b.profile.Email})
+	a.stops = append(a.stops, stop)
+	a.mu.Unlock()
+	return state, nil
+}
+
+func (a *Accounts) CancelAddProfile() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.adding != nil {
+		a.adding.Cancel("")
+	}
 }
 func (a *Accounts) session(owner string) (*Bridge, error) {
 	a.mu.Lock()

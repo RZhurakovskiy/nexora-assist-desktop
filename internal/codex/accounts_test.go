@@ -13,6 +13,76 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
+func TestAddProfile(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("LOCALAPPDATA", root)
+	t.Setenv("XDG_DATA_HOME", root)
+	open := func() (*profiles.Startup, func()) {
+		start := profiles.NewStartup()
+		release, err := profiles.Start(start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return start, release
+	}
+	start, release := open()
+	first, err := profiles.Chat(start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Owner, first.Email = "first", "first@example.org"
+	if err := first.Save(); err != nil {
+		t.Fatal(err)
+	}
+	a, shutdown := NewAccounts(start, nil, nil)
+	if _, err := a.List(); err != nil {
+		t.Fatal(err)
+	}
+	original := a.sessions[first.ID]
+	add := func(owner string) (State, error) {
+		f := offline(t)
+		p, err := profiles.NewChatProfile(start)
+		if err != nil || p.Home == first.Home || p.Directory == first.Directory {
+			t.Fatal("папки профиля", err)
+		}
+		b, stop := NewBridge(start, nil, nil)
+		b.profile, b.cfg = p, f.Config
+		b.authorize = func(context.Context, *Client, Identity) (Identity, error) {
+			if owner == "" {
+				a.CancelAddProfile()
+				return Identity{}, context.Canceled
+			}
+			return Identity{owner, owner + "@example.org"}, nil
+		}
+		return a.addProfile(2, b, stop)
+	}
+	if _, err := add(""); err != context.Canceled {
+		t.Fatal("отмена", err)
+	}
+	if _, err := add("first"); err != profiles.ErrDuplicateAccount {
+		t.Fatal("повторный вход", err)
+	}
+	if list, err := a.List(); err != nil || len(list) != 1 {
+		t.Fatal("лишние профили", list, err)
+	}
+	second, err := add("second")
+	if err != nil || a.sessions[first.ID] != original || a.sessions[second.ProfileID] == nil {
+		t.Fatal("подключение второго профиля", err)
+	}
+	first.Last = "thread-first"
+	if err := first.Save(); err != nil {
+		t.Fatal(err)
+	}
+	shutdown()
+	release()
+	reopened, closeSession := open()
+	defer closeSession()
+	list, err := profiles.Chats(reopened)
+	if err != nil || len(list) != 2 || list[0].Last != first.Last || list[1].ID != second.ProfileID || list[1].Last != "" || list[1].Name != "second@example.org" {
+		t.Fatal("восстановление двух профилей", err)
+	}
+}
+
 func TestOfflineAccounts(t *testing.T) {
 	for _, crash := range []bool{false, true} {
 		t.Run(fmt.Sprintf("crash=%v", crash), func(t *testing.T) {

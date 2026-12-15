@@ -123,6 +123,8 @@ declare global {
             study: string,
           ): Promise<void>;
           List(): Promise<Profile[]>;
+          AddProfile(local: number): Promise<Connection>;
+          CancelAddProfile(): Promise<void>;
         } & {
           [K in keyof Required<Live>]: (
             owner: string,

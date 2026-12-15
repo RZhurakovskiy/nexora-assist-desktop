@@ -6,6 +6,7 @@ import (
 	uid "github.com/google/uuid"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // ChatProfile используется только в Go. Путь и владелец не входят в контракт Wails.
@@ -59,6 +60,23 @@ func Chats(start *Startup) ([]ChatProfile, error) {
 	}
 	return list, nil
 }
+
+var ErrDuplicateAccount = errors.New("Этот аккаунт уже добавлен. Выберите другой аккаунт в браузере.")
+
+func NewChatProfile(start *Startup) (ChatProfile, error) {
+	<-start.ready
+	s := start.session
+	if s == nil {
+		return ChatProfile{}, ErrIndex
+	}
+	s.chatMu.Lock()
+	defer s.chatMu.Unlock()
+	if len(s.index.Profiles) == 0 {
+		return ChatProfile{}, ErrIndex
+	}
+	return profileByID(s, "")
+}
+
 func profileByID(s *Session, id string) (ChatProfile, error) {
 	root := filepath.Dir(s.file.Name())
 	if id == "" {
@@ -114,15 +132,22 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 		list := next.data["profiles"].([]any)
 		n := pos
 		if n < 0 {
-			if len(list) > 0 {
-				return ErrIndex
+			for _, item := range list {
+				existing := item.(object)
+				if value.Owner != "" && existing["owner"] != "" {
+					if existing["owner"] == value.Owner {
+						return ErrDuplicateAccount
+					}
+				} else if value.Email != "" && strings.EqualFold(existing["email"].(string), value.Email) {
+					return ErrDuplicateAccount
+				}
 			}
 			fresh := object{"id": id, "label": "", "owner": "", "email": "", "plan": "", "workspace": "", "chat": true}
 			if !validProfile(fresh) {
 				return ErrIndex
 			}
 			list = append(list, fresh)
-			n = 0
+			n = len(list) - 1
 			next.data["profiles"] = list
 			next.data["active"] = id
 		} else if n >= len(list) || next.Profiles[n].ID != id {

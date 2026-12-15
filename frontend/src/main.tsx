@@ -21,6 +21,7 @@ import {
   Settings2,
   Square,
   SquarePen,
+  UserPlus,
   Sun,
   X,
 } from "lucide-react";
@@ -34,12 +35,14 @@ import "./styles.css";
 function App({
   restore,
   initialTheme,
-  profiles,
+  profiles: initialProfiles,
 }: {
   restore: boolean;
   initialTheme: string;
   profiles: Profile[];
 }) {
+  const [profiles, setProfiles] = useState(initialProfiles);
+  const [adding, setAdding] = useState(false);
   const {
     active,
     threads: all,
@@ -145,6 +148,31 @@ function App({
   }
   const working =
     toolsBusy || threads.some((t) => t.model && t.task?.status === "running");
+  async function addProfile() {
+    if (!accounts || pending || toolsBusy) return;
+    setPending(true);
+    setAdding(true);
+    setNotice("");
+    try {
+      const id = Math.max(...all.map((t) => t.id)) + 1;
+      const session = await accounts.AddProfile(id);
+      setProfiles(await accounts.List());
+      switchProfile(session.profileId);
+      useChat.getState().connected(id, session);
+      setLimits((current) => ({
+        ...current,
+        [session.profileId]: session.limits?.primary?.usedPercent,
+      }));
+      browse(false);
+      warn("");
+      if (compact) collapse(true);
+    } catch (e) {
+      setNotice(codexError(e));
+    } finally {
+      setPending(false);
+      setAdding(false);
+    }
+  }
   async function account(action: "connect" | "logout" | "older") {
     if (!codex || pending || working) return;
     setPending(true);
@@ -390,11 +418,35 @@ function App({
                   </p>
                 )}
                 {pending ? (
-                  <button className="row" onClick={() => void codex.Cancel("")}>
-                    Отменить
-                  </button>
+                  <>
+                    {adding && (
+                      <p role="status" className="caption px-3">
+                        Войдите в другой аккаунт ChatGPT в браузере.
+                      </p>
+                    )}
+                    <button
+                      className="row"
+                      onClick={() =>
+                        void (adding
+                          ? accounts?.CancelAddProfile()
+                          : codex.Cancel(""))
+                      }
+                    >
+                      Отменить
+                    </button>
+                  </>
                 ) : (
                   <>
+                    {accounts && (
+                      <button
+                        className="row"
+                        disabled={toolsBusy}
+                        onClick={() => void addProfile()}
+                      >
+                        <UserPlus />
+                        Добавить профиль
+                      </button>
+                    )}
                     <button
                       className="row"
                       disabled={working}

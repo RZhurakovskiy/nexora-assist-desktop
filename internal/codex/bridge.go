@@ -177,11 +177,6 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	b.profile.Owner = id.Owner
-	b.profile.Email = id.Email
-	if err = b.persist(b.profile); err != nil {
-		return State{}, errSave
-	}
 	models, err := c.Models(ctx)
 	if err != nil {
 		return State{}, err
@@ -226,6 +221,16 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	if ctx.Err() != nil {
 		return State{}, ctx.Err()
 	}
+	profile := b.profile
+	profile.Owner, profile.Email = id.Owner, id.Email
+	if err = b.persist(profile); err != nil {
+		if errors.Is(err, profiles.ErrDuplicateAccount) {
+			_ = c.Logout(ctx)
+			return State{}, err
+		}
+		return State{}, errSave
+	}
+	b.profile = profile
 	b.attach(c)
 	b.threads[local] = last
 	success = true
