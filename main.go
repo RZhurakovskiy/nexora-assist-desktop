@@ -75,6 +75,11 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			release, startupErr = profiles.Start(startup)
 			close(ready)
 		},
+		OnBeforeClose: func(ctx context.Context) bool {
+			return preventClose(bridge.HasActiveTask(), func() (string, error) {
+				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assist", Message: "Запущенная задача прервётся. Закрыть Nexora Assist?", DefaultButton: "No", CancelButton: "No"})
+			})
+		},
 		OnShutdown: func(context.Context) {
 			<-ready
 			closeBridge()
@@ -110,4 +115,12 @@ func notification(event app.Event, name func(string) string) (runtime.Notificati
 		return runtime.NotificationOptions{}, false
 	}
 	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assist", Body: body + " · " + name(event.ProfileID)}, true
+}
+
+func preventClose(active bool, ask func() (string, error)) bool {
+	if !active {
+		return false
+	}
+	answer, err := ask()
+	return err != nil || answer != "Yes"
 }

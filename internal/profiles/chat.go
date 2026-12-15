@@ -234,10 +234,24 @@ func (s *Startup) Notes() []string {
 	}
 	return result
 }
+func (s *Startup) SetNotifications(enabled bool) error {
+	return s.saveField("mute_notifications", !enabled)
+}
 func (s *Startup) SaveNotes(notes []string) error {
+	if len(notes) > 256 {
+		return ErrIndex
+	}
+	for _, note := range notes {
+		if len(note) > 16384 {
+			return ErrIndex
+		}
+	}
+	return s.saveField("notes", append([]string{}, notes...))
+}
+func (s *Startup) saveField(key string, value any) error {
 	<-s.ready
 	session := s.session
-	if session == nil || len(notes) > 256 {
+	if session == nil {
 		return ErrIndex
 	}
 	session.chatMu.Lock()
@@ -251,12 +265,7 @@ func (s *Startup) SaveNotes(notes []string) error {
 	if err != nil {
 		return err
 	}
-	for _, note := range notes {
-		if len(note) > 16384 {
-			return ErrIndex
-		}
-	}
-	next.data["notes"] = append([]string{}, notes...)
+	next.data[key] = value
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return ErrIndex

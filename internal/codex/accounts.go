@@ -206,3 +206,18 @@ func (a *Accounts) Screenshot(owner, name string) string {
 	}
 	return b.Screenshot(name)
 }
+
+// HasActiveTask учитывает и фоновые профили, включая ожидание разрешения.
+func (a *Accounts) HasActiveTask() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, b := range a.sessions {
+		b.mu.Lock()
+		active := b.task != ""
+		b.mu.Unlock()
+		if active {
+			return true
+		}
+	}
+	return false
+}

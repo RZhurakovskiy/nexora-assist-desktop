@@ -45,6 +45,7 @@ import {
   X,
 } from "lucide-react";
 import { Profiles } from "./Profiles";
+import { SystemSettings } from "./SystemSettings";
 import { Welcome } from "./Welcome";
 import { send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
@@ -81,6 +82,8 @@ export function App({
   const [covered, cover] = useState(false);
   const [compact, setCompact] = useState(window.innerWidth < 960);
   const [collapsed, collapse] = useState(window.innerWidth < 960);
+  const [toolsBusy, lockTools] = useState(false);
+  const [pending, setPending] = useState(false);
   const drawer = compact && !collapsed;
   useEffect(() => {
     const query = matchMedia("(width < 960px)");
@@ -89,9 +92,29 @@ export function App({
       collapse(query.matches);
     }
     function key(e: KeyboardEvent) {
-      if (covered) return;
+      if (
+        covered ||
+        e.defaultPrevented ||
+        e.repeat ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
       if (e.key === "Escape" && query.matches) collapse(true);
-      if (e.ctrlKey && e.key.toLowerCase() === "b") {
+      if (
+        e.ctrlKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.code === "KeyN" &&
+        thread.model &&
+        !pending &&
+        !toolsBusy
+      ) {
+        e.preventDefault();
+        browse(false);
+        createThread();
+        if (query.matches) collapse(true);
+      }
+      if (e.ctrlKey && e.code === "KeyB") {
         e.preventDefault();
         collapse((v) => !v);
       }
@@ -102,10 +125,9 @@ export function App({
       query.removeEventListener("change", resize);
       window.removeEventListener("keydown", key);
     };
-  }, [covered]);
+  }, [covered, thread.model, pending, toolsBusy, createThread]);
   const codex = forProfile(owner);
-  const [toolsBusy, lockTools] = useState(false);
-  const [pending, setPending] = useState(false);
+
   const [notice, setNotice] = useState("");
   const [limits, setLimits] = useState<Record<string, number | undefined>>({});
   const limit = limits[owner];
@@ -480,7 +502,7 @@ export function App({
                 <Dialog.Overlay className="scrim fixed inset-0" />
                 <Dialog.Content className="modal">
                   <Dialog.Title className="text-xl font-semibold">
-                    Оформление
+                    Настройки
                   </Dialog.Title>
                   <Dialog.Description className="caption mt-1 mb-5">
                     Выберите тему Nexora Assist
@@ -523,6 +545,7 @@ export function App({
                       </button>
                     ))}
                   </div>
+                  <SystemSettings />
                   {remote && accounts && <Notes />}
                   <Dialog.Close
                     className="icon absolute top-4 right-4"

@@ -273,3 +273,14 @@ func TestOfflineAccounts(t *testing.T) {
 		})
 	}
 }
+
+func TestBackgroundTask(t *testing.T) {
+	a := Accounts{sessions: map[string]*Bridge{"one": {}, "two": {task: "answer"}}}
+	if !a.HasActiveTask() {
+		t.Fatal("пропущен фоновый ответ")
+	}
+	a.sessions["two"].task = ""
+	if a.HasActiveTask() {
+		t.Fatal("активных задач нет")
+	}
+}

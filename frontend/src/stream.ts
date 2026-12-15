@@ -138,6 +138,8 @@ declare global {
       };
       profiles?: {
         Startup: {
+          NotificationsEnabled(): Promise<boolean>;
+          SetNotifications(enabled: boolean): Promise<void>;
           Notes(): Promise<string[]>;
           SaveNotes(notes: string[]): Promise<void>;
           Active(): Promise<string>;
