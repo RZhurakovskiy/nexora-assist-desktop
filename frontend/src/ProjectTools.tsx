@@ -1,10 +1,17 @@
-import { Picker } from "./Picker";
-import { stream } from "./stream";
-import { send } from "./store";
+import * as Dialog from "@radix-ui/react-dialog";
+
 import { useState } from "react";
-import { useChat, type Thread } from "./store";
-import { codexError } from "./stream";
-import { FolderOpen, PackagePlus } from "lucide-react";
+import { send, useChat, type Thread } from "./store";
+import { codexError, stream } from "./stream";
+import {
+  Check,
+  ChevronDown,
+  FolderOpen,
+  PackagePlus,
+  Play,
+  Puzzle,
+  X,
+} from "lucide-react";
 export function ProjectTools({
   openSite,
   thread,
@@ -86,45 +93,93 @@ export function ProjectTools({
         </button>
       )}
       {thread.mode === "project" && (
-        <fieldset className="options" disabled={disabled || loading}>
+        <fieldset
+          className="project-tools"
+          aria-label="Инструменты проекта"
+          disabled={disabled || loading}
+        >
           <button
             title={thread.folder}
-            className="flex items-center gap-2"
+            className="project-folder"
             onClick={() => void run("choose")}
           >
-            <FolderOpen />
+            <FolderOpen aria-hidden />
             <span className="truncate">
               {thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
             </span>
+            <ChevronDown aria-hidden />
           </button>
-          <button onClick={() => void run("list")}>Навыки</button>
-          <button
-            title="Установить локальный навык"
-            aria-label="Установить локальный навык"
-            onClick={() => void run("install")}
+
+          <Dialog.Root
+            onOpenChange={(open) => {
+              if (open) void run("list");
+            }}
           >
-            <PackagePlus />
-          </button>
-          {!!thread.skills?.length && (
-            <Picker
-              label="Навык"
-              icon={PackagePlus}
-              disabled={disabled || loading}
-              value={thread.skill ?? ""}
-              onChange={(skill) => update(id, (t) => ({ ...t, skill }))}
-              options={[
-                { value: "", label: "Без навыка" },
-                ...thread.skills.map((s) => ({ value: s, label: s })),
-              ]}
-            />
-          )}
-          {thread.skills?.length === 0 && (
-            <span className="caption">Нет доступных навыков</span>
-          )}
-          <button onClick={() => void send(id, stream, true)}>
-            {thread.preview?.launching
-              ? "Проект запускается…"
-              : "Запустить проект через Codex"}
+            <Dialog.Trigger
+              className="project-skills"
+              title={thread.skill || "Навыки"}
+            >
+              <Puzzle aria-hidden />
+              <span className="truncate">{thread.skill || "Навыки"}</span>
+              <ChevronDown aria-hidden />
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Overlay className="scrim fixed inset-0" />
+              <Dialog.Content className="modal">
+                <Dialog.Title className="text-xl font-semibold">
+                  Навыки проекта
+                </Dialog.Title>
+                <Dialog.Description className="caption mt-1 mb-4">
+                  {loading
+                    ? "Загрузка…"
+                    : error ||
+                      (thread.skills?.length
+                        ? "Выберите навык для работы в проекте."
+                        : "Нет доступных навыков")}
+                </Dialog.Description>
+                {!loading && !!thread.skills?.length && (
+                  <div className="skill-list">
+                    {["", ...thread.skills].map((skill) => (
+                      <Dialog.Close
+                        key={skill}
+                        className="row"
+                        aria-pressed={skill === (thread.skill ?? "")}
+                        onClick={() => update(id, (t) => ({ ...t, skill }))}
+                      >
+                        <span className="truncate">
+                          {skill || "Без навыка"}
+                        </span>
+                        {skill === (thread.skill ?? "") && (
+                          <Check className="ml-auto" />
+                        )}
+                      </Dialog.Close>
+                    ))}
+                  </div>
+                )}
+                <button
+                  className="row mt-2 text-[var(--accent)]"
+                  disabled={disabled || loading}
+                  onClick={() => void run("install")}
+                >
+                  <PackagePlus />
+                  Установить локальный навык
+                </button>
+                <Dialog.Close
+                  className="icon absolute top-4 right-4"
+                  aria-label="Закрыть"
+                >
+                  <X />
+                </Dialog.Close>
+              </Dialog.Content>
+            </Dialog.Portal>
+          </Dialog.Root>
+          <button
+            className="project-launch"
+            title="Запустить проект через Codex"
+            onClick={() => void send(id, stream, true)}
+          >
+            <Play aria-hidden />
+            {thread.preview?.launching ? "Запускается…" : "Запустить проект"}
           </button>
         </fieldset>
       )}

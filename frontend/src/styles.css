@@ -690,7 +690,7 @@ summary {
   padding: 0 10px;
   font-size: var(--size-control);
   font-weight: 500;
-  line-height: 1;
+  line-height: 20px;
   white-space: nowrap;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -718,8 +718,100 @@ summary {
 .picker[data-state="open"] svg:last-child {
   transform: rotate(180deg);
 }
+
+.project-tools,
+.compose-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.project-tools {
+  margin: 0 0 8px;
+  flex-wrap: wrap;
+}
+.project-tools button,
+.chat-settings .picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  font: 400 var(--size-control)/20px var(--font-ui);
+  border-radius: 9px;
+  border: 1px solid transparent;
+  color: var(--text);
+  background: transparent;
+}
+.project-tools button {
+  background: var(--surface);
+  border-color: var(--line);
+}
+.project-tools :is(.project-folder, .project-skills) {
+  max-width: min(100%, 230px);
+}
+.project-tools svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.project-tools button svg:not(:first-child) {
+  width: 14px;
+  color: var(--muted);
+}
+.project-tools .project-launch {
+  margin-left: auto;
+  background: var(--active);
+  color: var(--accent);
+  border-color: transparent;
+  padding-inline: 13px;
+}
+.project-launch:enabled:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.project-tools .project-launch svg {
+  color: inherit;
+  width: 15px;
+}
+.skill-list {
+  max-height: 45dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.skill-list [aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--active);
+}
+.composer {
+  padding: 10px;
+}
+.composer textarea {
+  padding: 4px 6px 10px;
+  line-height: 1.55;
+}
+.compose-controls > label {
+  color: var(--muted);
+}
+.compose-controls > label:hover,
+.chat-settings .picker:enabled:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.compose-controls .send {
+  margin-left: auto;
+}
+.chat-settings .picker[data-state="open"] {
+  background: var(--active);
+  color: var(--accent);
+}
 .chat-settings {
-  margin-bottom: 10px;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+  margin-bottom: 0;
   align-items: center;
 }
 .chat-settings .picker {

@@ -2,7 +2,7 @@ import { Picker } from "./Picker";
 import { Attachments } from "./Images";
 import {
   CircleUserRound,
-  Boxes,
+  Cpu,
   Brain,
   GraduationCap,
   CornerDownLeft,
@@ -15,6 +15,9 @@ const levels: Record<string, string> = {
   medium: "Средний",
   high: "Высокий",
   xhigh: "Очень высокий",
+  max: "Максимальный",
+  ultra: "Ультра",
+  persistent: "Длительный",
 };
 import { Bubble, useReadingPosition } from "./Transcript";
 import { ProjectTools } from "./ProjectTools";
@@ -705,99 +708,7 @@ export function App({
                     }))
                   }
                 />
-                {thread.model && (
-                  <div className="options chat-settings">
-                    <Picker
-                      label="Модель"
-                      icon={Boxes}
-                      disabled={working || pending}
-                      value={thread.model}
-                      options={(thread.models ?? [{ model: thread.model }]).map(
-                        (m) => ({ value: m.model, label: m.model }),
-                      )}
-                      onChange={(model) =>
-                        void preferences(model, "", thread.study || "off")
-                      }
-                    />
-                    <Picker
-                      label="Уровень рассуждения"
-                      icon={Brain}
-                      disabled={working || pending}
-                      value={thread.effort ?? ""}
-                      options={[
-                        { value: "", label: "По умолчанию" },
-                        ...(
-                          thread.models?.find((m) => m.model === thread.model)
-                            ?.supportedReasoningEfforts ?? []
-                        ).map(({ reasoningEffort: value }) => ({
-                          value,
-                          label: levels[value] ?? value,
-                        })),
-                      ]}
-                      onChange={(effort) =>
-                        void preferences(
-                          thread.model!,
-                          effort,
-                          thread.study || "off",
-                        )
-                      }
-                    />
-                    {thread.mode === "chat" && accounts && (
-                      <Picker
-                        label="Обучение"
-                        icon={GraduationCap}
-                        value={thread.study || "off"}
-                        disabled={working || pending}
-                        onChange={(study) =>
-                          void preferences(
-                            thread.model!,
-                            thread.effort || "",
-                            study,
-                          )
-                        }
-                        options={[
-                          { value: "off", label: "Без обучения" },
-                          { value: "socratic", label: "Сократовский диалог" },
-                          { value: "recall", label: "Активное вспоминание" },
-                          { value: "explain", label: "Метод Фейнмана" },
-                          { value: "practice", label: "Практика по шагам" },
-                        ]}
-                      />
-                    )}
-                    {busy && (
-                      <button
-                        className="steer"
-                        title="Дополнить текущий запрос"
-                        disabled={
-                          steering ||
-                          !thread.draft.trim() ||
-                          !!thread.images?.length
-                        }
-                        onClick={steer}
-                      >
-                        <CornerDownLeft aria-hidden />
-                        Уточнить
-                      </button>
-                    )}
-                  </div>
-                )}
-                <div className="composer flex items-end gap-3 p-3">
-                  <label
-                    className="icon cursor-pointer"
-                    title="Прикрепить изображение"
-                  >
-                    <ImagePlus />
-                    <input
-                      className="sr-only"
-                      type="file"
-                      multiple
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(e) => {
-                        if (e.target.files) void attach(e.target.files);
-                        e.target.value = "";
-                      }}
-                    />
-                  </label>
+                <div className="composer">
                   <textarea
                     onPaste={(e) => {
                       if (e.clipboardData.files.length) {
@@ -810,7 +721,7 @@ export function App({
                     placeholder="Напишите сообщение…"
                     rows={2}
                     maxLength={4000}
-                    className="flex-1 resize-none p-2 outline-none"
+                    className="block w-full resize-none outline-none"
                     value={thread.draft}
                     onChange={(e) => draft(e.target.value)}
                     onKeyDown={(e) => {
@@ -825,29 +736,132 @@ export function App({
                       }
                     }}
                   />
-                  <button
-                    className="send icon"
-                    disabled={
-                      !busy &&
-                      (!thread.draft.trim() ||
-                        pending ||
-                        (!!thread.model && working))
-                    }
-                    aria-label={
-                      busy
-                        ? "Остановить"
-                        : thread.task?.status === "failed"
-                          ? "Повторить"
-                          : "Отправить"
-                    }
-                    onClick={() => (busy ? stop(active) : submit())}
-                  >
-                    {busy ? <Square /> : <ArrowUp />}
-                  </button>
+                  <div className="compose-controls">
+                    <label
+                      className="icon cursor-pointer"
+                      title="Прикрепить изображение"
+                    >
+                      <ImagePlus />
+                      <input
+                        className="sr-only"
+                        type="file"
+                        multiple
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(e) => {
+                          if (e.target.files) void attach(e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                    {thread.model && (
+                      <div className="options chat-settings">
+                        <Picker
+                          label="Модель"
+                          icon={Cpu}
+                          disabled={working || pending}
+                          value={thread.model}
+                          options={(
+                            thread.models ?? [{ model: thread.model }]
+                          ).map((m) => ({ value: m.model, label: m.model }))}
+                          onChange={(model) =>
+                            void preferences(model, "", thread.study || "off")
+                          }
+                        />
+                        <Picker
+                          label="Уровень рассуждения"
+                          icon={Brain}
+                          disabled={working || pending}
+                          value={thread.effort ?? ""}
+                          options={[
+                            { value: "", label: "По умолчанию" },
+                            ...(
+                              thread.models?.find(
+                                (m) => m.model === thread.model,
+                              )?.supportedReasoningEfforts ?? []
+                            ).map(({ reasoningEffort: value }) => ({
+                              value,
+                              label: levels[value] ?? value,
+                            })),
+                          ]}
+                          onChange={(effort) =>
+                            void preferences(
+                              thread.model!,
+                              effort,
+                              thread.study || "off",
+                            )
+                          }
+                        />
+                        {thread.mode === "chat" && accounts && (
+                          <Picker
+                            label="Обучение"
+                            icon={GraduationCap}
+                            value={thread.study || "off"}
+                            disabled={working || pending}
+                            onChange={(study) =>
+                              void preferences(
+                                thread.model!,
+                                thread.effort || "",
+                                study,
+                              )
+                            }
+                            options={[
+                              { value: "off", label: "Без обучения" },
+                              {
+                                value: "socratic",
+                                label: "Сократовский диалог",
+                              },
+                              {
+                                value: "recall",
+                                label: "Активное вспоминание",
+                              },
+                              { value: "explain", label: "Метод Фейнмана" },
+                              { value: "practice", label: "Практика по шагам" },
+                            ]}
+                          />
+                        )}
+                        {busy && (
+                          <button
+                            className="steer"
+                            title="Дополнить текущий запрос"
+                            disabled={
+                              steering ||
+                              !thread.draft.trim() ||
+                              !!thread.images?.length
+                            }
+                            onClick={steer}
+                          >
+                            <CornerDownLeft aria-hidden />
+                            Уточнить
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <button
+                      className="send icon"
+                      disabled={
+                        !busy &&
+                        (!thread.draft.trim() ||
+                          pending ||
+                          (!!thread.model && working))
+                      }
+                      aria-label={
+                        busy
+                          ? "Остановить"
+                          : thread.task?.status === "failed"
+                            ? "Повторить"
+                            : "Отправить"
+                      }
+                      onClick={() => (busy ? stop(active) : submit())}
+                    >
+                      {busy ? <Square /> : <ArrowUp />}
+                    </button>
+                  </div>
                 </div>
-                <p className="caption mt-2 text-center">
-                  {`${thread.mode === "project" ? "Codex" : "Чат"} · ${thread.model}${limit === undefined ? "" : ` · при подключении использовано ${limit}% лимита`}`}
-                </p>
+                {limit !== undefined && (
+                  <p className="caption mt-2 text-center">
+                    На момент подключения оставалось {100 - limit}% лимита
+                  </p>
+                )}
               </footer>
             </>
           )}
