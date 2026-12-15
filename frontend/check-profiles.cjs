@@ -1,0 +1,110 @@
+// Запуск при работающем Vite на порту 5173 и установленном Chrome.
+const { chromium } = require("playwright-core");
+const assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    for (const count of [1, 2, 10])
+      for (const theme of ["dark", "light"])
+        for (const [width, height] of [
+          [840, 540],
+          [1110, 740],
+          [1920, 1080],
+        ]) {
+          const p = await browser.newPage({ viewport: { width, height } });
+          p.setDefaultTimeout(3000);
+          const errors = [];
+          p.on("pageerror", (e) => errors.push(e.message));
+          await p.addInitScript(
+            ([theme, count]) => {
+              window.go = {
+                profiles: {
+                  Startup: {
+                    Active: async () => "p",
+                    Appearance: async () => ({ theme }),
+                  },
+                },
+                codex: {
+                  Accounts: {
+                    List: async () =>
+                      Array.from({ length: count }, (_, i) => ({
+                        id: i ? "s" + i : "p",
+                        name:
+                          (i === 0
+                            ? "marina.sokolova"
+                            : i === 1
+                              ? "alexander.long-profile-name+project" + i
+                              : "user" + i) + "@example.org",
+                      })),
+                    Connect: async (owner) => ({
+                      profileId: owner,
+                      model: "gpt-6.3-astra",
+                      models: [
+                        {
+                          model: "gpt-6.3-astra",
+                          supportedReasoningEfforts: [
+                            { reasoningEffort: "high" },
+                          ],
+                        },
+                        { model: "name".repeat(38) },
+                      ],
+                      messages: [],
+                      nextCursor: "",
+                    }),
+                    Mode: async (o, id, project) => ({
+                      ...(await window.go.codex.Accounts.Connect(o)),
+                      project,
+                    }),
+                  },
+                },
+              };
+            },
+            [theme, count],
+          );
+          await p.goto("http://127.0.0.1:5173/");
+          const draft = p.locator("textarea").first();
+          await draft.waitFor();
+
+          const panel = p.getByRole("button", { name: "Боковая панель" });
+          const cards = p.locator("#sidebar .profile-cards button");
+          const show = async () => {
+            if (width < 960) await panel.click();
+            await cards.first().waitFor();
+          };
+          await show();
+          assert.equal(await cards.count(), count);
+          const nav = await p.locator("#sidebar nav").boundingBox();
+          assert(nav.height >= 35);
+          assert(
+            await p
+              .locator("#sidebar")
+              .evaluate((el) => el.scrollWidth === el.clientWidth),
+          );
+          await cards.first().click();
+          await draft.fill("черновик");
+          await show();
+          await cards.last().press("Enter");
+          await draft.waitFor();
+          if (count > 1) {
+            assert.equal(await draft.inputValue(), "");
+            await draft.fill("другой");
+            await show();
+            await cards.first().click();
+            await p.waitForFunction(
+              () => document.querySelector("textarea")?.value === "черновик",
+            );
+          }
+          await p.locator(".mode-switch button").last().click();
+          await p.locator(".project-folder").waitFor();
+          await p.locator(".mode-switch button").first().press("Space");
+          await p.waitForFunction(
+            () => document.querySelector("textarea")?.value === "черновик",
+          );
+          assert.deepEqual(errors, []);
+          console.log(count, theme, width, "ok");
+          await p.close();
+        }
+  } finally {
+    await browser.close();
+  }
+})();
