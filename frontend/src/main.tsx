@@ -1,7 +1,6 @@
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
 import {
-  CircleUserRound,
   Cpu,
   Brain,
   GraduationCap,
@@ -45,6 +44,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { Profiles } from "./Profiles";
 import { Welcome } from "./Welcome";
 import { send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
@@ -349,44 +349,19 @@ export function App({
                 </button>
               )}
             </div>
-            {profiles.length > 1 && (
-              <label className="account-picker">
-                <span className="caption">
-                  Профиль{" "}
-                  {all.some(
-                    (t) => t.profileId !== owner && (t.unread || t.approval),
-                  )
-                    ? "· Есть новые ответы"
-                    : ""}
-                </span>
-                <Picker
-                  label="Активный профиль"
-                  icon={CircleUserRound}
-                  disabled={pending || toolsBusy}
-                  value={owner}
-                  onChange={(id) => {
-                    browse(false);
-                    setNotice("");
-                    warn("");
-                    switchProfile(id);
-                    if (compact) collapse(true);
-                  }}
-                  options={profiles.map((p, i) => {
-                    const items = all.filter((t) => t.profileId === p.id);
-                    const status = items.some((t) => t.approval)
-                      ? " · Запрос доступа"
-                      : items.some((t) => t.unread)
-                        ? " · Новый ответ"
-                        : items.some((t) => t.task?.status === "running")
-                          ? " · Отвечает"
-                          : "";
-                    return {
-                      value: p.id,
-                      label: i + 1 + ". " + (p.name || "Профиль") + status,
-                    };
-                  })}
-                />
-              </label>
+            {!!profiles.length && (
+              <Profiles
+                profiles={profiles}
+                owner={owner}
+                disabled={pending || toolsBusy}
+                onChange={(id) => {
+                  browse(false);
+                  setNotice("");
+                  warn("");
+                  switchProfile(id);
+                  if (compact) collapse(true);
+                }}
+              />
             )}
             <button
               className="new row"
@@ -571,6 +546,15 @@ export function App({
             >
               <PanelLeft />
             </button>
+            {collapsed && profiles.length > 0 && (
+              <span
+                className="current-profile truncate"
+                title={profiles.find((p) => p.id === owner)?.name}
+              >
+                {profiles.find((p) => p.id === owner)?.name.split("@")[0] ||
+                  "Профиль"}
+              </span>
+            )}
             {thread.model && remote && accounts && !browsing && (
               <div
                 className="mode-switch"

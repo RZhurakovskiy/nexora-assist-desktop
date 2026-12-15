@@ -1,5 +1,4 @@
-import { Picker } from "./Picker";
-import { CircleUserRound } from "lucide-react";
+import { Profiles } from "./Profiles";
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { forProfile, type Connection, type Profile } from "./stream";
@@ -72,17 +71,11 @@ export function SignIn({
                 : "Войдите, чтобы начать общение или продолжить свои беседы."}
         </p>
         {profiles.length > 1 && (
-          <Picker
-            label="Активный профиль"
-            className="mb-3 w-full"
-            icon={CircleUserRound}
+          <Profiles
+            profiles={profiles}
+            owner={owner}
             disabled={busy}
-            value={owner}
             onChange={switchProfile}
-            options={profiles.map((p, i) => ({
-              value: p.id,
-              label: i + 1 + ". " + (p.name || "Профиль"),
-            }))}
           />
         )}
         {api &&
