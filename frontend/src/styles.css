@@ -21,6 +21,7 @@
 .activity {
   display: inline-flex;
   align-items: center;
+  min-height: var(--avatar);
   gap: calc(2 * var(--unit));
   vertical-align: middle;
   font-size: var(--size-control);
@@ -33,22 +34,57 @@
   height: 1em;
 }
 .actions summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 14px;
   width: fit-content;
   max-width: 100%;
-  font-size: var(--size-control);
-  line-height: 1.8;
+  min-height: var(--avatar);
+  border-radius: 6px;
+  list-style: none;
 }
-.actions .activity {
-  margin-right: calc(3 * var(--unit));
+.actions summary::-webkit-details-marker {
+  display: none;
 }
-.actions summary > span:last-child {
+.actions summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.action-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: var(--size-small);
+  font-weight: 500;
   white-space: nowrap;
+}
+.action-count svg {
+  width: 15px;
+  height: 15px;
+}
+.action-count svg:last-child {
+  transition: transform var(--speed);
+}
+.actions[open] .action-count svg:last-child {
+  transform: rotate(180deg);
+}
+.actions summary:hover .action-count,
+.actions[open] .action-count {
+  color: var(--accent);
+}
+.actions + *,
+.activity + * {
+  margin-top: 6px;
 }
 .actions pre {
   overflow-wrap: anywhere;
-  margin-block: var(--unit);
-  padding: calc(2 * var(--unit));
-  border-radius: var(--radius-menu);
+  margin-block: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  font: var(--size-small)/1.55 var(--font-code);
   background: var(--side);
 }
 .elapsed {

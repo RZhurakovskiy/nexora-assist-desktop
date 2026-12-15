@@ -1,5 +1,6 @@
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Activity } from "./Activity";
+import { ChevronDown, ListChecks, Terminal } from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -90,6 +91,32 @@ function LiveBody({
   );
 }
 
+const ActionSummary = memo(function ActionSummary({
+  actions,
+}: {
+  actions: string[];
+}) {
+  const commands = actions.filter((action) =>
+    action.startsWith("Команда · "),
+  ).length;
+  const edits = actions.length - commands;
+  const Icon = edits ? ListChecks : Terminal;
+  const label = (name: string, count: number) =>
+    count > 1 ? `${name} (${count})` : name;
+  return (
+    <span className="action-count">
+      <Icon aria-hidden />
+      {[
+        edits && label("Правки файлов", edits),
+        commands && label("Команды", commands),
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+      <ChevronDown aria-hidden />
+    </span>
+  );
+});
+
 export const Bubble = memo(function Bubble({
   message,
   profile,
@@ -119,7 +146,7 @@ export const Bubble = memo(function Bubble({
           <details className="actions">
             <summary>
               {activity && <Activity {...activity} approval={!!approval} />}
-              <span>Действия ({message.actions.length})</span>
+              <ActionSummary actions={message.actions} />
             </summary>
             {message.actions.map((a, i) => (
               <pre

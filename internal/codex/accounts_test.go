@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,8 @@ func TestAddProfile(t *testing.T) {
 		return start, release
 	}
 	start, release := open()
+	release = sync.OnceFunc(release)
+	defer release()
 	first, err := profiles.Chat(start)
 	if err != nil {
 		t.Fatal(err)
@@ -35,6 +38,8 @@ func TestAddProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, shutdown := NewAccounts(start, nil, nil)
+	shutdown = sync.OnceFunc(shutdown)
+	defer shutdown()
 	if _, err := a.List(); err != nil {
 		t.Fatal(err)
 	}
