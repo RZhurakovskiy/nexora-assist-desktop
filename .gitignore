@@ -1,6 +1,5 @@
 /.tools/
 /build/bin/
-/build/windows/icon.ico
 /build/windows/*.syso
 /frontend/node_modules/
 /frontend/dist/*

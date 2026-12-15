@@ -4,7 +4,7 @@ import { lazy, Suspense } from "react";
 const RichText = lazy(async () => ({
   default: (await import("./Markdown")).RichText,
 }));
-import spark from "./spark.svg";
+import ribbon from "./ribbon.svg";
 export const Bubble = memo(function Bubble({
   message,
   profile,
@@ -20,7 +20,7 @@ export const Bubble = memo(function Bubble({
       }
     >
       {message.role === "assistant" && (
-        <img src={spark} alt="Nexora" className="avatar" />
+        <img src={ribbon} alt="Nexora" className="avatar" />
       )}
       {message.images?.map((url, i) => (
         <img key={i} src={url} alt="Вложение" className="thumb" />

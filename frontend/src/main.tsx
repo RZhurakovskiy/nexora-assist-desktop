@@ -30,7 +30,7 @@ import { MotionConfig, motion } from "motion/react";
 import { send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
 import { useTheme } from "./theme";
-import spark from "./spark.svg";
+import ribbon from "./ribbon.svg";
 import "./styles.css";
 
 const prompts = ["Как работает демочат?", "Что уже можно проверить?"];
@@ -268,7 +268,7 @@ function App({
         {!collapsed && (
           <aside id="sidebar" className="flex flex-col gap-4 p-4">
             <div className="brand flex items-center gap-2 px-2 py-1">
-              <img src={spark} alt="" />
+              <img src={ribbon} alt="" />
               <span>
                 Nexora <b>Assist</b>
               </span>
@@ -571,7 +571,7 @@ function App({
                           <circle cx="193" cy="41" r="2" />
                         </g>
                       </svg>
-                      <img src={spark} alt="" />
+                      <img src={ribbon} alt="" />
                     </div>
                     <h1 className="mt-4">
                       {thread.model ? "О чём поговорим?" : "Демочат"}
