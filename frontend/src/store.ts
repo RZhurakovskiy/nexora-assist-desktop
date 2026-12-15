@@ -6,6 +6,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  modePreview?: boolean;
   fullAccess?: boolean;
   folder?: string;
   defaultFolder?: boolean;
@@ -102,13 +103,33 @@ export const useChat = create<State>((set, get) => ({
       };
     }),
   remove: (ids) =>
-    set(({ threads }) => ({
-      threads: threads.map((t) =>
-        ids.includes(t.id)
-          ? { ...t, messages: [], cursor: undefined, task: undefined }
-          : t,
-      ),
-    })),
+    set(({ threads, active }) => {
+      const current = threads.find((t) => t.id === active)!;
+      const rest = threads.filter((t) => !ids.includes(t.id));
+      if (!ids.includes(active)) return { threads: rest };
+      const next = rest.find(
+        (t) => t.profileId === current.profileId && t.mode === current.mode,
+      );
+      if (next) return { threads: rest, active: next.id };
+      const id = Math.max(...threads.map((t) => t.id)) + 1;
+      return {
+        threads: [
+          {
+            ...empty(id),
+            profileId: current.profileId,
+            mode: current.mode,
+            model: current.model,
+            models: current.models,
+            effort: current.effort,
+            study: current.study,
+            folder: current.folder,
+            defaultFolder: current.defaultFolder,
+          },
+          ...rest,
+        ],
+        active: id,
+      };
+    }),
   logout: () =>
     set(({ threads, active }) => {
       const owner = threads.find((t) => t.id === active)!.profileId;
@@ -168,6 +189,20 @@ export const useChat = create<State>((set, get) => ({
 
 const requests = new Map<number, AbortController>();
 
+export function addFollowUp(id: number, taskId: string, text: string) {
+  useChat.getState().update(id, (t) => {
+    const index = t.messages.findIndex((m) => m.id === taskId + "-reply");
+    if (index < 0) return t;
+    const messages = t.messages.slice();
+    messages.splice(index, 0, {
+      id: taskId + "-follow-" + index,
+      text,
+      role: "user",
+      attachments: [],
+    });
+    return { ...t, messages, draft: t.draft === text ? "" : t.draft };
+  });
+}
 export function stop(id: number) {
   requests.get(id)?.abort();
 }
@@ -216,7 +251,10 @@ export async function send(id: number, source: Source, launch = false) {
   let label = "Готовлю ответ";
   let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
-  const messages = () => [...start, { ...answer, text: shown, actions }];
+  const messages = (item: Thread) =>
+    item.messages.map((m) =>
+      m.id === answer.id ? { ...answer, text: shown, actions } : m,
+    );
   let result: Awaited<ReturnType<Source>>;
   try {
     result = await source(
@@ -251,7 +289,7 @@ export async function send(id: number, source: Source, launch = false) {
           update(id, (item) => ({
             ...item,
             activity: item.activity && { ...item.activity, label },
-            messages: messages(),
+            messages: messages(item),
           }));
         }, 16);
       },
@@ -296,7 +334,7 @@ export async function send(id: number, source: Source, launch = false) {
     activity: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },
-    messages: messages(),
+    messages: messages(item),
   }));
 }
 

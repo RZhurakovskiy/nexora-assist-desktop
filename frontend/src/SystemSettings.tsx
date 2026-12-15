@@ -43,6 +43,20 @@ export function SystemSettings() {
   }
   return (
     <div className="system-settings">
+      <label className="emoji-switch">
+        <span>
+          Без эмодзи
+          <small className="caption block">
+            Скрывать эмодзи в тексте беседы
+          </small>
+        </span>
+        <input
+          aria-label="Без эмодзи"
+          type="checkbox"
+          checked={display.hideEmoji}
+          onChange={(e) => apply({ hideEmoji: e.target.checked })}
+        />
+      </label>
       <div className="display-options">
         <div>
           <div className="caption">Шрифт беседы</div>
@@ -65,14 +79,7 @@ export function SystemSettings() {
           />
         </div>
       </div>
-      <label>
-        <input
-          type="checkbox"
-          checked={!display.hideEmoji}
-          onChange={(e) => apply({ hideEmoji: !e.target.checked })}
-        />{" "}
-        Показывать эмодзи в сообщениях
-      </label>
+
       <label>
         <input
           type="checkbox"

@@ -148,8 +148,34 @@ func (b *Bridge) ChangeHistory(profile, id, action string, confirmed bool) ([]in
 	defer b.release()
 	b.historyMu.Lock()
 	defer b.historyMu.Unlock()
+	return b.changeHistory(ctx, profile, id, action, confirmed, false)
+}
+
+// Идентификатор открытой беседы берём только из текущего режима профиля.
+func (a *Accounts) ChangeOpenThread(owner string, local int, action string, confirmed bool) ([]int, error) {
+	b, err := a.session(owner)
+	if err != nil {
+		return nil, err
+	}
+	ctx, err := b.enter("")
+	if err != nil {
+		return nil, err
+	}
+	defer b.release()
+	b.historyMu.Lock()
+	defer b.historyMu.Unlock()
+	id := b.threads[local]
+	if id == "" || local < 1 || action == "unarchive" {
+		return nil, ErrRequest
+	}
+	return b.changeHistory(ctx, owner, id, action, confirmed, true)
+}
+func (b *Bridge) changeHistory(ctx context.Context, profile, id, action string, confirmed, open bool) ([]int, error) {
 	key := historyKey{profile, id}
 	archived, ok := b.listed[key]
+	if open {
+		archived, ok = false, true
+	}
 	if !ok || profile != b.profile.ID || !(action == "archive" && !archived || action == "unarchive" && archived || action == "delete" && confirmed) {
 		return nil, ErrRequest
 	}

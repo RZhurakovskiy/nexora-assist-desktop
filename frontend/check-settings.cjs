@@ -108,7 +108,7 @@ const assert = require("node:assert/strict");
 
       assert(
         ax.includes("Шрифт беседы") &&
-          ax.includes("Показывать эмодзи") &&
+          ax.includes("Без эмодзи") &&
           ax.includes("Масштаб текста"),
       );
       await p.keyboard.press("Tab");

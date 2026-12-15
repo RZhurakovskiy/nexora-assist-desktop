@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { send, stop, useChat } from "./store";
+import { addFollowUp, send, stop, useChat } from "./store";
 
 test("ответ и остановка относятся только к исходному чату", async () => {
   const state = useChat.getState();
@@ -34,4 +34,30 @@ test("пакет обновлений сохраняет ключ и после�
     return { kind: "completed" };
   });
   expect(last().text).toBe("итог");
+});
+
+test("дополнения сохраняются при обновлении ответа и не стирают новый черновик", async () => {
+  const state = useChat.getState();
+  state.createThread();
+  const id = useChat.getState().active;
+  const current = () => useChat.getState().threads.find((t) => t.id === id)!;
+  const write = (draft: string) => state.update(id, (t) => ({ ...t, draft }));
+  write("Запрос");
+  await send(id, async (_, append) => {
+    const task = current().task!.id;
+    write("Уточнение");
+    addFollowUp(id, task, "Уточнение");
+    expect(current().draft).toBe("");
+    write("Новый черновик");
+    addFollowUp(id, task, "Ещё деталь");
+    append("Ответ", true);
+    return { kind: "completed" };
+  });
+  expect(current().draft).toBe("Новый черновик");
+  expect(current().messages.map((m) => m.text)).toEqual([
+    "Запрос",
+    "Уточнение",
+    "Ещё деталь",
+    "Ответ",
+  ]);
 });

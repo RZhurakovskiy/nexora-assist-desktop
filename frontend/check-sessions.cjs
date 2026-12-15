@@ -85,6 +85,16 @@ const assert = require("node:assert/strict");
                 limits: quota(id === "p" ? 15 : 78),
               };
             },
+            Mode: async (id, local, project) => ({
+              profileId: id,
+              project,
+              model: "test",
+              messages: [],
+            }),
+            ChangeOpenThread: async (owner, id, action, confirmed) => {
+              window.changed = { owner, id, action, confirmed };
+              return [id];
+            },
             Limits: async (id) => quota(id === "p" ? 30 : 90),
             Start: async (id, r) => {
               window.request = r;
@@ -158,6 +168,14 @@ const assert = require("node:assert/strict");
     await draft.fill("Ещё");
     await p.getByLabel("Дополнить текущую задачу").click();
     await p.waitForFunction(() => window.extra === "Ещё");
+    await p.locator(".user").getByText("Ещё").waitFor();
+    const mode = async (label) =>
+      p.locator(".mode-switch").getByText(label, { exact: true }).click();
+    await mode("Чат");
+    await draft.fill("План");
+    await p.locator(".background-answer").waitFor();
+    await mode("Codex");
+    await p.locator(".user").getByText("Ещё").waitFor();
     await reply("q", "delta", "Текст второго ответа");
     await reply("q", "completed");
     await second.getByText("10%").waitFor();
@@ -209,6 +227,33 @@ const assert = require("node:assert/strict");
     await reply("p", "completed");
     await p.getByText(/Время выполнения/).waitFor();
     await first.getByText("70%").waitFor();
+    await p.locator(".user").getByText("Ещё").waitFor();
+    await mode("Чат");
+    await p.waitForFunction(
+      () => document.querySelector("textarea").value === "План",
+    );
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.request.project === false);
+    await mode("Codex");
+    await reply("p", "delta", "Фоновый ответ");
+    await reply("p", "completed");
+    await p.locator(".background-answer").waitFor({ state: "hidden" });
+    await mode("Чат");
+    await p.getByText("Фоновый ответ", { exact: true }).waitFor();
+    await p.locator(".thread-menu").first().click();
+    await click("Удалить");
+    assert.equal(await p.evaluate(() => window.changed), undefined);
+    await click("Подтвердить удаление");
+    await p.waitForFunction(
+      () => window.changed?.action === "delete" && window.changed.confirmed,
+    );
+    await mode("Codex");
+    await p.locator(".thread-menu").first().click();
+    await click("В архив");
+    await p.waitForFunction(
+      () => window.changed?.action === "archive" && !window.changed.confirmed,
+    );
+
     await second.click();
     await p.getByText("Текст второго ответа").waitFor();
     for (const format of ["txt", "json"]) {
@@ -226,6 +271,27 @@ const assert = require("node:assert/strict");
       assert(data.text.includes("Текст второго ответа"));
       assert(!data.text.includes("Исправил цвет кнопки"));
     }
+    await draft.fill("Покажи список тем для изучения JavaScript");
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.request.text.startsWith("Покажи"));
+    await reply(
+      "q",
+      "delta",
+      Array.from({ length: 50 }, (_, i) => i + 1 + ". Тема занятия").join("\n"),
+    );
+    await reply("q", "completed");
+    const viewport = p.locator("main section").first();
+    await p.waitForFunction(
+      () => document.querySelector("main section").scrollHeight > 1100,
+    );
+    await viewport.evaluate((el) => (el.scrollTop = 0));
+    await click("К последним");
+    await p.locator(".jump-latest").waitFor({ state: "hidden" });
+    assert(
+      await viewport.evaluate(
+        (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 48,
+      ),
+    );
     await click("Выйти из профиля");
     await click("Войти через ChatGPT");
     await draft.waitFor();

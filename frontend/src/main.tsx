@@ -17,6 +17,7 @@ const levels: Record<string, string> = {
 import { Bubble, useReadingPosition } from "./Transcript";
 import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
+import { ThreadActions } from "./ThreadActions";
 import { History } from "./History";
 import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
@@ -46,7 +47,7 @@ import { Profiles } from "./Profiles";
 import { Network } from "./Network";
 import { SystemSettings } from "./SystemSettings";
 import { Welcome } from "./Welcome";
-import { send, stop, useChat } from "./store";
+import { addFollowUp, send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
 import { useTheme } from "./theme";
 import ribbon from "./ribbon.svg";
@@ -78,6 +79,10 @@ export function App({
     ? all.filter((t) => t.profileId === owner)
     : all;
   const busy = thread.task?.status === "running";
+  const running = threads.find((t) => t.task?.status === "running");
+  const deferred = useRef(new Map<string, number>());
+  const preview = deferred.current.has(owner);
+
   const [target, setTarget] = useState<{ url: string }>();
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
@@ -108,7 +113,8 @@ export function App({
         e.code === "KeyN" &&
         thread.model &&
         !pending &&
-        !toolsBusy
+        !toolsBusy &&
+        !preview
       ) {
         e.preventDefault();
         browse(false);
@@ -126,7 +132,7 @@ export function App({
       query.removeEventListener("change", resize);
       window.removeEventListener("keydown", key);
     };
-  }, [covered, thread.model, pending, toolsBusy, createThread]);
+  }, [covered, thread.model, pending, toolsBusy, createThread, preview]);
   const codex = forProfile(owner);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -164,23 +170,53 @@ export function App({
   }, [wanted, wantedPhase, pending, toolsBusy, covered]);
   const accounts = window.go?.codex?.Accounts;
   const previousModes = useRef(new Map<string, number>());
-  async function changeMode() {
-    if (!accounts || !remote || working || pending) return;
-    const project = remote.mode !== "project";
+  // Пока профиль отвечает, меняем только открытую беседу. Движок завершает исходную задачу в её режиме.
+  async function changeMode(commitPreview = false) {
+    if (!accounts || pending || toolsBusy) return;
+    const origin = deferred.current.get(owner);
+    if (origin !== undefined && !commitPreview) {
+      deferred.current.delete(owner);
+      select(origin);
+      browse(false);
+      return;
+    }
+    const project = commitPreview
+      ? remote.mode === "project"
+      : remote.mode !== "project";
     const mode = project ? "project" : "chat";
-    previousModes.current.set(owner + remote.mode, remote.id);
-    const other =
-      threads.find(
-        (t) =>
-          t.mode === mode && t.id === previousModes.current.get(owner + mode),
-      ) ?? threads.find((t) => t.model && t.mode === mode);
+    if (!commitPreview)
+      previousModes.current.set(owner + remote.mode, remote.id);
+    const other = commitPreview
+      ? remote
+      : (threads.find(
+          (t) =>
+            t.mode === mode && t.id === previousModes.current.get(owner + mode),
+        ) ?? threads.find((t) => t.model && t.mode === mode));
     const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
+    if (running) {
+      deferred.current.set(owner, running.id);
+      if (other) select(id);
+      else {
+        useChat.getState().connected(id, {
+          profileId: owner,
+          model: remote.model!,
+          models: remote.models,
+          project,
+          conversationId: "",
+          nextCursor: "",
+          messages: [],
+        });
+        update(id, (t) => ({ ...t, modePreview: true }));
+      }
+      browse(false);
+      return;
+    }
     setPending(true);
     try {
       const state = await accounts.Mode(owner, id, project);
       useChat.getState().connected(
         id,
-        other
+        other && !other.modePreview
           ? {
               ...state,
               messages: other.messages,
@@ -191,11 +227,16 @@ export function App({
       browse(false);
       warn("");
     } catch (e) {
+      if (origin !== undefined) select(origin);
       warn(codexError(e));
     } finally {
+      deferred.current.delete(owner);
       setPending(false);
     }
   }
+  useEffect(() => {
+    if (preview && !running && !pending && !toolsBusy) void changeMode(true);
+  }, [preview, running, pending, toolsBusy, owner]);
   async function preferences(model: string, effort: string, study: string) {
     if (pending || working) return;
     setPending(true);
@@ -211,8 +252,7 @@ export function App({
       setPending(false);
     }
   }
-  const working =
-    toolsBusy || threads.some((t) => t.model && t.task?.status === "running");
+  const working = toolsBusy || preview || !!running;
   async function addProfile() {
     if (!accounts || pending || toolsBusy) return;
     setPending(true);
@@ -272,7 +312,12 @@ export function App({
   }
   const { theme, choose } = useTheme(initialTheme);
   const input = useRef<HTMLTextAreaElement>(null);
-  const viewport = useReadingPosition(active, browsing, thread.messages, all);
+  const { viewport, away, jump } = useReadingPosition(
+    active,
+    browsing,
+    thread.messages,
+    all,
+  );
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
   const [steering, setSteering] = useState(false);
@@ -326,10 +371,7 @@ export function App({
     setSteering(true);
     try {
       await codex.Steer(thread.task.id, thread.draft);
-      update(active, (t) => ({
-        ...t,
-        draft: t.draft === thread.draft ? "" : t.draft,
-      }));
+      addFollowUp(active, thread.task.id, thread.draft);
       warn("");
     } catch (e) {
       warn(codexError(e));
@@ -397,7 +439,7 @@ export function App({
             )}
             <button
               className="new row"
-              disabled={pending || toolsBusy}
+              disabled={pending || toolsBusy || preview}
               onClick={() => {
                 browse(false);
                 createThread();
@@ -412,26 +454,34 @@ export function App({
               {threads
                 .filter((t) => t.model && t.mode === remote.mode)
                 .map((t) => (
-                  <button
-                    key={t.id}
-                    disabled={toolsBusy}
-                    className="row"
-                    aria-current={active === t.id}
-                    onClick={() => {
-                      browse(false);
-                      select(t.id);
-                      if (compact) collapse(true);
-                    }}
-                  >
-                    <MessageSquare />
-                    {t.unread && (
-                      <span className="unread" aria-label="Новый ответ" />
+                  <div className="thread-item" key={t.id}>
+                    <button
+                      disabled={toolsBusy || pending}
+                      className="row"
+                      aria-current={active === t.id}
+                      onClick={() => {
+                        browse(false);
+                        select(t.id);
+                        if (compact) collapse(true);
+                      }}
+                    >
+                      <MessageSquare />
+                      {t.unread && (
+                        <span className="unread" aria-label="Новый ответ" />
+                      )}
+                      <span className="truncate">
+                        {t.mode === "project" ? "Codex · " : "Чат · "}
+                        {t.messages[0]?.text || "Новый чат"}
+                      </span>
+                    </button>
+                    {accounts && t.messages.length > 0 && (
+                      <ThreadActions
+                        thread={t}
+                        disabled={pending || working}
+                        cover={cover}
+                      />
                     )}
-                    <span className="truncate">
-                      {t.mode === "project" ? "Codex · " : "Чат · "}
-                      {t.messages[0]?.text || "Новый чат"}
-                    </span>
-                  </button>
+                  </div>
                 ))}
             </nav>
             {codex && (
@@ -513,7 +563,7 @@ export function App({
             )}
             <History
               remote={remote}
-              disabled={pending}
+              disabled={pending || preview}
               working={working}
               cover={cover}
               onSelect={() => {
@@ -533,8 +583,10 @@ export function App({
                     Настройки
                   </Dialog.Title>
                   <Dialog.Description className="caption mt-1 mb-5">
-                    Выберите тему Nexora Assist
+                    Внешний вид и уведомления
                   </Dialog.Description>
+                  <SystemSettings />
+                  <h3 className="mt-4 mb-2 font-semibold">Тема</h3>
                   <div className="themes">
                     {(
                       [
@@ -585,7 +637,7 @@ export function App({
                     }
                     rename={() => setProfiles([...rawProfiles])}
                   />
-                  <SystemSettings />
+
                   <Network />
                   {remote && accounts && <Notes />}
                   <About />
@@ -632,7 +684,7 @@ export function App({
                     <button
                       key={mode}
                       aria-pressed={thread.mode === mode}
-                      disabled={pending || working}
+                      disabled={pending || toolsBusy}
                       onClick={() => {
                         if (mode !== thread.mode) void changeMode();
                       }}
@@ -677,41 +729,48 @@ export function App({
           />
           {!browsing && (
             <>
-              <section ref={viewport} className="flex-1 overflow-auto">
-                {thread.cursor && (
-                  <button
-                    className="row"
-                    disabled={working || pending}
-                    onClick={() => void account("older")}
-                  >
-                    Загрузить предыдущие сообщения
+              <div className="relative min-h-0 flex-1">
+                <section ref={viewport} className="h-full overflow-auto">
+                  {thread.cursor && (
+                    <button
+                      className="row"
+                      disabled={working || pending}
+                      onClick={() => void account("older")}
+                    >
+                      Загрузить предыдущие сообщения
+                    </button>
+                  )}
+                  {thread.messages.length === 0 ? (
+                    <Welcome project={thread.mode === "project"} />
+                  ) : (
+                    <div className="content space-y-6 py-6">
+                      {thread.messages.map((message) => {
+                        const reply = message.id === thread.task?.id + "-reply";
+                        return (
+                          <Bubble
+                            key={active + ":" + message.id}
+                            profile={owner}
+                            message={message}
+                            activity={reply ? thread.activity : undefined}
+                            approval={reply && !!thread.approval}
+                            streaming={
+                              reply &&
+                              (busy || thread.task?.status === "completed")
+                                ? busy
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+                {away && (
+                  <button className="jump-latest" onClick={jump}>
+                    <ArrowUp className="rotate-180" aria-hidden />К последним
                   </button>
                 )}
-                {thread.messages.length === 0 ? (
-                  <Welcome project={thread.mode === "project"} />
-                ) : (
-                  <div className="content space-y-6 py-6">
-                    {thread.messages.map((message) => {
-                      const reply = message.id === thread.task?.id + "-reply";
-                      return (
-                        <Bubble
-                          key={active + ":" + message.id}
-                          profile={owner}
-                          message={message}
-                          activity={reply ? thread.activity : undefined}
-                          approval={reply && !!thread.approval}
-                          streaming={
-                            reply &&
-                            (busy || thread.task?.status === "completed")
-                              ? busy
-                              : undefined
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+              </div>
               <footer className="content py-4">
                 {accounts && (thread.mode === "project" || thread.approval) && (
                   <ProjectTools
@@ -724,6 +783,23 @@ export function App({
                     disabled={pending || working}
                     lock={lockTools}
                   />
+                )}
+                {running && !busy && (
+                  <button
+                    className="background-answer"
+                    onClick={() => {
+                      if (preview) void changeMode();
+                      else select(running.id);
+                    }}
+                  >
+                    <span>
+                      {running.mode === "project" ? "Codex" : "Чат"} ·{" "}
+                      {running.approval
+                        ? "Ждёт разрешения"
+                        : "Ответ в процессе"}
+                    </span>
+                    <span>Вернуться к ответу ↑</span>
+                  </button>
                 )}
                 {warning && <p role="alert">{warning}</p>}
                 <Attachments
@@ -745,7 +821,11 @@ export function App({
                     }}
                     aria-label="Сообщение"
                     ref={input}
-                    placeholder="Напишите сообщение…"
+                    placeholder={
+                      running && !busy
+                        ? "Можно подготовить сообщение. Отправка после ответа…"
+                        : "Напишите сообщение…"
+                    }
                     rows={2}
                     maxLength={4000}
                     className="block w-full resize-none outline-none"

@@ -197,8 +197,17 @@ func TestOfflineProfileReopen(t *testing.T) {
 			if _, err = b.ChangeHistory(p.ID, threadID, "delete", false); err != ErrRequest {
 				t.Fatal("missing confirmation")
 			}
+			accounts := &Accounts{sessions: map[string]*Bridge{p.ID: b}}
+			if _, err = accounts.ChangeOpenThread(p.ID, 1, "delete", false); err != ErrRequest {
+				t.Fatal("missing confirmation")
+			}
 			for _, action := range []string{"archive", "unarchive", "delete"} {
-				if _, err = b.ChangeHistory(p.ID, threadID, action, action == "delete"); err != nil {
+				if action == "archive" {
+					_, err = accounts.ChangeOpenThread(p.ID, 1, action, false)
+				} else {
+					_, err = b.ChangeHistory(p.ID, threadID, action, action == "delete")
+				}
+				if err != nil {
 					t.Fatal(action, err)
 				}
 				if action != "delete" {

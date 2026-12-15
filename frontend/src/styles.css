@@ -1461,3 +1461,94 @@ footer.content {
   height: 17px;
   flex: none;
 }
+
+.jump-latest {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: 9px 16px;
+  font-size: var(--size-control);
+  box-shadow: 0 4px 16px var(--shadow);
+}
+.jump-latest:enabled:hover {
+  background: #5b2ab7;
+  color: white;
+}
+.jump-latest svg,
+.thread-menu svg {
+  width: 17px;
+  height: 17px;
+}
+.thread-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.thread-item .row {
+  flex: 1;
+  min-width: 0;
+}
+.thread-menu {
+  flex: none;
+  color: var(--muted);
+}
+.modal.thread-actions {
+  max-width: min(410px, 94vw);
+}
+.thread-actions .danger {
+  color: var(--warning);
+}
+.background-answer,
+.emoji-switch {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--active);
+  color: var(--text);
+  font-size: var(--size-control);
+}
+.background-answer {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.background-answer span:last-child {
+  color: var(--accent);
+}
+.emoji-switch {
+  cursor: pointer;
+}
+.system-settings .emoji-switch input {
+  appearance: none;
+  flex: none;
+  width: 38px;
+  height: 22px;
+  border-radius: 12px;
+  background: var(--muted);
+  padding: 3px;
+  cursor: pointer;
+}
+.emoji-switch input:before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  background: var(--bg);
+  border-radius: 50%;
+}
+.emoji-switch input:checked {
+  background: var(--primary);
+}
+.emoji-switch input:checked:before {
+  background: white;
+  transform: translateX(16px);
+}

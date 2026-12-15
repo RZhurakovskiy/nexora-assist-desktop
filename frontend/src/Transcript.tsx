@@ -200,10 +200,12 @@ export function useReadingPosition(
   threads: Thread[],
 ) {
   const viewport = useRef<HTMLElement>(null);
+  const [away, setAway] = useState(false);
   const automatic = useRef<number | null>(null);
   function follow(el: HTMLElement) {
     el.scrollTop = el.scrollHeight;
     automatic.current = el.scrollTop;
+    setAway(false);
   }
   const positions = useRef(
     new Map<number, { top: number; key?: string; offset?: number }>(),
@@ -234,13 +236,19 @@ export function useReadingPosition(
         el.scrollTop +=
           anchor.getBoundingClientRect().top - (saved.offset ?? 0);
     }
+    function check() {
+      if (el) setAway(el.scrollHeight - el.scrollTop - el.clientHeight >= 48);
+    }
+    check();
     const observer = new ResizeObserver(() => {
       if (!positions.current.has(id)) follow(el);
+      else check();
     });
     observer.observe(el);
     if (el.lastElementChild) observer.observe(el.lastElementChild);
     function record() {
       if (!el) return;
+      check();
       if (el.scrollTop === automatic.current) return;
       automatic.current = null;
       if (el.scrollHeight - el.scrollTop - el.clientHeight < 48)
@@ -280,5 +288,12 @@ export function useReadingPosition(
     }
     if (!positions.current.has(id)) follow(el);
   }, [messages, id, browsing]);
-  return viewport;
+  return {
+    viewport,
+    away,
+    jump: () => {
+      positions.current.delete(id);
+      if (viewport.current) follow(viewport.current);
+    },
+  };
 }

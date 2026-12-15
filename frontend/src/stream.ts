@@ -118,6 +118,12 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          ChangeOpenThread(
+            owner: string,
+            id: number,
+            action: "archive" | "delete",
+            confirmed: boolean,
+          ): Promise<number[]>;
           Project(
             owner: string,
             action: string,
