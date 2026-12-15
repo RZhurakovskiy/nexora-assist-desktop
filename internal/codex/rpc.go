@@ -48,6 +48,7 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
+	onLimits        func(Limits)
 	acceptApprovals atomic.Bool
 	requests        chan envelope
 	p               *process
@@ -120,6 +121,10 @@ func (c *Client) read() {
 				}
 				continue
 			}
+			if msg.Method == "account/rateLimits/updated" {
+				c.updateLimits(msg.Params)
+				continue
+			}
 			select {
 			case c.events <- notification{msg.Method, msg.Params}:
 			default:
@@ -176,5 +181,23 @@ func (c *Client) call(ctx context.Context, method string, arg params, out any) e
 			return ErrRequest
 		}
 		return nil
+	}
+}
+
+// Обновления лимитов приходят и между ответами, без идентификатора беседы.
+func (c *Client) updateLimits(raw json.RawMessage) {
+	var p struct{ RateLimits Limits }
+	if json.Unmarshal(raw, &p) != nil {
+		return
+	}
+	l := p.RateLimits
+	if (l.LimitID != "" && l.LimitID != "codex") || (l.Primary == nil && l.Secondary == nil) {
+		return
+	}
+	c.mu.Lock()
+	notify := c.onLimits
+	c.mu.Unlock()
+	if notify != nil {
+		notify(l)
 	}
 }

@@ -77,3 +77,12 @@ func TestApprovalInterrupt(t *testing.T) {
 		t.Fatal("отмена оставила разрешение")
 	}
 }
+
+func TestFullAccessOnlyForExplicitProjectTurn(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		p := projectOptions{enabled: project, fullAccess: true}.turnParams("test", nil)
+		if (p["approvalPolicy"] == "never") != project || (p["sandboxPolicy"].(params)["type"] == "dangerFullAccess") != project {
+			t.Fatal(p)
+		}
+	}
+}

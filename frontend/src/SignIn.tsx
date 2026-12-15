@@ -1,59 +1,26 @@
 import { Profiles } from "./Profiles";
-import { useEffect, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
-import { forProfile, type Connection, type Profile } from "./stream";
+import { ArrowUpRight, RotateCw } from "lucide-react";
+import { forProfile, type Profile } from "./stream";
+import { connectProfile, useSessions } from "./sessions";
 import ribbon from "./ribbon.svg";
-
-type Props = {
-  owner: string;
-  profiles: Profile[];
-  active: number;
-  restore: boolean;
-  switchProfile: (id: string) => void;
-  connected: (session: Connection) => void;
-};
 
 export function SignIn({
   owner,
   profiles,
-  active,
-  restore,
   switchProfile,
-  connected,
-}: Props) {
-  const [phase, setPhase] = useState<"checking" | "ready" | "login">(
-    restore ? "checking" : "ready",
-  );
-  const [error, setError] = useState("");
+  wanted,
+}: {
+  owner: string;
+  profiles: Profile[];
+  switchProfile: (id: string) => void;
+  wanted: string;
+}) {
+  const session = useSessions((s) => s[owner]);
   const api = forProfile(owner);
-  const busy = phase !== "ready";
-
-  async function connect(login: boolean) {
-    if (!api) return;
-    setError("");
-    setPhase(login ? "login" : "checking");
-    try {
-      connected(await api.Connect(active, login));
-    } catch (e) {
-      const reason = e instanceof Error ? e.message : e;
-      if (
-        reason !== "context canceled" &&
-        (login || reason !== "Необходимо войти в профиль.")
-      ) {
-        setError(
-          login
-            ? "Не удалось войти. Попробуйте ещё раз."
-            : "Не удалось восстановить сеанс. Войдите снова.",
-        );
-      }
-      setPhase("ready");
-    }
-  }
-
-  useEffect(() => {
-    if (restore && api) void connect(false);
-  }, []);
-
+  const phase = session?.phase;
+  const login = phase === "login";
+  const retry = phase === "error";
+  const Icon = login ? ArrowUpRight : RotateCw;
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
       <section className="flex w-full max-w-xs flex-col items-center text-center">
@@ -64,45 +31,45 @@ export function SignIn({
         <p className="caption mt-2 mb-6" role="status">
           {!api
             ? "Не удалось подключиться. Перезапустите приложение."
-            : phase === "checking"
-              ? "Восстанавливаем сеанс…"
-              : phase === "login"
-                ? "Завершите вход в браузере."
-                : "Войдите, чтобы начать общение или продолжить свои беседы."}
+            : phase === "authorizing"
+              ? "Завершите вход в браузере."
+              : login
+                ? "Войдите, чтобы продолжить свои беседы."
+                : retry
+                  ? "Не удалось подключить профиль."
+                  : "Подключаем профили…"}
         </p>
         {profiles.length > 1 && (
           <Profiles
             profiles={profiles}
             owner={owner}
-            disabled={busy}
+            disabled={phase === "authorizing"}
             onChange={switchProfile}
+            wanted={wanted}
           />
         )}
+        {session?.error && (
+          <p role="alert" className="caption mb-3">
+            {session.error}
+          </p>
+        )}
         {api &&
-          (busy ? (
+          (login || retry ? (
             <button
-              className="row justify-center"
-              onClick={() =>
-                void api
-                  .Cancel("")
-                  .catch(() => setError("Не удалось отменить вход."))
-              }
+              className="row new justify-center"
+              onClick={() => void connectProfile(owner, login)}
             >
-              Отменить
+              {login ? "Войти через ChatGPT" : "Повторить подключение"}
+              <Icon />
             </button>
           ) : (
             <button
-              className="row new justify-center"
-              onClick={() => void connect(true)}
+              className="row justify-center"
+              onClick={() => void api.Cancel("")}
             >
-              Войти через ChatGPT <ArrowUpRight />
+              Отменить
             </button>
           ))}
-        {error && (
-          <p className="caption mt-3" role="alert">
-            {error}
-          </p>
-        )}
       </section>
     </main>
   );

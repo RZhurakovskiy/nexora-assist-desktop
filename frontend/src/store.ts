@@ -6,6 +6,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  fullAccess?: boolean;
   folder?: string;
   skills?: string[];
   skill?: string;
@@ -43,7 +44,7 @@ type State = {
   select: (id: number) => void;
   switchMode: (mode: Mode) => void;
   createThread: () => void;
-  connected: (id: number, session: Connection) => void;
+  connected: (id: number, session: Connection, background?: boolean) => void;
   logout: () => void;
   remove: (ids: number[]) => void;
   update: (id: number, mutate: (thread: Thread) => Thread) => void;
@@ -79,7 +80,7 @@ export const useChat = create<State>((set, get) => ({
       });
     }
   },
-  connected: (id, session) =>
+  connected: (id, session, background = false) =>
     set(({ threads }) => {
       const previous = threads.find((t) => t.id === id);
       const next: Thread = {
@@ -96,7 +97,7 @@ export const useChat = create<State>((set, get) => ({
         draft: previous?.draft ?? "",
       };
       return {
-        active: id,
+        ...(background ? {} : { active: id }),
         threads: [next, ...threads.filter((t) => t.id !== id)],
       };
     }),
@@ -187,6 +188,7 @@ export async function send(id: number, source: Source, launch = false) {
     text,
     attachments: [],
   };
+  const since = Date.now();
   const answer: Message = {
     id: task.id + "-reply",
     role: "assistant",
@@ -200,7 +202,7 @@ export async function send(id: number, source: Source, launch = false) {
     images: launch ? item.images : undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
-    activity: { since: Date.now(), label: "Готовлю ответ" },
+    activity: { since, label: "Готовлю ответ" },
     messages: [...start, answer],
   }));
   let shown = "";
@@ -216,6 +218,7 @@ export async function send(id: number, source: Source, launch = false) {
         taskId: task.id,
         text,
         skill: launch ? undefined : t.skill,
+        fullAccess: t.mode === "project" && !!t.fullAccess,
         project: t.mode === "project",
         model: t.model,
         effort: t.effort,
@@ -256,6 +259,7 @@ export async function send(id: number, source: Source, launch = false) {
       },
     };
   }
+  answer.duration = Math.max(1, Math.ceil((Date.now() - since) / 1000));
   clearTimeout(frame);
   requests.delete(id);
   const url = launch ? localPreview(shown) : undefined;
@@ -287,4 +291,19 @@ export async function send(id: number, source: Source, launch = false) {
     task: { ...task, status, error: status === "failed" ? error : undefined },
     messages: messages(),
   }));
+}
+
+// Резервируем разные номера до запуска параллельных подключений.
+export function reserveProfiles(ids: string[]) {
+  useChat.setState(({ threads }) => {
+    let id = Math.max(...threads.map((t) => t.id));
+    return {
+      threads: [
+        ...threads,
+        ...ids
+          .filter((owner) => !threads.some((t) => t.profileId === owner))
+          .map((profileId) => ({ ...empty(++id), profileId })),
+      ],
+    };
+  });
 }

@@ -1,3 +1,4 @@
+import { profileName } from "./Appearance";
 import { Picker } from "./Picker";
 import { CircleUserRound } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
@@ -139,13 +140,13 @@ export function History({
     >
       <Dialog.Trigger className="row" disabled={disabled}>
         <HistoryIcon />
-        История
+        История и архив
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="scrim fixed inset-0" />
         <Dialog.Content className="modal history">
           <Dialog.Title className="text-xl font-semibold">
-            Общая история
+            {archive ? "Архив бесед" : "Общая история"}
           </Dialog.Title>
           <Dialog.Description className="caption">
             Выберите профиль и беседу для просмотра
@@ -165,14 +166,17 @@ export function History({
                 icon={CircleUserRound}
                 disabled={busy}
                 value={profile}
-                onChange={(id) => void run(() => load(id, false))}
+                onChange={(id) => void run(() => load(id, archive))}
                 options={[
                   { value: remote.profileId, label: "Текущий профиль" },
                   ...sources
                     .filter((p) => p.id !== remote.profileId)
-                    .map((p, i) => ({
+                    .map((p) => ({
                       value: p.id,
-                      label: p.name || "Профиль " + (i + 1),
+                      label: profileName(
+                        p,
+                        sources.findIndex((item) => item.id === p.id),
+                      ),
                     })),
                 ]}
               />

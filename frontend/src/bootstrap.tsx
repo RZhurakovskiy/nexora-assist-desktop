@@ -1,3 +1,4 @@
+import { restoreProfiles, signedOut, watchLimits } from "./sessions";
 import { loadDisplay } from "./display";
 import { createRoot } from "react-dom/client";
 import { App } from "./main";
@@ -13,14 +14,23 @@ async function mount() {
   ]);
   loadDisplay(appearance);
   const state = useChat.getState();
-  const owner = profileId || profiles[0]?.id;
+  const owner =
+    profiles.find((p) => p.id === profileId)?.id ||
+    profiles[0]?.id ||
+    profileId;
   if (owner) state.update(state.active, (t) => ({ ...t, profileId: owner }));
+  const off = watchLimits();
+  if (import.meta.hot) import.meta.hot.dispose(() => off?.());
+  if (owner) {
+    if (profileId || profiles.length > 1)
+      void restoreProfiles([
+        owner,
+        ...profiles.map((p) => p.id).filter((id) => id !== owner),
+      ]);
+    else signedOut(owner);
+  }
   createRoot(document.getElementById("root")!).render(
-    <App
-      restore={!!profileId || profiles.length > 1}
-      profiles={profiles}
-      initialTheme={appearance?.theme ?? "system"}
-    />,
+    <App profiles={profiles} initialTheme={appearance?.theme ?? "system"} />,
   );
 }
 

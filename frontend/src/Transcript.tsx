@@ -1,6 +1,7 @@
 import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
 import { memo, useLayoutEffect, useRef, useState } from "react";
+import { Action } from "./Action";
 import { Activity } from "./Activity";
 import { ChevronDown, ListChecks, Terminal } from "lucide-react";
 import { Attachments } from "./Images";
@@ -154,24 +155,6 @@ export const Bubble = memo(function Bubble({
       )}
       <Attachments images={message.images} />
       <div className="min-w-0 flex-1">
-        {!!message.actions?.length ? (
-          <details className="actions">
-            <summary>
-              {activity && <Activity {...activity} approval={!!approval} />}
-              <ActionSummary actions={message.actions} />
-            </summary>
-            {message.actions.map((a, i) => (
-              <pre
-                className="max-h-72 overflow-auto whitespace-pre-wrap"
-                key={i}
-              >
-                {a}
-              </pre>
-            ))}
-          </details>
-        ) : activity ? (
-          <Activity {...activity} approval={!!approval} />
-        ) : null}
         {message.role === "user" ? (
           <p className="whitespace-pre-wrap wrap-anywhere">
             {hide ? withoutEmoji(message.text) : message.text}
@@ -184,6 +167,26 @@ export const Bubble = memo(function Bubble({
           />
         ) : (
           <Body text={message.text} profile={profile} />
+        )}
+        {!!message.actions?.length ? (
+          <details className="actions">
+            <summary>
+              {activity && <Activity {...activity} approval={!!approval} />}
+              <ActionSummary actions={message.actions} />
+            </summary>
+            {message.actions.map((a, i) => (
+              <Action key={i} text={a} />
+            ))}
+          </details>
+        ) : activity ? (
+          <Activity {...activity} approval={!!approval} />
+        ) : null}
+        {message.duration && (
+          <small className="caption block mt-2">
+            Время выполнения · {Math.floor(message.duration / 60) || ""}
+            {message.duration >= 60 ? " мин " : ""}
+            {message.duration % 60} сек
+          </small>
         )}
       </div>
     </div>

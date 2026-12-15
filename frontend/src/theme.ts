@@ -1,9 +1,16 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from "react";
 
-export type Theme = "system" | "dark" | "light";
+export type Theme =
+  "system" | "dark" | "light" | "graphite" | "midnight" | "oled";
 
 export function preference(value: string | null): Theme {
-  return value === "dark" || value === "light" ? value : "system";
+  return value === "dark" ||
+    value === "light" ||
+    value === "graphite" ||
+    value === "midnight" ||
+    value === "oled"
+    ? value
+    : "system";
 }
 
 export function isLight(theme: Theme, systemDark: boolean) {
@@ -30,6 +37,7 @@ export function useTheme(initial: string) {
     setTheme(value);
   }
   useLayoutEffect(() => {
+    document.documentElement.dataset.variant = theme;
     document.documentElement.dataset.palette = isLight(theme, dark)
       ? "light"
       : "dark";

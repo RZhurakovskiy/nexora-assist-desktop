@@ -103,10 +103,29 @@ func TestCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	limits, err := c.Limits(ctx)
-	if err != nil || limits.Primary == nil || limits.Primary.UsedPercent != 35 {
+	if err != nil || limits.Primary == nil || limits.Primary.UsedPercent == nil || *limits.Primary.UsedPercent != 35 {
 		t.Fatal(err)
 	}
 	if err = c.Logout(ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRollingLimits(t *testing.T) {
+	var got []Limits
+	c := Client{onLimits: func(l Limits) { got = append(got, l) }}
+	for _, data := range []string{
+		`{"rateLimits":{"limitId":"other","primary":{"usedPercent":70}}}`,
+		`{"rateLimits":{}}`,
+		`{"rateLimits":{"limitId":"codex","secondary":{"usedPercent":0,"windowDurationMins":10080,"resetsAt":1234}}}`,
+	} {
+		c.updateLimits(json.RawMessage(data))
+	}
+	if len(got) != 1 || got[0].Primary != nil || got[0].Secondary == nil {
+		t.Fatal(got)
+	}
+	w := got[0].Secondary
+	if w.Minutes != 10080 || w.ResetsAt != 1234 || w.UsedPercent == nil || *w.UsedPercent != 0 {
+		t.Fatal(w)
 	}
 }

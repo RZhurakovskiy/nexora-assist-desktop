@@ -221,3 +221,18 @@ func (a *Accounts) HasActiveTask() bool {
 	}
 	return false
 }
+
+// Limits не занимает слот текущего запроса и не меняет выбранную беседу.
+func (a *Accounts) Limits(owner string) (Limits, error) {
+	b, err := a.session(owner)
+	if err != nil {
+		return Limits{}, err
+	}
+	b.historyMu.Lock()
+	c := b.reader
+	b.historyMu.Unlock()
+	if c == nil {
+		return Limits{}, ErrDisconnected
+	}
+	return c.Limits(b.life)
+}

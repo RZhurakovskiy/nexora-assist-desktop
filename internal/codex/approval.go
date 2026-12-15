@@ -93,6 +93,7 @@ func actionText(i Item) string {
 }
 
 type projectOptions struct {
+	fullAccess       bool
 	enabled          bool
 	dir, skill, path string
 }
@@ -102,6 +103,10 @@ func (o projectOptions) turnParams(id string, parts []params) params {
 		parts = append(parts, params{"type": "skill", "name": o.skill, "path": o.path})
 	}
 	p := params{"threadId": id, "input": parts, "approvalPolicy": "on-request", "sandboxPolicy": params{"type": "workspaceWrite", "writableRoots": []string{}, "networkAccess": false, "excludeTmpdirEnvVar": true, "excludeSlashTmp": true}}
+	if o.enabled && o.fullAccess {
+		p["approvalPolicy"] = "never"
+		p["sandboxPolicy"] = params{"type": "dangerFullAccess"}
+	}
 	if o.dir != "" {
 		p["cwd"] = sandboxPath(o.dir)
 	}

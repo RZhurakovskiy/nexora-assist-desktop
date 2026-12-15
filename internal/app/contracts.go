@@ -46,17 +46,30 @@ type ChatError struct {
 }
 
 type Request struct {
-	Skill    string   `json:"skill,omitempty"`
-	Project  bool     `json:"project,omitempty"`
-	Model    string   `json:"model,omitempty"`
-	Effort   string   `json:"effort,omitempty"`
-	Images   []string `json:"images,omitempty"`
-	ThreadID int      `json:"threadId"`
-	TaskID   string   `json:"taskId"`
-	Text     string   `json:"text"`
+	FullAccess bool     `json:"fullAccess,omitempty"`
+	Skill      string   `json:"skill,omitempty"`
+	Project    bool     `json:"project,omitempty"`
+	Model      string   `json:"model,omitempty"`
+	Effort     string   `json:"effort,omitempty"`
+	Images     []string `json:"images,omitempty"`
+	ThreadID   int      `json:"threadId"`
+	TaskID     string   `json:"taskId"`
+	Text       string   `json:"text"`
+}
+
+type RateWindow struct {
+	UsedPercent *float64 `json:"usedPercent"`
+	ResetsAt    int64    `json:"resetsAt,omitempty"`
+	Minutes     int64    `json:"windowDurationMins,omitempty"`
+}
+type Limits struct {
+	LimitID   string      `json:"limitId,omitempty"`
+	Primary   *RateWindow `json:"primary,omitempty"`
+	Secondary *RateWindow `json:"secondary,omitempty"`
 }
 
 type Event struct {
+	Limits         *Limits    `json:"limits,omitempty"`
 	ProfileID      string     `json:"profileId,omitempty"`
 	ConversationID string     `json:"conversationId,omitempty"`
 	TurnID         string     `json:"turnId,omitempty"`

@@ -1,5 +1,5 @@
 import * as Select from "@radix-ui/react-select";
-import { Check, ChevronDown, ChevronUp, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, type LucideIcon } from "lucide-react";
 
 type Props = {
   label: string;
@@ -47,9 +47,6 @@ export function Picker({
           collisionPadding={10}
           className="picker-menu"
         >
-          <Select.ScrollUpButton>
-            <ChevronUp />
-          </Select.ScrollUpButton>
           <Select.Viewport>
             <Select.Group>
               <Select.Label className="picker-title">{label}</Select.Label>
@@ -67,9 +64,6 @@ export function Picker({
               ))}
             </Select.Group>
           </Select.Viewport>
-          <Select.ScrollDownButton>
-            <ChevronDown />
-          </Select.ScrollDownButton>
         </Select.Content>
       </Select.Portal>
     </Select.Root>

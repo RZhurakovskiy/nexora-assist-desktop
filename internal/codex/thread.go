@@ -247,7 +247,13 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 					completed[p.Item.ID] = true
 				}
 				delete(running, p.Item.ID)
-				if text := actionText(p.Item); text != "" {
+				if p.Item.Type == "fileChange" {
+					for _, change := range p.Item.Changes {
+						one := p.Item
+						one.Changes = []struct{ Path, Diff string }{change}
+						emit(Update{"action", actionText(one)})
+					}
+				} else if text := actionText(p.Item); text != "" {
 					emit(Update{"action", text})
 				}
 				next := "Готовлю ответ"

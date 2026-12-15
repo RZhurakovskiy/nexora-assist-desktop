@@ -1,20 +1,46 @@
+import { useSessions, refresh } from "./sessions";
+import { useWindowVisible } from "./visibility";
+import { Meters, outdated } from "./Quota";
 import { Check } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState, useEffect } from "react";
 import { useChat } from "./store";
 import type { Profile } from "./stream";
 
 export function Profiles({
   profiles,
+  wanted,
   owner,
   disabled,
   onChange,
 }: {
   profiles: Profile[];
+  wanted: string;
   owner: string;
   disabled: boolean;
   onChange: (id: string) => void;
 }) {
   const all = useChat((s) => s.threads);
+  const sessions = useSessions();
+  const visible = useWindowVisible();
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!visible) return;
+    function update() {
+      const time = Date.now();
+      tick(time);
+      for (const [id, s] of Object.entries(useSessions.getState())) {
+        if (
+          s.phase === "ready" &&
+          s.quota &&
+          Object.values(s.quota).some((w) => !w.stale && outdated(w, time))
+        )
+          void refresh(id);
+      }
+    }
+    update();
+    const timer = setInterval(update, 60000);
+    return () => clearInterval(timer);
+  }, [visible]);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     list.current
@@ -25,7 +51,20 @@ export function Profiles({
     <div ref={list} role="group" aria-label="Профили" className="profile-cards">
       {profiles.map(({ id, name }, i) => {
         const items = all.filter((t) => t.profileId === id && !t.archived);
+        const session = sessions[id];
+        const phase = session?.phase;
         const status = [
+          phase === "connecting" || phase === "queued"
+            ? id === wanted
+              ? "Открываем…"
+              : "Подключение…"
+            : phase === "authorizing"
+              ? "Вход…"
+              : phase === "login"
+                ? "Войти"
+                : phase === "error"
+                  ? "Повторить подключение"
+                  : "",
           items.some((t) => t.approval)
             ? "Запрос доступа"
             : items.some((t) => t.task?.status === "running")
@@ -35,29 +74,30 @@ export function Profiles({
         ]
           .filter(Boolean)
           .join(" · ");
-        const [user, ...domain] = name.split("@");
+
         return (
           <button
             key={id}
             type="button"
             disabled={disabled}
-            title={name}
+            title={session?.error ? name + " · " + session.error : name}
+            data-wanted={wanted === id}
             aria-pressed={owner === id}
             onClick={() => onChange(id)}
           >
-            <span aria-hidden className="profile-number">
-              {i + 1}
+            <span className="profile-heading">
+              <span aria-hidden className="profile-number">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{name}</span>
+                {status && (
+                  <span className="profile-status block">{status}</span>
+                )}
+              </span>
+              {owner === id && <Check aria-hidden />}
             </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{user || "Профиль"}</span>
-              {domain.length > 0 && (
-                <span className="profile-domain block truncate">
-                  @{domain.join("@")}
-                </span>
-              )}
-              {status && <span className="profile-status block">{status}</span>}
-            </span>
-            {owner === id && <Check aria-hidden />}
+            {phase === "ready" && <Meters quota={session.quota} now={now} />}
           </button>
         );
       })}

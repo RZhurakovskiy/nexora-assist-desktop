@@ -72,10 +72,12 @@ export function ProjectTools({
       {approval && (
         <div className="permission" role="alert">
           <strong>Разрешить действие один раз?</strong>
-          <pre className="whitespace-pre-wrap wrap-anywhere">
-            {approval.label}
-          </pre>
-          <p>{approval.reason}</p>
+          <div className="permission-text">
+            <pre className="whitespace-pre-wrap wrap-anywhere">
+              {approval.label}
+            </pre>
+            <p>{approval.reason}</p>
+          </div>
           <div className="options">
             <button disabled={loading} onClick={() => void decide(false)}>
               Отклонить
@@ -98,6 +100,47 @@ export function ProjectTools({
           aria-label="Инструменты проекта"
           disabled={disabled || loading}
         >
+          {thread.fullAccess ? (
+            <button
+              className="access"
+              aria-pressed="true"
+              title="Вернуть подтверждения"
+              onClick={() => update(id, (t) => ({ ...t, fullAccess: false }))}
+            >
+              Полный доступ
+            </button>
+          ) : (
+            <Dialog.Root>
+              <Dialog.Trigger className="access" title="Настроить доступ Codex">
+                С подтверждением
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Overlay className="scrim fixed inset-0" />
+                <Dialog.Content className="modal">
+                  <Dialog.Title className="text-xl font-semibold">
+                    Дать полный доступ к ПК?
+                  </Dialog.Title>
+                  <Dialog.Description className="my-4">
+                    В этой беседе Codex сможет выполнять команды, менять и
+                    удалять файлы вне проекта и обращаться к сети без
+                    подтверждения. Режим отключится при перезапуске приложения.
+                    Вы можете вернуть подтверждения между запросами.
+                  </Dialog.Description>
+                  <div className="options">
+                    <Dialog.Close>Отмена</Dialog.Close>
+                    <Dialog.Close
+                      disabled={disabled || loading}
+                      onClick={() =>
+                        update(id, (t) => ({ ...t, fullAccess: true }))
+                      }
+                    >
+                      Дать полный доступ
+                    </Dialog.Close>
+                  </div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
+          )}
           <button
             title={thread.folder}
             className="project-folder"

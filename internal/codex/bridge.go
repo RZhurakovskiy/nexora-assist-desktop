@@ -114,6 +114,14 @@ func (b *Bridge) Cancel(task string) {
 }
 func (b *Bridge) attach(c *Client) {
 	b.client = c
+	owner, emit := b.profile.ID, b.emit
+	c.mu.Lock()
+	c.onLimits = func(l Limits) {
+		if emit != nil {
+			emit(app.Event{ProfileID: owner, Kind: "limits", Limits: &l})
+		}
+	}
+	c.mu.Unlock()
 	b.mu.Lock()
 	b.screenshotDir = b.cfg.Directory
 	if b.profile.ProjectMode {
@@ -330,7 +338,7 @@ func validImages(images []string) bool {
 	return true
 }
 func (b *Bridge) Start(req app.Request) error {
-	if !validImages(req.Images) {
+	if (req.FullAccess && !req.Project) || !validImages(req.Images) {
 		return ErrRequest
 	}
 	if req.TaskID == "" || req.ThreadID < 1 || strings.TrimSpace(req.Text) == "" || len([]rune(req.Text)) > 4000 {
@@ -411,7 +419,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
 	c.acceptApprovals.Store(true)
 	defer c.acceptApprovals.Store(false)
-	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
+	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
 	if err == nil {
 		turn := e.TurnID
 		b.mu.Lock()

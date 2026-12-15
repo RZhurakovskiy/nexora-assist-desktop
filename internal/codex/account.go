@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/url"
 	"time"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 )
 
 var ErrOwner = errors.New("Аккаунт не совпадает с владельцем профиля.")
@@ -24,14 +26,7 @@ type Model struct {
 	IsDefault bool   `json:"isDefault"`
 	Hidden    bool   `json:"hidden"`
 }
-type Window struct {
-	UsedPercent float64 `json:"usedPercent"`
-	ResetsAt    int64   `json:"resetsAt"`
-}
-type Limits struct {
-	Primary   *Window `json:"primary"`
-	Secondary *Window `json:"secondary"`
-}
+type Limits = app.Limits
 
 func Dial(ctx context.Context, cfg Config) (*Client, error) {
 	c, err := connect(cfg)
@@ -160,6 +155,8 @@ func (c *Client) Limits(ctx context.Context) (Limits, error) {
 		RateLimits          Limits
 		RateLimitsByLimitID map[string]Limits
 	}
+	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	defer cancel()
 	err := c.call(ctx, "account/rateLimits/read", params{}, &r)
 	if limit, ok := r.RateLimitsByLimitID["codex"]; ok {
 		return limit, err

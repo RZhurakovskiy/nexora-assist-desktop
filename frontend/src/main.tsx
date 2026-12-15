@@ -1,12 +1,13 @@
+import {
+  Appearance,
+  About,
+  ProfileName,
+  usePanel,
+  profileName,
+} from "./Appearance";
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
-import {
-  Cpu,
-  Brain,
-  GraduationCap,
-  CornerDownLeft,
-  SquareTerminal,
-} from "lucide-react";
+import { Cpu, Brain, GraduationCap, SquareTerminal } from "lucide-react";
 const levels: Record<string, string> = {
   none: "Без рассуждения",
   minimal: "Минимальный",
@@ -44,6 +45,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { connectProfile, ready, signedOut, useSessions } from "./sessions";
 import { Profiles } from "./Profiles";
 import { Network } from "./Network";
 import { SystemSettings } from "./SystemSettings";
@@ -54,15 +56,18 @@ import { useTheme } from "./theme";
 import ribbon from "./ribbon.svg";
 
 export function App({
-  restore,
   initialTheme,
   profiles: initialProfiles,
 }: {
-  restore: boolean;
   initialTheme: string;
   profiles: Profile[];
 }) {
-  const [profiles, setProfiles] = useState(initialProfiles);
+  const panel = usePanel();
+  const [rawProfiles, setProfiles] = useState(initialProfiles);
+  const profiles = rawProfiles.map((p, i) => ({
+    ...p,
+    name: profileName(p, i),
+  }));
   const [adding, setAdding] = useState(false);
   const {
     active,
@@ -130,13 +135,31 @@ export function App({
   const codex = forProfile(owner);
 
   const [notice, setNotice] = useState("");
-  const [limits, setLimits] = useState<Record<string, number | undefined>>({});
-  const limit = limits[owner];
-  function setLimit(value?: number) {
-    setLimits((current) => ({ ...current, [owner]: value }));
-  }
   const remote = thread;
-  const signedOut = useRef(new Set<string>());
+  const [wanted, want] = useState("");
+  const wantedPhase = useSessions((state) => state[wanted]?.phase);
+  function activate(id: string) {
+    want("");
+    browse(false);
+    setNotice("");
+    warn("");
+    switchProfile(id);
+    if (compact) collapse(true);
+  }
+  function pickProfile(id: string) {
+    const phase = useSessions.getState()[id]?.phase;
+    if (phase === "ready" || phase === "login") {
+      activate(id);
+      return;
+    }
+    want(id);
+    void connectProfile(id);
+  }
+  useEffect(() => {
+    if (!wanted || pending || toolsBusy || covered) return;
+    if (wantedPhase === "ready") activate(wanted);
+    else if (wantedPhase === "error" || wantedPhase === "login") want("");
+  }, [wanted, wantedPhase, pending, toolsBusy, covered]);
   const accounts = window.go?.codex?.Accounts;
   const previousModes = useRef(new Map<string, number>());
   async function changeMode() {
@@ -193,6 +216,7 @@ export function App({
   async function addProfile() {
     if (!accounts || pending || toolsBusy) return;
     setPending(true);
+    want("");
     setAdding(true);
     setNotice("");
     try {
@@ -201,10 +225,7 @@ export function App({
       setProfiles(await accounts.List());
       switchProfile(session.profileId);
       useChat.getState().connected(id, session);
-      setLimits((current) => ({
-        ...current,
-        [session.profileId]: session.limits?.primary?.usedPercent,
-      }));
+      ready(session);
       browse(false);
       warn("");
       if (compact) collapse(true);
@@ -222,9 +243,9 @@ export function App({
     try {
       if (action === "logout") {
         await codex.Logout();
-        signedOut.current.add(owner);
+        want("");
+        signedOut(owner);
         useChat.getState().logout();
-        setLimit(undefined);
       } else if (action === "older") {
         const page = await codex.Older(active, thread.cursor!);
         update(active, (t) => ({
@@ -236,7 +257,7 @@ export function App({
         const id = active;
         const session = await codex.Connect(id, true);
         useChat.getState().connected(id, session);
-        setLimit(session.limits?.primary?.usedPercent);
+        ready(session);
       }
       browse(false);
     } catch (error) {
@@ -327,21 +348,10 @@ export function App({
   if (!thread.model)
     return (
       <SignIn
-        key={owner}
         owner={owner}
         profiles={profiles}
-        active={active}
-        restore={restore && !signedOut.current.has(owner)}
-        switchProfile={(id) => {
-          setNotice("");
-          warn("");
-          switchProfile(id);
-        }}
-        connected={(session) => {
-          signedOut.current.delete(owner);
-          useChat.getState().connected(active, session);
-          setLimit(session.limits?.primary?.usedPercent);
-        }}
+        switchProfile={pickProfile}
+        wanted={wanted}
       />
     );
   return (
@@ -377,13 +387,8 @@ export function App({
                 profiles={profiles}
                 owner={owner}
                 disabled={pending || toolsBusy}
-                onChange={(id) => {
-                  browse(false);
-                  setNotice("");
-                  warn("");
-                  switchProfile(id);
-                  if (compact) collapse(true);
-                }}
+                onChange={pickProfile}
+                wanted={wanted}
               />
             )}
             <button
@@ -514,6 +519,9 @@ export function App({
                         ["system", "Системная", Laptop],
                         ["light", "Светлая", Sun],
                         ["dark", "Тёмная", Moon],
+                        ["graphite", "Graphite", Moon],
+                        ["midnight", "Midnight", Moon],
+                        ["oled", "OLED", Moon],
                       ] as const
                     ).map(([value, label, Icon]) => (
                       <button
@@ -546,9 +554,19 @@ export function App({
                       </button>
                     ))}
                   </div>
+                  <Appearance theme={theme} choose={choose} {...panel} />
+                  <ProfileName
+                    key={owner}
+                    id={owner}
+                    name={
+                      profiles.find((p) => p.id === owner)?.name || "Профиль"
+                    }
+                    rename={() => setProfiles([...rawProfiles])}
+                  />
                   <SystemSettings />
                   <Network />
                   {remote && accounts && <Notes />}
+                  <About />
                   <Dialog.Close
                     className="icon absolute top-4 right-4"
                     aria-label="Закрыть"
@@ -576,8 +594,7 @@ export function App({
                 className="current-profile truncate"
                 title={profiles.find((p) => p.id === owner)?.name}
               >
-                {profiles.find((p) => p.id === owner)?.name.split("@")[0] ||
-                  "Профиль"}
+                {profiles.find((p) => p.id === owner)?.name || "Профиль"}
               </span>
             )}
             {thread.model && remote && accounts && !browsing && (
@@ -797,49 +814,47 @@ export function App({
                             ]}
                           />
                         )}
-                        {busy && (
-                          <button
-                            className="steer"
-                            title="Дополнить текущий запрос"
-                            disabled={
-                              steering ||
-                              !thread.draft.trim() ||
-                              !!thread.images?.length
-                            }
-                            onClick={steer}
-                          >
-                            <CornerDownLeft aria-hidden />
-                            Уточнить
-                          </button>
-                        )}
                       </div>
+                    )}
+                    {busy && (
+                      <button
+                        className="icon stop"
+                        aria-label="Остановить"
+                        onClick={() => stop(active)}
+                      >
+                        <Square />
+                      </button>
                     )}
                     <button
                       className="send icon"
+                      title={
+                        busy
+                          ? "Дополнить текущую задачу · Enter"
+                          : "Отправить · Enter"
+                      }
                       disabled={
-                        !busy &&
-                        (!thread.draft.trim() ||
-                          pending ||
-                          (!!thread.model && working))
+                        busy
+                          ? steering ||
+                            !thread.model ||
+                            !thread.draft.trim() ||
+                            !!thread.images?.length
+                          : !thread.draft.trim() ||
+                            pending ||
+                            (!!thread.model && working)
                       }
                       aria-label={
                         busy
-                          ? "Остановить"
+                          ? "Дополнить текущую задачу"
                           : thread.task?.status === "failed"
                             ? "Повторить"
                             : "Отправить"
                       }
-                      onClick={() => (busy ? stop(active) : submit())}
+                      onClick={submit}
                     >
-                      {busy ? <Square /> : <ArrowUp />}
+                      <ArrowUp />
                     </button>
                   </div>
                 </div>
-                {limit !== undefined && (
-                  <p className="caption mt-2 text-center">
-                    На момент подключения оставалось {100 - limit}% лимита
-                  </p>
-                )}
               </footer>
             </>
           )}

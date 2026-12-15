@@ -38,6 +38,18 @@ const assert = require("node:assert/strict");
                       })),
                     Connect: async (owner) => ({
                       profileId: owner,
+                      limits: {
+                        primary: {
+                          usedPercent: 22,
+                          windowDurationMins: 300,
+                          resetsAt: Math.floor(Date.now() / 1000) + 7000,
+                        },
+                        secondary: {
+                          usedPercent: 53,
+                          windowDurationMins: 10080,
+                          resetsAt: Math.floor(Date.now() / 1000) + 360000,
+                        },
+                      },
                       model: "gpt-6.3-astra",
                       models: [
                         {
@@ -80,6 +92,8 @@ const assert = require("node:assert/strict");
           };
           await show();
           assert.equal(await cards.count(), count);
+          await cards.last().locator(".quota").first().waitFor();
+          assert(!(await cards.first().innerText()).includes("@"));
           const prompt = "Запусти локальный сайт текущего проекта";
           assert(!(await p.locator("header").innerText()).includes(prompt));
           assert(

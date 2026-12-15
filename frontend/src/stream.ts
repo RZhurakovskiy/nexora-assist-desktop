@@ -1,6 +1,7 @@
 import type { ChatError, Message } from "./shared/contracts";
 
 type Request = {
+  fullAccess?: boolean;
   skill?: string;
   project?: boolean;
   model?: string;
@@ -11,6 +12,12 @@ type Request = {
   text: string;
   profileId?: string;
 };
+export type RateWindow = {
+  usedPercent: number | null;
+  windowDurationMins?: number;
+  resetsAt?: number;
+};
+export type Limits = { primary?: RateWindow; secondary?: RateWindow };
 export type Connection = {
   project?: boolean;
   study?: string;
@@ -25,7 +32,7 @@ export type Connection = {
   messages: Message[];
   nextCursor: string;
   model: string;
-  limits?: { primary?: { usedPercent: number } };
+  limits?: Limits;
 };
 type Result =
   { kind: "completed" | "cancelled" } | { kind: "failed"; error: ChatError };
@@ -35,6 +42,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
   turnId?: string;
 } & (
     | Result
+    | { kind: "limits"; limits: Limits }
     | {
         kind: "delta" | "replace" | "action" | "approval" | "activity";
         text: string;
@@ -126,6 +134,7 @@ declare global {
             effort: string,
             study: string,
           ): Promise<void>;
+          Limits(owner: string): Promise<Limits>;
           List(): Promise<Profile[]>;
           AddProfile(local: number): Promise<Connection>;
           CancelAddProfile(): Promise<void>;
