@@ -27,6 +27,7 @@ func main() {
 }
 
 func run(panel *browser.Service, readyDOM func(context.Context)) {
+	files := &ChatFiles{}
 	startup := profiles.NewStartup()
 	var startupErr error
 	var release func()
@@ -72,6 +73,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		},
 		OnStartup: func(ctx context.Context) {
 			runtimeCtx = ctx
+			files.ctx = ctx
 			release, startupErr = profiles.Start(startup)
 			close(ready)
 		},
@@ -92,7 +94,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{panel, startup, bridge},
+		Bind:             []interface{}{panel, startup, bridge, files},
 	})
 	if err != nil {
 		log.Fatal(err)

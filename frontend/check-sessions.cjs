@@ -36,6 +36,14 @@ const assert = require("node:assert/strict");
         },
       });
       window.go = {
+        main: {
+          ChatFiles: {
+            Save: async (format, text) => {
+              window.saved = { format, text };
+              return true;
+            },
+          },
+        },
         profiles: {
           Startup: {
             Active: async () => "p",
@@ -181,6 +189,21 @@ const assert = require("node:assert/strict");
     await first.getByText("70%").waitFor();
     await second.click();
     await p.getByText("Текст второго ответа").waitFor();
+    for (const format of ["txt", "json"]) {
+      await p.getByLabel("Скачать чат").click();
+      await p
+        .getByText(
+          format === "txt"
+            ? "TXT · Текст переписки"
+            : "JSON · Структура сообщений",
+        )
+        .click();
+      await p.getByRole("dialog").waitFor({ state: "hidden" });
+      const data = await p.evaluate(() => window.saved);
+      assert.equal(data.format, format);
+      assert(data.text.includes("Текст второго ответа"));
+      assert(!data.text.includes("Исправил цвет кнопки"));
+    }
     await click("Выйти из профиля");
     await click("Войти через ChatGPT");
     await draft.waitFor();

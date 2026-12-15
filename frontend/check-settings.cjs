@@ -100,21 +100,11 @@ const assert = require("node:assert/strict");
       await box.waitFor();
       const modal = p.getByRole("dialog");
       const ax = await modal.ariaSnapshot();
-      await p.getByText("Панель и перенос оформления").click();
-      const slider = p.getByRole("slider");
-      await slider.press("End");
-      assert.equal(await slider.inputValue(), "360");
-      await p.getByText("Авто", { exact: true }).click();
-      const download = p.waitForEvent("download");
-      await p.getByText("Экспорт JSON").click();
-      const file = await download;
-      const path = await file.path();
-      const data = JSON.parse(require("fs").readFileSync(path, "utf8"));
-      assert.equal(data.width, 0);
-      assert.equal(data.theme, theme);
-      await p.locator(".upload input").setInputFiles(path);
-      await p.getByText("Оформление применено").waitFor();
-      await p.getByText("Панель и перенос оформления").click();
+      assert.equal(
+        await modal.locator('input[type="range"],input[type="file"]').count(),
+        0,
+      );
+      assert(!ax.includes("Экспорт JSON"));
 
       assert(
         ax.includes("Шрифт беседы") &&

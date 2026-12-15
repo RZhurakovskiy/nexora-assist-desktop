@@ -24,7 +24,12 @@ export function SignIn({
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
       <section className="flex w-full max-w-xs flex-col items-center text-center">
-        <img src={ribbon} alt="" width="76" height="76" />
+        <div
+          className="connection-mark"
+          data-loading={!!api && !login && !retry}
+        >
+          <img src={ribbon} alt="" width="76" height="76" />
+        </div>
         <h1 className="brand mt-4">
           Nexora <b>Assist</b>
         </h1>

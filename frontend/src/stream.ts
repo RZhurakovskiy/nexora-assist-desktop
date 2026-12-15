@@ -110,6 +110,9 @@ export function forProfile(owner: string): Live | undefined {
 declare global {
   interface Window {
     go?: {
+      main?: {
+        ChatFiles: { Save(format: string, data: string): Promise<boolean> };
+      };
       codex?: {
         Bridge?: Live;
         Accounts?: {

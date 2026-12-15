@@ -1,10 +1,5 @@
-import {
-  Appearance,
-  About,
-  ProfileName,
-  usePanel,
-  profileName,
-} from "./Appearance";
+import { About, ProfileName, profileName } from "./Appearance";
+import { ExportChat } from "./ExportChat";
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
 import { Cpu, Brain, GraduationCap, SquareTerminal } from "lucide-react";
@@ -62,7 +57,6 @@ export function App({
   initialTheme: string;
   profiles: Profile[];
 }) {
-  const panel = usePanel();
   const [rawProfiles, setProfiles] = useState(initialProfiles);
   const profiles = rawProfiles.map((p, i) => ({
     ...p,
@@ -554,7 +548,7 @@ export function App({
                       </button>
                     ))}
                   </div>
-                  <Appearance theme={theme} choose={choose} {...panel} />
+
                   <ProfileName
                     key={owner}
                     id={owner}
@@ -623,16 +617,26 @@ export function App({
               </div>
             )}
             {!browsing && (
-              <button
-                className="browser-launch ml-auto"
-                onClick={() => {
-                  setTarget(undefined);
-                  browse(true);
-                }}
-              >
-                <Globe />
-                Открыть сайт
-              </button>
+              <div className="ml-auto flex items-center gap-2">
+                {thread.messages.length > 0 && (
+                  <ExportChat
+                    key={active}
+                    thread={thread}
+                    disabled={pending || working}
+                    cover={cover}
+                  />
+                )}
+                <button
+                  className="browser-launch"
+                  onClick={() => {
+                    setTarget(undefined);
+                    browse(true);
+                  }}
+                >
+                  <Globe />
+                  Открыть сайт
+                </button>
+              </div>
             )}
           </header>
           <Browser
