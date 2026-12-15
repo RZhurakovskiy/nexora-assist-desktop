@@ -27,7 +27,7 @@ export function ProjectTools({
   const { profileId, approval, id, task } = thread;
   const [error, warn] = useState("");
   const [loading, set] = useState(false);
-  const { threads, update, createThread } = useChat();
+  const { update, createThread } = useChat();
   async function run(action: string) {
     if (disabled || loading || !accounts.Project) return;
     lock(true);
@@ -35,12 +35,7 @@ export function ProjectTools({
     warn("");
     try {
       const info = await accounts.Project(profileId, action);
-      if (info.changed) {
-        for (const item of threads)
-          if (item.profileId === profileId && item.mode === "project")
-            update(item.id, (t) => ({ ...t, archived: true }));
-        createThread();
-      }
+      if (info.changed) createThread("replaceProject");
       const target = info.changed ? useChat.getState().active : id;
       update(target, (t) => ({
         ...t,

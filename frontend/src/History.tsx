@@ -82,6 +82,10 @@ export function History({
   function close() {
     cover(false);
     setOpen(false);
+    rows([]);
+    profiles([]);
+    search("");
+    page("");
     reset();
   }
   function finish() {

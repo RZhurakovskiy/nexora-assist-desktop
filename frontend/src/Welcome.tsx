@@ -13,13 +13,27 @@ export function Welcome({ project }: { project: boolean }) {
         >
           <defs>
             <path id="glint" d="M0 -9Q1 -1 8 0Q1 1 0 9Q-1 1 -8 0Q-1 -1 0 -9" />
+            <linearGradient id="tail">
+              <stop stopColor="currentColor" stopOpacity="0" />
+              <stop offset="1" stopColor="currentColor" />
+            </linearGradient>
+            <path
+              id="meteor"
+              d="M-58 0 L0 -1.4 Q3 0 0 1.4Z"
+              fill="url(#tail)"
+            />
           </defs>
-          <path
-            d="M5 48 Q39 22 107 37 C132 42 150 52 173 55 Q240 65 275 40"
-            stroke="currentColor"
-            strokeDasharray="1 6"
-            strokeLinecap="round"
-          />
+          <g className="meteors">
+            <g transform="translate(98 12)">
+              <use href="#meteor" />
+            </g>
+            <g transform="translate(267 22)">
+              <use href="#meteor" />
+            </g>
+            <g transform="translate(111 46)">
+              <use href="#meteor" />
+            </g>
+          </g>
           <g fill="currentColor">
             <use href="#glint" x="78" y="31" />
             <use href="#glint" transform="translate(230 56) scale(.46)" />

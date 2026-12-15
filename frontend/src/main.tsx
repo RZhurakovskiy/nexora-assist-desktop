@@ -164,10 +164,8 @@ export function App({
     const other =
       threads.find(
         (t) =>
-          !t.archived &&
-          t.mode === mode &&
-          t.id === previousModes.current.get(owner + mode),
-      ) ?? threads.find((t) => !t.archived && t.model && t.mode === mode);
+          t.mode === mode && t.id === previousModes.current.get(owner + mode),
+      ) ?? threads.find((t) => t.model && t.mode === mode);
     const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
     setPending(true);
     try {
@@ -262,7 +260,7 @@ export function App({
   }
   const { theme, choose } = useTheme(initialTheme);
   const input = useRef<HTMLTextAreaElement>(null);
-  const viewport = useReadingPosition(active, browsing, thread.messages);
+  const viewport = useReadingPosition(active, browsing, thread.messages, all);
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
   const [steering, setSteering] = useState(false);
@@ -400,7 +398,7 @@ export function App({
             <div className="caption section-label px-3 pt-2">Беседы</div>
             <nav className="min-h-0 flex-1 overflow-auto">
               {threads
-                .filter((t) => !t.archived && t.model && t.mode === remote.mode)
+                .filter((t) => t.model && t.mode === remote.mode)
                 .map((t) => (
                   <button
                     key={t.id}

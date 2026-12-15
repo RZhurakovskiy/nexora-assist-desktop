@@ -13,7 +13,6 @@ export type Thread = Conversation & {
   approval?: { label: string; reason: string; token: string };
   study?: string;
   preview?: { url?: string; error?: string; launching?: boolean };
-  archived?: boolean;
   unread?: boolean;
   model?: string;
   models?: Connection["models"];
@@ -43,7 +42,7 @@ type State = {
   active: number;
   select: (id: number) => void;
   switchMode: (mode: Mode) => void;
-  createThread: () => void;
+  createThread: (action?: "replaceProject") => void;
   connected: (id: number, session: Connection, background?: boolean) => void;
   logout: () => void;
   remove: (ids: number[]) => void;
@@ -65,9 +64,7 @@ export const useChat = create<State>((set, get) => ({
     const { active, threads, last, select } = get();
     const current = threads.find((t) => t.id === active)!;
     if (current.profileId === profile) return;
-    const candidates = threads.filter(
-      (t) => t.profileId === profile && !t.archived,
-    );
+    const candidates = threads.filter((t) => t.profileId === profile);
     const next =
       candidates.find((t) => t.id === last[profile]) ?? candidates[0];
     set({ last: { ...last, [current.profileId]: active } });
@@ -131,10 +128,16 @@ export const useChat = create<State>((set, get) => ({
       return { ...thread, mode, draft, parked };
     });
   },
-  createThread: () =>
+  createThread: (action) =>
     set(({ threads, active: previous }) => {
       const active = Math.max(...threads.map((t) => t.id)) + 1;
       const parent = threads.find((t) => t.id === previous)!;
+      const keep =
+        action === "replaceProject" && parent.mode === "project"
+          ? threads.filter(
+              (t) => t.profileId !== parent.profileId || t.mode !== "project",
+            )
+          : threads;
       return {
         threads: [
           {
@@ -148,7 +151,7 @@ export const useChat = create<State>((set, get) => ({
             models: parent.models,
             effort: parent.effort,
           },
-          ...threads,
+          ...keep,
         ],
         active,
       };

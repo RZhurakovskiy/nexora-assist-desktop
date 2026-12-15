@@ -257,11 +257,22 @@ header .icon {
   height: auto;
   color: var(--accent);
 }
-.emblem svg > path {
-  opacity: 0.65;
+.meteors use {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: right center;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .emblem use {
+  .emblem .meteors use {
+    animation: meteor-pass 6s linear infinite;
+  }
+  .emblem .meteors g:nth-child(2) use {
+    animation-delay: 2.2s;
+  }
+  .emblem .meteors g:nth-child(3) use {
+    animation-delay: 4.5s;
+  }
+  .emblem use[href="#glint"] {
     animation: starlight 4.8s ease-in-out infinite;
   }
   .emblem use:nth-child(2) {
@@ -272,6 +283,21 @@ header .icon {
   }
   .emblem svg.paused use {
     animation-play-state: paused;
+  }
+}
+@keyframes meteor-pass {
+  0% {
+    opacity: 0;
+    transform: translate(14px, -7px) rotate(154deg) scaleX(0.25);
+  }
+  4% {
+    opacity: 1;
+    transform: translate(-16px, 8px) rotate(154deg);
+  }
+  13%,
+  100% {
+    opacity: 0;
+    transform: translate(-84px, 41px) rotate(154deg) scaleX(0.4);
   }
 }
 @keyframes starlight {

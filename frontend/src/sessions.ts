@@ -86,9 +86,7 @@ export async function connectProfile(id: string, login = false) {
   if (current && ["connecting", "authorizing", "ready"].includes(current.phase))
     return;
   const api = forProfile(id);
-  const t = useChat
-    .getState()
-    .threads.find((t) => t.profileId === id && !t.archived);
+  const t = useChat.getState().threads.find((t) => t.profileId === id);
   if (!api || !t) return;
   useSessions.setState({
     [id]: { phase: login ? "authorizing" : "connecting" },

@@ -50,7 +50,7 @@ export function Profiles({
   return (
     <div ref={list} role="group" aria-label="Профили" className="profile-cards">
       {profiles.map(({ id, name }, i) => {
-        const items = all.filter((t) => t.profileId === id && !t.archived);
+        const items = all.filter((t) => t.profileId === id);
         const session = sessions[id];
         const phase = session?.phase;
         const status = [

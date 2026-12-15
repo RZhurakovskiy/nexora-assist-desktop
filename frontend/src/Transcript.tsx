@@ -197,6 +197,7 @@ export function useReadingPosition(
   id: number,
   browsing: boolean,
   messages: Message[],
+  threads: Thread[],
 ) {
   const viewport = useRef<HTMLElement>(null);
   const automatic = useRef<number | null>(null);
@@ -207,6 +208,14 @@ export function useReadingPosition(
   const positions = useRef(
     new Map<number, { top: number; key?: string; offset?: number }>(),
   );
+  useLayoutEffect(() => {
+    if (!positions.current.size) return;
+    const ids = new Set(
+      threads.filter((t) => t.messages.length).map((t) => t.id),
+    );
+    for (const key of positions.current.keys())
+      if (!ids.has(key)) positions.current.delete(key);
+  }, [id, threads.length, messages.length === 0]);
   const previous = useRef<{ id: number; first?: string } | undefined>(
     undefined,
   );
