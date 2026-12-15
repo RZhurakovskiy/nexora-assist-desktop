@@ -1,3 +1,5 @@
+import { Picker } from "./Picker";
+import { CircleUserRound } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { History as HistoryIcon, X } from "lucide-react";
 import { useState } from "react";
@@ -158,22 +160,22 @@ export function History({
           {error && <p role="alert">{error}</p>}
           <fieldset disabled={busy} className="min-w-0">
             <div className="options">
-              <select
-                aria-label="Профиль истории"
+              <Picker
+                label="Профиль истории"
+                icon={CircleUserRound}
+                disabled={busy}
                 value={profile}
-                onChange={(e) => void run(() => load(e.target.value, false))}
-              >
-                {remote && (
-                  <option value={remote.profileId}>Текущий профиль</option>
-                )}
-                {sources
-                  .filter((p) => p.id !== remote?.profileId)
-                  .map((p, i) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name || "Профиль " + (i + 1)}
-                    </option>
-                  ))}
-              </select>
+                onChange={(id) => void run(() => load(id, false))}
+                options={[
+                  { value: remote.profileId, label: "Текущий профиль" },
+                  ...sources
+                    .filter((p) => p.id !== remote.profileId)
+                    .map((p, i) => ({
+                      value: p.id,
+                      label: p.name || "Профиль " + (i + 1),
+                    })),
+                ]}
+              />
               <button
                 aria-pressed={archive}
                 onClick={() => void run(() => load(profile, !archive))}

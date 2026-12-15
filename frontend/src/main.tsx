@@ -1,3 +1,20 @@
+import { Picker } from "./Picker";
+import {
+  CircleUserRound,
+  Boxes,
+  Brain,
+  GraduationCap,
+  CornerDownLeft,
+  SquareTerminal,
+} from "lucide-react";
+const levels: Record<string, string> = {
+  none: "Без рассуждения",
+  minimal: "Минимальный",
+  low: "Низкий",
+  medium: "Средний",
+  high: "Высокий",
+  xhigh: "Очень высокий",
+};
 import { Bubble, useReadingPosition } from "./Transcript";
 import { ProjectTools } from "./ProjectTools";
 import { Notes } from "./Notes";
@@ -340,19 +357,19 @@ function App({
                     ? "· Есть новые ответы"
                     : ""}
                 </span>
-                <select
-                  aria-label="Активный профиль"
+                <Picker
+                  label="Активный профиль"
+                  icon={CircleUserRound}
                   disabled={pending || toolsBusy}
                   value={owner}
-                  onChange={(e) => {
+                  onChange={(id) => {
                     browse(false);
                     setNotice("");
                     warn("");
-                    switchProfile(e.target.value);
+                    switchProfile(id);
                     if (compact) collapse(true);
                   }}
-                >
-                  {profiles.map((p, i) => {
+                  options={profiles.map((p, i) => {
                     const items = all.filter((t) => t.profileId === p.id);
                     const status = items.some((t) => t.approval)
                       ? " · Запрос доступа"
@@ -361,14 +378,12 @@ function App({
                         : items.some((t) => t.task?.status === "running")
                           ? " · Отвечает"
                           : "";
-                    return (
-                      <option key={p.id} value={p.id}>
-                        {i + 1}. {p.name || "Профиль"}
-                        {status}
-                      </option>
-                    );
+                    return {
+                      value: p.id,
+                      label: i + 1 + ". " + (p.name || "Профиль") + status,
+                    };
                   })}
-                </select>
+                />
               </label>
             )}
             <button
@@ -555,16 +570,17 @@ function App({
               <PanelLeft />
             </button>
             {thread.model && remote && accounts && !browsing && (
-              <select
-                className="mode"
-                aria-label="Режим беседы"
+              <Picker
+                label="Режим беседы"
+                icon={thread.mode === "chat" ? MessageSquare : SquareTerminal}
                 disabled={pending || working}
-                value={remote.mode}
+                value={thread.mode}
                 onChange={() => void changeMode()}
-              >
-                <option value="chat">Чат</option>
-                <option value="project">Codex</option>
-              </select>
+                options={[
+                  { value: "chat", label: "Чат" },
+                  { value: "project", label: "Codex" },
+                ]}
+              />
             )}
             <strong className="truncate">
               {thread.messages[0]?.text || "Новый чат"}
@@ -696,66 +712,68 @@ function App({
                   </button>
                 ))}
                 {thread.model && (
-                  <div className="options">
-                    <select
+                  <div className="options chat-settings">
+                    <Picker
+                      label="Модель"
+                      icon={Boxes}
                       disabled={working || pending}
-                      aria-label="Модель"
-                      onChange={(e) =>
-                        void preferences(
-                          e.target.value,
-                          "",
-                          thread.study || "off",
-                        )
-                      }
                       value={thread.model}
-                    >
-                      {(thread.models ?? [{ model: thread.model }]).map((m) => (
-                        <option key={m.model}>{m.model}</option>
-                      ))}
-                    </select>
-                    <select
+                      options={(thread.models ?? [{ model: thread.model }]).map(
+                        (m) => ({ value: m.model, label: m.model }),
+                      )}
+                      onChange={(model) =>
+                        void preferences(model, "", thread.study || "off")
+                      }
+                    />
+                    <Picker
+                      label="Уровень рассуждения"
+                      icon={Brain}
                       disabled={working || pending}
-                      aria-label="Уровень рассуждения"
-                      onChange={(e) =>
+                      value={thread.effort ?? ""}
+                      options={[
+                        { value: "", label: "По умолчанию" },
+                        ...(
+                          thread.models?.find((m) => m.model === thread.model)
+                            ?.supportedReasoningEfforts ?? []
+                        ).map(({ reasoningEffort: value }) => ({
+                          value,
+                          label: levels[value] ?? value,
+                        })),
+                      ]}
+                      onChange={(effort) =>
                         void preferences(
                           thread.model!,
-                          e.target.value,
+                          effort,
                           thread.study || "off",
                         )
                       }
-                      value={thread.effort ?? ""}
-                    >
-                      <option value="">По умолчанию</option>
-                      {thread.models
-                        ?.find((m) => m.model === thread.model)
-                        ?.supportedReasoningEfforts?.map((l) => (
-                          <option key={l.reasoningEffort}>
-                            {l.reasoningEffort}
-                          </option>
-                        ))}
-                    </select>
+                    />
                     {thread.mode === "chat" && accounts && (
-                      <select
-                        disabled={working || pending}
-                        aria-label="Обучение"
+                      <Picker
+                        label="Обучение"
+                        icon={GraduationCap}
                         value={thread.study || "off"}
-                        onChange={(e) =>
+                        disabled={working || pending}
+                        onChange={(study) =>
                           void preferences(
                             thread.model!,
                             thread.effort || "",
-                            e.target.value,
+                            study,
                           )
                         }
-                      >
-                        <option value="off">Без обучения</option>
-                        <option value="socratic">Сократовский диалог</option>
-                        <option value="recall">Активное вспоминание</option>
-                        <option value="explain">Метод Фейнмана</option>
-                        <option value="practice">Практика по шагам</option>
-                      </select>
+                        options={[
+                          { value: "off", label: "Без обучения" },
+                          { value: "socratic", label: "Сократовский диалог" },
+                          { value: "recall", label: "Активное вспоминание" },
+                          { value: "explain", label: "Метод Фейнмана" },
+                          { value: "practice", label: "Практика по шагам" },
+                        ]}
+                      />
                     )}
                     {busy && (
                       <button
+                        className="steer"
+                        title="Дополнить текущий запрос"
                         disabled={
                           steering ||
                           !thread.draft.trim() ||
@@ -763,6 +781,7 @@ function App({
                         }
                         onClick={steer}
                       >
+                        <CornerDownLeft aria-hidden />
                         Уточнить
                       </button>
                     )}

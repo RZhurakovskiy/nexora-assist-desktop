@@ -1,3 +1,4 @@
+import { Picker } from "./Picker";
 import { stream } from "./stream";
 import { send } from "./store";
 import { useState } from "react";
@@ -105,18 +106,17 @@ export function ProjectTools({
             <PackagePlus />
           </button>
           {!!thread.skills?.length && (
-            <select
-              aria-label="Навык"
+            <Picker
+              label="Навык"
+              icon={PackagePlus}
+              disabled={disabled || loading}
               value={thread.skill ?? ""}
-              onChange={(e) =>
-                update(id, (t) => ({ ...t, skill: e.target.value }))
-              }
-            >
-              <option value="">Без навыка</option>
-              {thread.skills.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+              onChange={(skill) => update(id, (t) => ({ ...t, skill }))}
+              options={[
+                { value: "", label: "Без навыка" },
+                ...thread.skills.map((s) => ({ value: s, label: s })),
+              ]}
+            />
           )}
           {thread.skills?.length === 0 && (
             <span className="caption">Нет доступных навыков</span>

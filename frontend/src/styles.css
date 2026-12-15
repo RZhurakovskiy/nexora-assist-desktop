@@ -432,8 +432,7 @@ textarea {
   gap: var(--gap);
   margin-bottom: var(--unit);
 }
-.options select,
-.options button {
+.options button:not(.picker, .steer) {
   max-width: 45%;
   background: var(--surface);
   color: var(--text);
@@ -536,15 +535,9 @@ summary {
   color: var(--accent);
 }
 
-.account-picker select {
-  display: block;
+.account-picker .picker {
   width: 100%;
   margin-top: var(--unit);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text);
-  padding: calc(2 * var(--unit));
 }
 .unread {
   flex: none;
@@ -563,11 +556,117 @@ summary {
   }
 }
 
-.mode {
-  border-radius: var(--radius);
-  background: var(--side);
+.picker,
+.steer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  font-size: var(--size-control);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
   color: var(--text);
-  padding: var(--unit);
+}
+.picker svg,
+.steer svg,
+.picker-menu svg {
+  width: 16px;
+  height: 16px;
+}
+.picker svg:first-child {
+  color: var(--accent);
+}
+.picker svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  width: 14px;
+}
+.picker[data-state="open"] {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.picker[data-state="open"] svg:last-child {
+  transform: rotate(180deg);
+}
+.chat-settings {
+  margin-bottom: 10px;
+  align-items: center;
+}
+.chat-settings .picker {
+  max-width: min(100%, 235px);
+}
+.steer {
+  margin-left: auto;
+  color: var(--accent);
+  background: var(--active);
+  border-color: transparent;
+}
+.steer:disabled {
+  color: var(--muted);
+  background: var(--side);
+  border-color: var(--line);
+  opacity: 1;
+}
+.steer:enabled:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.picker-menu {
+  z-index: 20;
+  width: max-content;
+  min-width: min(
+    var(--radix-select-trigger-width),
+    var(--radix-select-content-available-width)
+  );
+  max-width: min(360px, var(--radix-select-content-available-width));
+  max-height: min(350px, var(--radix-select-content-available-height));
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 5px;
+  box-shadow: 0 10px 32px var(--shadow);
+  color: var(--text);
+  font-size: var(--size-control);
+  overflow: hidden;
+}
+.picker-title {
+  font-weight: 600;
+  font-size: var(--size-small);
+  color: var(--muted);
+  padding: 5px 10px 8px;
+}
+.picker-choice {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.picker-choice[data-highlighted] {
+  background: var(--hover);
+}
+.picker-choice[data-state="checked"] {
+  background: var(--active);
+  color: var(--accent);
+  font-weight: 600;
+}
+.picker-choice[data-highlighted][data-state="checked"] {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.picker-menu > div > svg {
+  margin: auto;
 }
 
 .permission {
