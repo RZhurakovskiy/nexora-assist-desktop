@@ -3,7 +3,7 @@ import { useDisplay, withoutEmoji } from "./display";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { Action } from "./Action";
 import { Activity } from "./Activity";
-import { ChevronDown, ListChecks, Terminal } from "lucide-react";
+import { CheckCheck, ChevronDown, ListChecks, Terminal } from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -143,23 +143,33 @@ export const Bubble = memo(function Bubble({
   approval?: boolean;
 }) {
   const hide = useDisplay((s) => s.hideEmoji);
-  return (
-    <div
-      data-message={message.id}
-      className={
-        message.role === "assistant" ? "flex items-start gap-3" : "user"
-      }
-    >
-      {message.role === "assistant" && (
-        <img src={ribbon} alt="Nexora" className="avatar" />
-      )}
-      <Attachments images={message.images} />
-      <div className="min-w-0 flex-1">
-        {message.role === "user" ? (
+  if (message.role === "user") {
+    const count = message.acceptedAdditions;
+    return (
+      <div data-message={message.id}>
+        <div className="user">
+          <Attachments images={message.images} />
           <p className="whitespace-pre-wrap wrap-anywhere">
             {hide ? withoutEmoji(message.text) : message.text}
           </p>
-        ) : streaming !== undefined ? (
+        </div>
+        {count && (
+          <div className="caption addition-receipt" role="status">
+            <CheckCheck aria-hidden size={16} />
+            {count === 1
+              ? "Дополнение принято"
+              : "Все дополнения приняты · " + count}
+          </div>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div data-message={message.id} className="flex items-start gap-3">
+      <img src={ribbon} alt="Nexora" className="avatar" />
+      <Attachments images={message.images} />
+      <div className="min-w-0 flex-1">
+        {streaming !== undefined ? (
           <LiveBody
             text={message.text}
             profile={profile}

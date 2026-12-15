@@ -6,6 +6,8 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  followUpError?: string;
+  steering?: boolean;
   modePreview?: boolean;
   fullAccess?: boolean;
   folder?: string;
@@ -194,7 +196,12 @@ export function addFollowUp(id: number, taskId: string, text: string) {
     const index = t.messages.findIndex((m) => m.id === taskId + "-reply");
     if (index < 0) return t;
     const messages = t.messages.slice();
+    const previous = messages[index - 1];
+    const acceptedAdditions = (previous?.acceptedAdditions ?? 0) + 1;
+    if (previous?.acceptedAdditions)
+      messages[index - 1] = { ...previous, acceptedAdditions: undefined };
     messages.splice(index, 0, {
+      acceptedAdditions,
       id: taskId + "-follow-" + index,
       text,
       role: "user",
@@ -240,6 +247,7 @@ export async function send(id: number, source: Source, launch = false) {
   const start = [...t.messages, user];
   update(id, (item) => ({
     ...item,
+    followUpError: undefined,
     draft: launch ? item.draft : "",
     images: launch ? item.images : undefined,
     preview: launch ? { launching: true } : item.preview,

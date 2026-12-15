@@ -102,7 +102,10 @@ const assert = require("node:assert/strict");
               window.reply[id] = (kind, text = "") =>
                 window.emit({ ...r, kind, text, seq: ++seq });
             },
-            Steer: async (id, task, text) => (window.extra = text),
+            Steer: async (id, task, text) => {
+              if (text === "Сбой") throw new Error("offline");
+              window.extra = text;
+            },
             Logout: async () => {},
             Decide: async (id) => window.reply[id]("approval"),
           },
@@ -165,10 +168,33 @@ const assert = require("node:assert/strict");
     await draft.press("Enter");
     await p.waitForFunction(() => window.reply.p && window.reply.q);
     assert.equal(await p.evaluate(() => window.request.fullAccess), false);
+    await draft.fill("Сбой");
+    await draft.press("Enter");
+    await p.getByText(/Приём дополнения не подтверждён/).waitFor();
+    assert.equal(await draft.inputValue(), "Сбой");
+    assert.equal(await p.locator(".addition-receipt").count(), 0);
+    await draft.fill("Добавь примеры");
+    await draft.press("Enter");
+    await p.getByText("Дополнение принято", { exact: true }).waitFor();
     await draft.fill("Ещё");
     await p.getByLabel("Дополнить текущую задачу").click();
     await p.waitForFunction(() => window.extra === "Ещё");
     await p.locator(".user").getByText("Ещё").waitFor();
+    const receipt = p.locator(".addition-receipt");
+    await p.getByText("Все дополнения приняты · 2").waitFor();
+    assert.equal(await receipt.count(), 1);
+    if (process.env.NEXORA_RECEIPT) {
+      const b = await receipt.boundingBox();
+      await p.screenshot({
+        path: "screenshots/nexora-receipt-1a92.png",
+        clip: {
+          x: Math.floor(b.x + b.width) - 305,
+          y: Math.floor(b.y) - 209,
+          width: 335,
+          height: 248,
+        },
+      });
+    }
     const mode = async (label) =>
       p.locator(".mode-switch").getByText(label, { exact: true }).click();
     await mode("Чат");

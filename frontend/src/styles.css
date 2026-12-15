@@ -330,6 +330,16 @@ textarea {
 .avatar {
   width: var(--avatar);
 }
+.addition-receipt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  margin: 6px 2px 0 0;
+}
+.addition-receipt svg {
+  color: var(--accent);
+}
 .user {
   background: var(--active);
   width: fit-content;

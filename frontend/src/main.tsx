@@ -320,7 +320,7 @@ export function App({
   );
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
-  const [steering, setSteering] = useState(false);
+  const steering = thread.steering;
   const [warning, warn] = useState("");
   async function attach(files: FileList) {
     const selection = Array.from(files).filter((f) =>
@@ -368,18 +368,18 @@ export function App({
       thread.images?.length
     )
       return;
-    setSteering(true);
+    update(active, (t) => ({ ...t, steering: true, followUpError: undefined }));
     try {
       await codex.Steer(thread.task.id, thread.draft);
       addFollowUp(active, thread.task.id, thread.draft);
-      warn("");
     } catch (e) {
-      warn(codexError(e));
+      update(active, (t) => ({ ...t, followUpError: codexError(e) }));
     } finally {
-      setSteering(false);
+      update(active, (t) => ({ ...t, steering: false }));
     }
   }
   const submit = () => {
+    if (steering) return;
     if (busy) {
       if (thread.model) void steer();
       return;
@@ -801,6 +801,16 @@ export function App({
                     <span>Вернуться к ответу ↑</span>
                   </button>
                 )}
+                {steering && (
+                  <p className="caption" role="status">
+                    Отправляем дополнение…
+                  </p>
+                )}
+                {thread.followUpError && (
+                  <p role="alert">
+                    Приём дополнения не подтверждён. {thread.followUpError}
+                  </p>
+                )}
                 {warning && <p role="alert">{warning}</p>}
                 <Attachments
                   images={thread.images}
@@ -950,7 +960,8 @@ export function App({
                             !thread.model ||
                             !thread.draft.trim() ||
                             !!thread.images?.length
-                          : !thread.draft.trim() ||
+                          : steering ||
+                            !thread.draft.trim() ||
                             pending ||
                             (!!thread.model && working)
                       }
