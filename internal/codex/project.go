@@ -153,6 +153,7 @@ func (a *Accounts) Project(owner, action string) (ProjectInfo, error) {
 				b.screenshotDir = dir
 				b.mu.Unlock()
 				b.skills = nil
+				b.detected = nil
 				info.Changed = true
 			}
 		}

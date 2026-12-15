@@ -34,6 +34,7 @@ type State struct {
 
 // Операция владеет состоянием профиля до release. Остановка доступна параллельно.
 type Bridge struct {
+	detected      *discovery
 	approval      *grant
 	skills        map[string]string
 	historyMu     sync.Mutex
@@ -432,6 +433,10 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		return ctx.Err()
 	}
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
+	var watch *discovery
+	if req.Project && dir == b.profile.DefaultProject {
+		watch = watchProjects(req.TaskID, dir, desktopDir())
+	}
 	c.acceptApprovals.Store(true)
 	defer c.acceptApprovals.Store(false)
 	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
@@ -440,12 +445,52 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 		b.mu.Lock()
 		b.steer = func(text string) error { return c.Steer(ctx, id, turn, text) }
 		b.mu.Unlock()
-		err = c.stream(ctx, id, turn, b, func(u Update) {
+		hasPatch := false
+		publish := func(u Update) {
+			if (u.Kind == "diff" && u.Text != "") || (u.Kind == "action" && !strings.HasPrefix(u.Text, "Команда · ")) {
+				hasPatch = true
+			}
 			e.Kind = u.Kind
 			e.Text = u.Text
 			b.emit(*e)
 			e.Seq++
-		})
+		}
+		err = c.stream(ctx, id, turn, b, watch, publish)
+		if watch != nil {
+			if err == nil && ctx.Err() == nil {
+				watch.refresh(ctx, b, publish)
+			}
+			if len(watch.last) > 0 {
+				sel := watch.selection()
+				if err != nil || ctx.Err() != nil {
+					sel.Folder = dir
+					sel.Default = true
+					sel.Options = nil
+				} else {
+					watch.hints = nil
+					watch.existed = nil
+					b.detected = watch
+					if !sel.Default {
+						if _, saveErr := b.attachProject(watch, sel.Folder); saveErr != nil {
+							sel.Folder = dir
+							sel.Default = true
+							sel.Error = saveErr.Error()
+						}
+					}
+				}
+				sel.send(publish)
+				if !sel.Default && !hasPatch {
+					// Команда терминала может создать сайт без событий fileChange.
+					if files, readErr := localChanges(ctx, sel.Folder); readErr == nil {
+						for _, file := range files {
+							if file.Patch != "" {
+								publish(Update{"action", file.Path + "\n" + file.Patch})
+							}
+						}
+					}
+				}
+			}
+		}
 		b.mu.Lock()
 		b.steer = nil
 		b.mu.Unlock()

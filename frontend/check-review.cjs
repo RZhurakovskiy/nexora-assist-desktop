@@ -124,8 +124,34 @@ const data = [
                 UndoChange: async (...args) => {
                   window.undo = args;
                 },
+                SelectDetectedProject: async (_, task, path) => ({
+                  task,
+                  folder: path || "project",
+                  defaultFolder: !path,
+                  options: path ? [path] : null,
+                  pending: false,
+                }),
                 Start: async (_, r) => {
                   let seq = 0;
+                  window.sendEvent = (kind, text) => {
+                    seq++;
+                    callbacks.forEach((fn) => fn({ ...r, kind, seq, text }));
+                  };
+                  window.site = (pending, multiple = false) => {
+                    const folder = "Desktop/Test Site";
+                    window.sendEvent(
+                      "project",
+                      JSON.stringify({
+                        task: r.taskId,
+                        folder: multiple ? "project" : folder,
+                        options: multiple
+                          ? [folder, "Desktop/Test Two"]
+                          : [folder],
+                        defaultFolder: multiple,
+                        pending,
+                      }),
+                    );
+                  };
                   window.emitDiff = () => {
                     seq++;
                     callbacks.forEach((fn) =>
@@ -149,11 +175,9 @@ const data = [
       assert.equal(await p.locator(".rv-hunk").count(), 2);
       assert.equal(await p.locator(".rv-tree button").count(), 8);
       if (process.env.NEXORA_REVIEW)
-        await p
-          .locator(".review-drawer")
-          .screenshot({
-            path: "screenshots/nexora-review-" + theme + "-b731.png",
-          });
+        await p.locator(".review-drawer").screenshot({
+          path: "screenshots/nexora-review-" + theme + "-b731.png",
+        });
       await p.getByTitle("Следующий участок").click();
       await p.getByText(/^Участок 2 из/).waitFor();
       await p.getByText("Откатить участок").last().click();
@@ -190,6 +214,27 @@ const data = [
       await p.evaluate(() => window.emitDiff());
       await p.locator(".rv-tree button").getByText("useFiles.ts").waitFor();
       assert.equal(await p.locator(".rv-tree button").count(), 1);
+      await p.keyboard.press("Escape");
+      await p.evaluate(() => window.site(true));
+      await p.getByText("Найден проект Test Site").waitFor();
+      await p.evaluate(() => {
+        window.site(false);
+        window.sendEvent("completed", "");
+      });
+      await p.getByText("Подключён проект Test Site").waitFor();
+      assert.equal(await p.locator(".project-folder").innerText(), "Test Site");
+      await p.locator(".detected-project button").click();
+      await p.locator(".project-folder").getByText("Папка профиля").waitFor();
+      await p.evaluate(() => delete window.sendEvent);
+      await draft.fill("Проверить выбор");
+      await draft.press("Enter");
+      await p.waitForFunction(() => window.sendEvent !== undefined);
+      await p.evaluate(() => {
+        window.site(false, true);
+        window.sendEvent("completed", "");
+      });
+      await p.getByText("Desktop / Test Two").click();
+      await p.getByText("Подключён проект Test Two").waitFor();
       assert.deepEqual(errors, []);
       await p.close();
       console.log(theme, "OK");

@@ -1,5 +1,5 @@
 import { localPreview } from "./browser/address";
-import type { Source, Connection } from "./stream";
+import type { Source, Connection, ProjectSelection } from "./stream";
 import { create } from "zustand";
 
 import type { Conversation, Message, Task } from "./shared/contracts";
@@ -9,6 +9,7 @@ export type Thread = Conversation & {
   followUpError?: string;
   steering?: boolean;
   lastDiff?: string;
+  detected?: ProjectSelection;
   modePreview?: boolean;
   fullAccess?: boolean;
   folder?: string;
@@ -98,6 +99,8 @@ export const useChat = create<State>((set, get) => ({
         images: previous?.images,
         cursor: session.nextCursor,
         messages: session.messages,
+        detected:
+          previous?.folder === session.folder ? previous?.detected : undefined,
         lastDiff:
           previous?.messages === session.messages
             ? previous.lastDiff
@@ -196,6 +199,32 @@ export const useChat = create<State>((set, get) => ({
 
 const requests = new Map<number, AbortController>();
 
+export function projectSelected(id: number, selection: ProjectSelection) {
+  useChat.setState(({ threads }) => {
+    const origin = threads.find((t) => t.id === id);
+    if (!origin) return { threads };
+    return {
+      threads: threads.map((t) => {
+        if (
+          t.mode !== "project" ||
+          t.profileId !== origin.profileId ||
+          (selection.pending && t.id !== id)
+        )
+          return t;
+        return {
+          ...t,
+          folder: selection.folder,
+          defaultFolder: selection.defaultFolder,
+          detected:
+            t.id === id && selection.options?.length ? selection : undefined,
+          skills: undefined,
+          skill: undefined,
+          preview: undefined,
+        };
+      }),
+    };
+  });
+}
 export function addFollowUp(id: number, taskId: string, text: string) {
   useChat.getState().update(id, (t) => {
     const index = t.messages.findIndex((m) => m.id === taskId + "-reply");
@@ -290,6 +319,10 @@ export async function send(id: number, source: Source, launch = false) {
             ...t,
             approval: chunk ? JSON.parse(chunk) : undefined,
           }));
+          return;
+        }
+        if (action === "project") {
+          projectSelected(id, JSON.parse(chunk));
           return;
         }
         if (action === "diff") {

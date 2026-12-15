@@ -2,6 +2,7 @@ import { diffChars } from "diff";
 
 export type ReviewFile = {
   path: string;
+  local?: boolean;
   patch: string;
   version?: string;
   note?: string;

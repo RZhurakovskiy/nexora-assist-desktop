@@ -330,6 +330,31 @@ textarea {
 .avatar {
   width: var(--avatar);
 }
+.detected-project {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--side));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  font-size: var(--size-control);
+}
+.detected-project > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.detected-project svg,
+.detected-project button {
+  color: var(--accent);
+}
+.detected-project button {
+  padding: 5px 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .addition-receipt {
   display: flex;
   align-items: center;

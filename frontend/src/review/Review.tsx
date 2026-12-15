@@ -131,9 +131,14 @@ export default function Review({
     () => fromAnswer(thread.lastDiff, actions ?? [], thread.folder),
     [thread.lastDiff, actions, thread.folder],
   );
+  const fresh =
+    thread.detected?.task === thread.task?.id &&
+    !!thread.detected &&
+    !thread.defaultFolder;
+  const snapshot = answer && fresh && !last.length;
   const files = useMemo(
-    () => (answer ? last : project.map(summarize)),
-    [answer, last, project],
+    () => (answer && !snapshot ? last : project.map(summarize)),
+    [answer, last, project, snapshot],
   );
   const file = files.find((f) => f.path === choice) ?? files[0];
   const active = Math.min(index, Math.max(0, (file?.hunks.length ?? 1) - 1));
@@ -146,7 +151,7 @@ export default function Review({
     { plus: 0, minus: 0 },
   );
   useEffect(() => {
-    if (answer || confirm) return;
+    if ((answer && !snapshot) || confirm) return;
     let closed = false,
       timer: ReturnType<typeof setTimeout>;
     async function read() {
@@ -183,7 +188,7 @@ export default function Review({
       closed = true;
       clearTimeout(timer);
     };
-  }, [api, owner, revision, busy, answer, confirm]);
+  }, [api, owner, revision, busy, answer, confirm, thread.folder, snapshot]);
   useEffect(() => {
     const node = scroll.current;
     if (!node) return;
@@ -297,6 +302,8 @@ export default function Review({
                 </>
               ) : answer ? (
                 "Изменения Codex"
+              ) : project[0]?.local ? (
+                "Снимок папки без Git"
               ) : (
                 "Git · Рабочая папка"
               )}
@@ -435,7 +442,9 @@ export default function Review({
                 >
                   {notice ||
                     (answer
-                      ? "Для отката откройте «Весь проект»"
+                      ? project[0]?.local
+                        ? "Снимок папки без Git"
+                        : "Для отката откройте «Весь проект»"
                       : busy
                         ? "Откат доступен после ответа"
                         : file.note)}

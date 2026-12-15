@@ -1,7 +1,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { useState } from "react";
-import { send, useChat, type Thread } from "./store";
+import { projectSelected, send, useChat, type Thread } from "./store";
 import { codexError, stream } from "./stream";
 import {
   Check,
@@ -24,7 +24,7 @@ export function ProjectTools({
   lock: (value: boolean) => void;
 }) {
   const accounts = window.go!.codex!.Accounts!;
-  const { profileId, approval, id, task } = thread;
+  const { profileId, approval, id, task, detected } = thread;
   const [query, search] = useState("");
   const visibleSkills = (thread.skills ?? []).filter((s) =>
     s.toLowerCase().includes(query.trim().toLowerCase()),
@@ -48,6 +48,23 @@ export function ProjectTools({
         skills: info.skills,
         skill: info.skills.includes(t.skill ?? "") ? t.skill : undefined,
       }));
+    } catch (e) {
+      warn(codexError(e));
+    } finally {
+      lock(false);
+      set(false);
+    }
+  }
+  async function selectDetected(path: string) {
+    if (!detected || disabled || loading) return;
+    lock(true);
+    set(true);
+    warn("");
+    try {
+      projectSelected(
+        id,
+        await accounts.SelectDetectedProject(profileId, detected.task, path),
+      );
     } catch (e) {
       warn(codexError(e));
     } finally {
@@ -86,6 +103,52 @@ export function ProjectTools({
               Разрешить один раз
             </button>
           </div>
+        </div>
+      )}
+      {detected && (
+        <div className="detected-project">
+          <FolderOpen aria-hidden />
+          <div role="status">
+            {detected.error && <p role="alert">{detected.error}</p>}
+            {detected.defaultFolder ? (
+              <>
+                <strong>Выберите созданный проект</strong>
+                <div className="flex flex-wrap gap-1">
+                  {detected.options?.map((path) => (
+                    <button
+                      key={path}
+                      title={path}
+                      disabled={disabled || loading}
+                      onClick={() => void selectDetected(path)}
+                    >
+                      {path.split(/[\\/]/).slice(-2).join(" / ")}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <strong>
+                  {detected.pending ? "Найден проект" : "Подключён проект"}{" "}
+                  {detected.folder.split(/[\\/]/).pop()}
+                </strong>
+                <div className="caption truncate" title={detected.folder}>
+                  {detected.pending
+                    ? "Правки доступны в «Изменениях». Подключим после ответа."
+                    : detected.folder}
+                </div>
+              </>
+            )}
+          </div>
+          {!detected.pending && (
+            <button
+              disabled={disabled || loading}
+              title="Вернуться в папку профиля, сохранив файлы"
+              onClick={() => void selectDetected("")}
+            >
+              {detected.defaultFolder ? "Пропустить" : "Отменить"}
+            </button>
+          )}
         </div>
       )}
       {thread.preview?.error && <p role="alert">{thread.preview.error}</p>}

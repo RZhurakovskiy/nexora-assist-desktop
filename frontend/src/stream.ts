@@ -46,7 +46,14 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
     | Result
     | { kind: "limits"; limits: Limits }
     | {
-        kind: "delta" | "replace" | "action" | "approval" | "activity" | "diff";
+        kind:
+          | "delta"
+          | "replace"
+          | "action"
+          | "approval"
+          | "activity"
+          | "diff"
+          | "project";
         text: string;
       }
   );
@@ -55,12 +62,20 @@ export type Source = (
   append: (
     text: string,
     replace?: boolean,
-    action?: boolean | "activity" | "diff",
+    action?: boolean | "activity" | "diff" | "project",
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
 ) => Promise<Result>;
 
+export type ProjectSelection = {
+  task: string;
+  folder: string;
+  options: string[] | null;
+  defaultFolder: boolean;
+  pending: boolean;
+  error?: string;
+};
 export type Profile = { id: string; name: string };
 type Live = {
   Connect(local: number, login: boolean): Promise<Connection>;
@@ -118,6 +133,11 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          SelectDetectedProject(
+            owner: string,
+            task: string,
+            path: string,
+          ): Promise<ProjectSelection>;
           ProjectChanges(
             owner: string,
           ): Promise<import("./review/patch").ReviewFile[]>;
@@ -277,6 +297,7 @@ export const stream: Source = async (request, append, signal) => {
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")
         append(event.text, false, true);
+      if (event.kind === "project") append(event.text, false, "project");
       if (!signal.aborted && event.kind === "diff")
         append(event.text, false, "diff");
       if (!signal.aborted && event.kind === "activity")

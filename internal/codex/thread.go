@@ -17,6 +17,7 @@ type ThreadPage struct {
 	NextCursor string   `json:"nextCursor"`
 }
 type Item struct {
+	Cwd              string
 	Command          string
 	AggregatedOutput string
 	Changes          []struct{ Path, Diff string }
@@ -151,9 +152,15 @@ func activity(item Item) string {
 }
 
 func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update)) error {
-	return c.stream(ctx, id, turn, nil, emit)
+	return c.stream(ctx, id, turn, nil, nil, emit)
 }
-func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit func(Update)) error {
+func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *discovery, emit func(Update)) error {
+	var tick <-chan time.Time
+	if watch != nil {
+		timer := time.NewTicker(time.Second)
+		defer timer.Stop()
+		tick = timer.C
+	}
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
 	// После дополнения итоговый текст может исправить уже показанный фрагмент.
@@ -199,6 +206,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 	completed := map[string]bool{}
 	for {
 		select {
+		case <-tick:
+			if len(running) > 0 && ctx.Err() == nil {
+				watch.refresh(ctx, b, emit)
+			}
 		case <-cancel:
 			cancel = nil
 			timeout, stop := context.WithTimeout(context.Background(), 5*time.Second)
@@ -264,6 +275,12 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, emit fu
 			case "item/agentMessage/delta":
 				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":
+				if watch != nil && (p.Item.Type == "commandExecution" || p.Item.Type == "fileChange") {
+					watch.observe(p.Item)
+					if e.Method == "item/completed" && ctx.Err() == nil {
+						watch.refresh(ctx, b, emit)
+					}
+				}
 				if p.Item.Type == "agentMessage" {
 					if e.Method == "item/completed" {
 						message(p.Item.ID, p.Item.Text, true)
