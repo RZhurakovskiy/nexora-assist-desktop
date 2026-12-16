@@ -1,9 +1,16 @@
 import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Action } from "./Action";
 import { Activity } from "./Activity";
-import { CheckCheck, ChevronDown, ListChecks, Terminal } from "lucide-react";
+import {
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Copy,
+  ListChecks,
+  Terminal,
+} from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -129,6 +136,43 @@ const ActionSummary = memo(function ActionSummary({
   );
 });
 
+function CopyMessage({ text, label }: { text: string; label: string }) {
+  const [result, setResult] = useState<"copied" | "failed">();
+  useEffect(() => {
+    if (!result) return;
+    const timer = setTimeout(() => setResult(undefined), 2000);
+    return () => clearTimeout(timer);
+  }, [result]);
+  async function copy() {
+    try {
+      if (window.runtime?.ClipboardSetText) {
+        const ok = await window.runtime.ClipboardSetText(text);
+        setResult(ok ? "copied" : "failed");
+      } else {
+        await navigator.clipboard.writeText(text);
+        setResult("copied");
+      }
+    } catch {
+      setResult("failed");
+    }
+  }
+  const title = result === "copied" ? "Скопировано" : label;
+  return (
+    <>
+      <button
+        type="button"
+        className="icon message-copy"
+        title={title}
+        aria-label={title}
+        onClick={copy}
+      >
+        {result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
+      </button>
+      {result === "failed" && <span role="alert">Не удалось скопировать</span>}
+    </>
+  );
+}
+
 export const Bubble = memo(function Bubble({
   message,
   profile,
@@ -146,20 +190,24 @@ export const Bubble = memo(function Bubble({
   const [actionsOpen, setActionsOpen] = useState(false);
   if (message.role === "user") {
     const count = message.acceptedAdditions;
+    const text = hide ? withoutEmoji(message.text) : message.text;
     return (
       <div data-message={message.id}>
         <div className="user">
           <Attachments images={message.images} />
-          <p className="whitespace-pre-wrap wrap-anywhere">
-            {hide ? withoutEmoji(message.text) : message.text}
-          </p>
+          <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>
         </div>
-        {count && (
-          <div className="caption addition-receipt" role="status">
-            <CheckCheck aria-hidden size={16} />
-            {count === 1
-              ? "Дополнение принято"
-              : "Все дополнения приняты · " + count}
+        {(text || count) && (
+          <div className="message-meta caption">
+            {count && (
+              <span className="addition-receipt" role="status">
+                <CheckCheck aria-hidden size={16} />
+                {count === 1
+                  ? "Дополнение принято"
+                  : "Все дополнения приняты · " + count}
+              </span>
+            )}
+            {text && <CopyMessage text={text} label="Копировать сообщение" />}
           </div>
         )}
       </div>
@@ -196,12 +244,19 @@ export const Bubble = memo(function Bubble({
         ) : activity ? (
           <Activity {...activity} approval={!!approval} />
         ) : null}
-        {message.duration && (
-          <small className="caption block mt-2">
-            Время выполнения · {Math.floor(message.duration / 60) || ""}
-            {message.duration >= 60 ? " мин " : ""}
-            {message.duration % 60} сек
-          </small>
+        {!streaming && (message.text || message.duration) && (
+          <div className="message-meta caption">
+            {message.text && (
+              <CopyMessage text={message.text} label="Копировать ответ" />
+            )}
+            {message.duration && (
+              <span>
+                Время выполнения · {Math.floor(message.duration / 60) || ""}
+                {message.duration >= 60 ? " мин " : ""}
+                {message.duration % 60} сек
+              </span>
+            )}
+          </div>
         )}
       </div>
     </div>

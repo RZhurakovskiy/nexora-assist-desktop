@@ -93,6 +93,25 @@ const assert = require("node:assert/strict");
           await show();
           assert.equal(await cards.count(), count);
           await cards.last().locator(".quota").first().waitFor();
+          const meter = cards
+            .first()
+            .locator('.quota[data-level="ok"]')
+            .first();
+          assert(
+            await meter.evaluate((el) => {
+              const accent = getComputedStyle(el)
+                .getPropertyValue("--accent")
+                .trim();
+              const color = getComputedStyle(el.querySelector("b")).color;
+              return (
+                getComputedStyle(el).getPropertyValue("--ink").trim() ===
+                  accent &&
+                color ===
+                  getComputedStyle(el.querySelector(".quota-track span"))
+                    .backgroundColor
+              );
+            }),
+          );
           assert(!(await cards.first().innerText()).includes("@"));
           const prompt = "Запусти локальный сайт текущего проекта";
           assert(!(await p.locator("header").innerText()).includes(prompt));

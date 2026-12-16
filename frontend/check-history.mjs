@@ -18,6 +18,13 @@ try {
         attachments: [],
       }));
     window.go = {
+      profiles: {
+        Startup: {
+          Active: async () => "test",
+          Appearance: async () => ({ theme: "graphite" }),
+          NotificationsEnabled: async () => false,
+        },
+      },
       codex: {
         Bridge: {
           Connect: async () => ({
@@ -62,7 +69,6 @@ try {
     };
   });
   await page.goto(app.resolvedUrls.local[0]);
-  await page.getByText("Войти через ChatGPT").click();
   await page.waitForSelector("[data-message='399']", { state: "attached" });
   await page.getByText("Загрузить предыдущие сообщения").click();
   await page.waitForSelector("[data-message='-30']", { state: "attached" });
@@ -103,7 +109,8 @@ try {
   await page.keyboard.press("Control+c");
   const copied = await page.evaluate(() => window.copied);
   assert.match(copied, /Строка 0[^]*Строка 1[^]*Строка 2/);
-  const input = page.locator("textarea");
+  assert(!copied.includes("Копировать"));
+  const input = page.locator(".composer textarea");
   await input.fill("Вопрос");
   await input.press("Enter");
   await page.waitForFunction(() => window.emit);
@@ -120,9 +127,13 @@ try {
   assert.equal(await input.inputValue(), "черновик");
   assert.equal(await top(), before);
   const click = (name) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await click("История");
-  await page.getByLabel("Профиль истории").selectOption("other");
+    page
+      .locator("aside, .history")
+      .getByRole("button", { name, exact: true })
+      .click();
+  await click("История и архив");
+  await page.getByLabel("Профиль истории").click();
+  await page.getByRole("option", { name: "Другой" }).click();
   await page.getByRole("searchbox").fill("Другое");
   await page.getByText("Бесед не найдено").waitFor();
   await page.getByRole("searchbox").fill("тест");
@@ -137,11 +148,13 @@ try {
   await page.locator("nav button").nth(1).click();
   assert.equal(await input.inputValue(), "черновик");
   assert.equal(await top(), before);
-  await click("История");
-  await page.getByLabel("Профиль истории").selectOption("test");
+  await click("История и архив");
   await click("Тест test");
   assert.equal(
-    await page.getByRole("button", { name: "Удалить" }).isDisabled(),
+    await page
+      .locator(".history")
+      .getByRole("button", { name: "Удалить" })
+      .isDisabled(),
     true,
   );
   await click("Закрыть");

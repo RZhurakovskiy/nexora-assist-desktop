@@ -16,6 +16,10 @@ const assert = require("node:assert/strict");
         attempt = 0;
       const listeners = new Set();
       window.runtime = {
+        ClipboardSetText: async (text) => {
+          window.copiedMessage = text;
+          return true;
+        },
         EventsOn: (_, fn) => {
           listeners.add(fn);
           return () => listeners.delete(fn);
@@ -295,6 +299,65 @@ const assert = require("node:assert/strict");
     await large.locator("code").waitFor({ state: "detached" });
     await reply("p", "completed");
     await p.getByText(/Время выполнения/).waitFor();
+    const word = p.locator(".user p").filter({ hasText: "Добавь примеры" });
+    await word.scrollIntoViewIfNeeded();
+    const point = await word.evaluate((el) => {
+      const range = document.createRange();
+      range.setStart(el.firstChild, "Добавь ".length);
+      range.setEnd(el.firstChild, el.textContent.length);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return {
+        position: { x: x - box.x + width / 2, y: y - box.y + height / 2 },
+        highlight: getComputedStyle(el, "::selection").backgroundColor,
+        bubble: getComputedStyle(el.closest(".user")).backgroundColor,
+      };
+    });
+    assert.notEqual(point.highlight, point.bubble);
+    await word.dblclick({ position: point.position });
+    await p.evaluate(() =>
+      document.addEventListener(
+        "copy",
+        (event) => {
+          window.copiedWord = getSelection().toString();
+          event.preventDefault();
+        },
+        { once: true },
+      ),
+    );
+    await p.keyboard.press("Control+c");
+    assert.equal(await p.evaluate(() => window.copiedWord), "примеры");
+    const message = p.locator("[data-message]").filter({ has: word });
+    await message.getByRole("button", { name: "Копировать сообщение" }).click();
+    await message.getByRole("button", { name: "Скопировано" }).waitFor();
+    assert.equal(
+      await p.evaluate(() => window.copiedMessage),
+      "Добавь примеры",
+    );
+    await p.getByRole("button", { name: "Копировать ответ" }).click();
+    assert.equal(
+      await p.evaluate(() => window.copiedMessage),
+      "Исправил цвет кнопки.",
+    );
+    await p.evaluate(() => {
+      window.runtime.ClipboardSetText = async () => false;
+    });
+    await message.locator(".message-copy").click();
+    await message.getByText("Не удалось скопировать").waitFor();
+    await p.evaluate(() => {
+      delete window.runtime.ClipboardSetText;
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text) => {
+            window.browserCopy = text;
+          },
+        },
+      });
+    });
+    await message.locator(".message-copy").press("Enter");
+    await message.getByRole("button", { name: "Скопировано" }).waitFor();
+    assert.equal(await p.evaluate(() => window.browserCopy), "Добавь примеры");
+    assert.equal(await message.getByRole("alert").count(), 0);
     await first.getByText("70%").waitFor();
     await p.locator(".user").getByText("Ещё").waitFor();
     await mode("Чат");

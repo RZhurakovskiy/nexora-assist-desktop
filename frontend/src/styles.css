@@ -355,13 +355,31 @@ textarea {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.message-meta,
 .addition-receipt {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: 5px;
-  margin: 6px 2px 0 0;
 }
+.message-meta {
+  margin-top: 4px;
+  flex-wrap: wrap;
+  user-select: none;
+}
+.user + .message-meta {
+  justify-content: flex-end;
+}
+.message-copy {
+  width: 28px;
+  height: 28px;
+}
+.message-copy svg {
+  width: 16px;
+  height: 16px;
+}
+.message-copy:hover,
+.message-copy:focus-visible,
+.message-copy .lucide-check,
 .addition-receipt svg {
   color: var(--accent);
 }
@@ -656,7 +674,13 @@ textarea {
 /* Сохраняем узлы для выделения через несколько сообщений. */
 [data-message] {
   content-visibility: auto;
-  contain-intrinsic-block-size: auto 78px;
+  contain-intrinsic-block-size: auto 98px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+[data-message] ::selection {
+  background: var(--accent);
+  color: var(--bg);
 }
 .user .attachment .image-preview {
   width: 112px;
@@ -1174,12 +1198,9 @@ footer.content {
   gap: 7px;
 }
 .quota {
-  --ink: #29795d;
+  --ink: var(--accent);
   font-size: 12px;
   line-height: 16px;
-}
-[data-palette="dark"] .quota {
-  --ink: #72d7ac;
 }
 .quota[data-level="low"] {
   --ink: var(--warning);

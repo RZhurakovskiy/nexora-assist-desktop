@@ -75,6 +75,15 @@
   await close();
   window.runtime.EventsEmit("review-test", "pending");
   await completed(1);
+  const promptText = q(".user p");
+  if (
+    typeof window.runtime.ClipboardSetText !== "function" ||
+    !q('button[aria-label="Копировать сообщение"]') ||
+    !q('button[aria-label="Копировать ответ"]') ||
+    getComputedStyle(promptText, "::selection").backgroundColor ===
+      getComputedStyle(promptText.closest(".user")).backgroundColor
+  )
+    throw Error("Недоступно копирование или не видно выделение текста");
   await wait(
     () => notice() === "Подключён проект Mini Site" && folder() === "Mini Site",
     "Автоподключение",

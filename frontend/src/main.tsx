@@ -775,7 +775,7 @@ export function App({
                   {thread.messages.length === 0 ? (
                     <Welcome project={thread.mode === "project"} />
                   ) : (
-                    <div className="content space-y-6 py-6">
+                    <div className="content space-y-3 py-6">
                       {thread.messages.map((message) => {
                         const reply = message.id === thread.task?.id + "-reply";
                         return (
