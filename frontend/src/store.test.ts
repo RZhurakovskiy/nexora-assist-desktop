@@ -1,5 +1,30 @@
 import { expect, test } from "vitest";
-import { addFollowUp, send, stop, useChat } from "./store";
+import { addFollowUp, projectSelected, send, stop, useChat } from "./store";
+
+test("распознавание корня в папке профиля сохраняет навык и адрес сайта", () => {
+  const state = useChat.getState();
+  const id = state.active;
+  const preview = { url: "http://localhost:3000" };
+  const project = { folder: "profile", defaultFolder: true };
+  state.update(id, (t) => ({
+    ...t,
+    ...project,
+    mode: "project",
+    skill: "test",
+    preview,
+  }));
+  const selected = { ...project, task: "site", pending: false };
+  projectSelected(id, { ...selected, options: ["profile"], inProfile: true });
+  expect(useChat.getState().threads[0].detected?.inProfile).toBe(true);
+  projectSelected(id, { ...selected, options: null });
+  expect(useChat.getState().threads[0]).toMatchObject({
+    ...project,
+    detected: undefined,
+    skill: "test",
+    preview,
+  });
+  useChat.setState(state);
+});
 
 test("прерванное подключение не оставляет временную папку активной", async () => {
   const state = useChat.getState();

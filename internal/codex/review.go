@@ -185,7 +185,7 @@ func (a *Accounts) ProjectChanges(owner string) ([]ReviewFile, error) {
 	defer cancel()
 	files, err := projectChanges(ctx, dir)
 	if errors.Is(err, errNoRepository) {
-		return localChanges(ctx, dir)
+		return localChanges(ctx, dir, nil)
 	}
 	return files, err
 }

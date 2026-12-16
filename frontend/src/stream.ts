@@ -73,6 +73,7 @@ export type ProjectSelection = {
   folder: string;
   options: string[] | null;
   defaultFolder: boolean;
+  inProfile?: boolean;
   pending: boolean;
   error?: string;
 };
@@ -216,9 +217,12 @@ declare global {
   }
 }
 
-export function codexError(error: unknown) {
+export function codexError(
+  error: unknown,
+  cancellationMessage = "Операция отменена.",
+) {
   const reason = error instanceof Error ? error.message : error;
-  if (reason === "context canceled") return "Операция отменена.";
+  if (reason === "context canceled") return cancellationMessage;
   if (reason === "context deadline exceeded")
     return "Codex не ответил вовремя.";
   return typeof reason === "string" ? reason : "Codex недоступен.";

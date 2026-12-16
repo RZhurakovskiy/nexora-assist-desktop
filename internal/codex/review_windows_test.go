@@ -43,6 +43,10 @@ func TestProjectReviewWindow(t *testing.T) {
 	f := offlineSequence(t, gate,
 		command("site", "New-Item -ItemType Directory -Path 'Desktop/Mini Site'; Set-Content -LiteralPath 'Desktop/Mini Site/index.html' -Value '<h1>mini</h1>'; Set-Content -LiteralPath 'Desktop/Mini Site/style.css' -Value 'body { color: red }'"),
 		command("next", "if ((Split-Path -Leaf $PWD.Path) -eq 'Mini Site') { Set-Content -LiteralPath 'next.txt' -Value 'ok' }"),
+		command("split", `New-Item -ItemType Directory -Path 'Desktop/NextSite','pages' | Out-Null
+Set-Content -LiteralPath 'Desktop/NextSite/package.json','package.json' -Value '{"name":"next-site"}'
+Set-Content -LiteralPath 'pages/index.js' -Value 'export default function Home() {}'`),
+		command("root", "if ((Test-Path -LiteralPath 'pages/index.js') -and (Test-Path -LiteralPath 'package.json')) { Set-Content -LiteralPath 'root.txt' -Value 'ok' }"),
 		command("pair", "foreach ($name in 'First','Second') { New-Item -ItemType Directory -Path $name; Set-Content -LiteralPath ($name + '/index.html') -Value $name }"),
 		command("launch", "if ((Split-Path -Leaf $PWD.Path) -eq 'Second') { Set-Content -LiteralPath 'launched.txt' -Value 'ok' }"),
 		command("manual", "New-Item -ItemType Directory -Path 'Child'; Set-Content -LiteralPath 'Child/index.html' -Value 'child'"),
@@ -92,7 +96,7 @@ func TestProjectReviewWindow(t *testing.T) {
 	}
 	var live context.Context
 	ready := make(chan struct{})
-	completed := make(chan string, 5)
+	completed := make(chan string, 7)
 	accounts, shutdown := NewAccounts(startup, nil, func(e app.Event) {
 		<-ready
 		if e.Kind == "completed" {
@@ -161,8 +165,8 @@ func TestProjectReviewWindow(t *testing.T) {
 	if t.Failed() {
 		return
 	}
-	if len(completed) != 5 {
-		t.Fatalf("Завершено ответов: %d из 5", len(completed))
+	if len(completed) != cap(completed) {
+		t.Fatalf("Завершено ответов: %d из %d", len(completed), cap(completed))
 	}
 	if first := <-completed; first == "" || first != <-completed {
 		t.Fatal("Сменилась беседа после автоподключения")
@@ -171,6 +175,7 @@ func TestProjectReviewWindow(t *testing.T) {
 		name: original,
 		filepath.Join(desk, "Mini Site", "index.html"):            "<h1>mini</h1>\n",
 		filepath.Join(desk, "Mini Site", "next.txt"):              "ok\n",
+		filepath.Join(p.DefaultProject, "root.txt"):               "ok\n",
 		filepath.Join(p.DefaultProject, "Second", "launched.txt"): "ok\n",
 		filepath.Join(repo, "Child", "index.html"):                "child\n",
 	} {

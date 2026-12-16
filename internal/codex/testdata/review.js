@@ -39,6 +39,9 @@
       "Ответ " + n,
     );
   const review = async () => {
+    const drawer = await wait(() => q(".review-drawer"), "Просмотр изменений");
+    if (drawer.offsetWidth !== innerWidth || drawer.offsetHeight !== innerHeight)
+      throw Error("Изменения не занимают всё окно");
     for (const [name, value] of [
       ["index.html", "mini"],
       ["style.css", "red"],
@@ -89,12 +92,37 @@
       folder() === "Папка профиля" && document.body.innerText.includes(prompt),
     "Отмена",
   );
-  await send("Создай два сайта");
+  await send("Создай сайт NextSite");
   await completed(3);
-  await click('.detected-project button[title$="Second"]');
+  await wait(
+    () => notice() === "Проект подключён в папке профиля",
+    "Распознавание корня проекта",
+  );
+  if (
+    folder() !== "Папка профиля" ||
+    q(".detected-project button[title$='pages']")
+  )
+    throw Error("Папка страниц принята за проект");
+  await click(".review-trigger");
+  await button("Последний ответ");
+  await click('.rv-tree button[title="pages/index.js"]');
+  await wait(() => text(".rv-code")?.includes("Home"), "Страница NextSite");
+  if (
+    q(".rv-tree button[title*='Mini Site']") ||
+    q(".rv-tree button[title*='Desktop/']")
+  )
+    throw Error("В правках есть посторонние проекты");
+  await close();
+  await button("Скрыть");
+  await wait(() => !notice(), "Закрытие уведомления");
+  await send("Проверь корень NextSite");
+  await completed(4);
+  await send("Создай два сайта");
+  await completed(5);
+  await button("Папка профиля / Second");
   await wait(() => folder() === "Second", "Выбор");
   await click(".project-launch");
-  await completed(4);
+  await completed(6);
   await click(".project-folder");
   await wait(() => folder() !== "Second" && !!folder(), "Ручной выбор");
   const manual = folder();

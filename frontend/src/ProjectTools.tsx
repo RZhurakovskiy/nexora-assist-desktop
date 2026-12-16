@@ -12,6 +12,21 @@ import {
   Puzzle,
   X,
 } from "lucide-react";
+
+function projectLocation(path: string, profileId: string, compact = false) {
+  const parts = path.split(/[\\/]/);
+  const profile = parts.findIndex(
+    (part, i) => parts[i - 1] === "projects" && part === profileId,
+  );
+  if (profile >= 0)
+    return ["Папка профиля", ...parts.slice(profile + 1)].join(" / ");
+  if (!compact) return path;
+  const parent = parts.at(-2);
+  return [parent === "Desktop" ? "Рабочий стол" : parent, parts.at(-1)]
+    .filter(Boolean)
+    .join(" / ");
+}
+
 export function ProjectTools({
   openSite,
   thread,
@@ -110,18 +125,24 @@ export function ProjectTools({
           <FolderOpen aria-hidden />
           <div role="status">
             {detected.error && <p role="alert">{detected.error}</p>}
-            {detected.defaultFolder ? (
+            {detected.inProfile ? (
+              <strong>
+                {detected.pending
+                  ? "Найден проект в папке профиля"
+                  : "Проект подключён в папке профиля"}
+              </strong>
+            ) : detected.defaultFolder ? (
               <>
                 <strong>Выберите созданный проект</strong>
                 <div className="flex flex-wrap gap-1">
                   {detected.options?.map((path) => (
                     <button
                       key={path}
-                      title={path}
+                      title={projectLocation(path, profileId)}
                       disabled={disabled || loading}
                       onClick={() => void selectDetected(path)}
                     >
-                      {path.split(/[\\/]/).slice(-2).join(" / ")}
+                      {projectLocation(path, profileId, true)}
                     </button>
                   ))}
                 </div>
@@ -132,10 +153,13 @@ export function ProjectTools({
                   {detected.pending ? "Найден проект" : "Подключён проект"}{" "}
                   {detected.folder.split(/[\\/]/).pop()}
                 </strong>
-                <div className="caption truncate" title={detected.folder}>
+                <div
+                  className="caption truncate"
+                  title={projectLocation(detected.folder, profileId)}
+                >
                   {detected.pending
                     ? "Правки доступны в «Изменениях». Подключим после ответа."
-                    : detected.folder}
+                    : projectLocation(detected.folder, profileId)}
                 </div>
               </>
             )}
@@ -143,17 +167,28 @@ export function ProjectTools({
           {!detected.pending && (
             <button
               disabled={disabled || loading}
-              title="Вернуться в папку профиля, сохранив файлы"
+              title={
+                detected.inProfile
+                  ? "Скрыть уведомление"
+                  : "Вернуться в папку профиля, сохранив файлы"
+              }
               onClick={() => void selectDetected("")}
             >
-              {detected.defaultFolder ? "Пропустить" : "Отменить"}
+              {detected.inProfile
+                ? "Скрыть"
+                : detected.defaultFolder
+                  ? "Пропустить"
+                  : "Отменить"}
             </button>
           )}
         </div>
       )}
       {thread.preview?.error && <p role="alert">{thread.preview.error}</p>}
       {thread.preview?.url && (
-        <button className="row" onClick={() => openSite(thread.preview!.url!)}>
+        <button
+          className="row project-preview"
+          onClick={() => openSite(thread.preview!.url!)}
+        >
           Открыть сайт · {thread.preview.url}
         </button>
       )}
@@ -207,7 +242,8 @@ export function ProjectTools({
           <button
             title={
               thread.folder
-                ? thread.folder + " · Выбрать другую папку"
+                ? projectLocation(thread.folder, profileId) +
+                  " · Выбрать другую папку"
                 : "Выбрать папку проекта"
             }
             className="project-folder"

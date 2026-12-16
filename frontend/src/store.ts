@@ -214,7 +214,12 @@ export function projectSelected(id: number, selection: ProjectSelection) {
         const detected =
           t.id === id && selection.options?.length ? selection : undefined;
         // Пока ответ продолжается, папка доступна только для просмотра.
-        if (selection.pending) return { ...t, detected };
+        if (
+          selection.pending ||
+          (t.folder === selection.folder &&
+            t.defaultFolder === selection.defaultFolder)
+        )
+          return { ...t, detected };
         return {
           ...t,
           folder: selection.folder,

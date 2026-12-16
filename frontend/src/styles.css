@@ -876,6 +876,10 @@ main section > .profile-cards {
   transform: rotate(180deg);
 }
 
+.project-preview {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
 .project-tools,
 .compose-controls {
   display: flex;

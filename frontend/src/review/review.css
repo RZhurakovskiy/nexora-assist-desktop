@@ -29,26 +29,22 @@
   --del: light-dark(#b22c43, #ff929b);
   --rv-code: light-dark(#fdfdfe, #171719);
   position: fixed;
-  inset: 0 0 0 auto;
-  width: min(1440px, 96vw);
+  inset: 0;
   z-index: 25;
   display: flex;
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
-  box-shadow: -16px 0 60px #0003;
-  border-left: 1px solid var(--line);
   outline: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .review-drawer {
-    animation: review-slide 0.19s ease-out;
+    animation: review-fade 0.15s ease-out;
   }
 }
-@keyframes review-slide {
+@keyframes review-fade {
   from {
-    transform: translateX(60px);
     opacity: 0.55;
   }
 }
@@ -389,9 +385,6 @@
   padding-left: 19px;
 }
 @media (max-width: 960px) {
-  .review-drawer {
-    width: 100vw;
-  }
   .rv-tools .rv-switch button {
     font-size: 0;
     gap: 0;

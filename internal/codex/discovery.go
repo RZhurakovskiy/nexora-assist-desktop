@@ -15,21 +15,23 @@ import (
 )
 
 type ProjectSelection struct {
-	Task    string   `json:"task"`
-	Options []string `json:"options"`
-	Folder  string   `json:"folder"`
-	Default bool     `json:"defaultFolder"`
-	Pending bool     `json:"pending"`
-	Error   string   `json:"error,omitempty"`
+	Task      string   `json:"task"`
+	Options   []string `json:"options"`
+	Folder    string   `json:"folder"`
+	Default   bool     `json:"defaultFolder"`
+	InProfile bool     `json:"inProfile,omitempty"`
+	Pending   bool     `json:"pending"`
+	Error     string   `json:"error,omitempty"`
 }
 
 type discovery struct {
-	task, base string
-	parents    []string
-	existed    map[string]bool
-	hints      []string
-	choices    map[string]os.FileInfo
-	last       []string
+	task, base   string
+	parents      []string
+	existed      map[string]bool
+	hints        []string
+	choices      map[string]os.FileInfo
+	last         []string
+	profileFiles map[string]bool
 }
 
 func watchProjects(task, base string, parents ...string) *discovery {
@@ -37,6 +39,9 @@ func watchProjects(task, base string, parents ...string) *discovery {
 	for _, parent := range append([]string{base}, parents...) {
 		if !validFolder(parent) || slices.Contains(w.parents, parent) {
 			continue
+		}
+		if parent == base {
+			w.choices[base], _ = os.Lstat(base)
 		}
 		entries, err := os.ReadDir(parent)
 		if err != nil {
@@ -52,14 +57,25 @@ func watchProjects(task, base string, parents ...string) *discovery {
 
 func sourcePath(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
-	case ".html", ".htm", ".css", ".scss", ".less", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".py", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".cpp", ".c", ".h", ".cs", ".rb", ".dart", ".sql", ".xml", ".toml", ".json", ".md", ".yaml", ".yml", ".svg", ".txt", ".sh", ".ps1", ".mod":
+	case ".css", ".scss", ".less", ".xml", ".toml", ".json", ".md", ".yaml", ".yml", ".svg", ".txt", ".mod":
+		return true
+	}
+	return codeFile(path)
+}
+
+func ignoredDir(name string) bool {
+	if strings.HasPrefix(name, ".") {
+		return true
+	}
+	switch strings.ToLower(name) {
+	case "node_modules", "vendor", "target", "dist", "build", "out", "__pycache__":
 		return true
 	}
 	return false
 }
 
 // Не следуем по ссылкам, не читаем скрытые файлы, зависимости и результаты сборки.
-func walkSources(ctx context.Context, dir string, visit func(*os.Root, string) error) error {
+func walkSources(ctx context.Context, dir string, include map[string]bool, visit func(*os.Root, string) error) error {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return errFolder
@@ -80,12 +96,14 @@ func walkSources(ctx context.Context, dir string, visit func(*os.Root, string) e
 		if path == "." {
 			return nil
 		}
-		if d.IsDir() {
-			switch d.Name() {
-			case "node_modules", "vendor", "target", "dist", "build", "out", "__pycache__":
+		if include != nil && !strings.Contains(path, "/") && !include[path] {
+			if d.IsDir() {
 				return fs.SkipDir
 			}
-			if strings.HasPrefix(d.Name(), ".") || strings.Count(path, "/") > 12 {
+			return nil
+		}
+		if d.IsDir() {
+			if ignoredDir(d.Name()) || strings.Count(path, "/") > 12 {
 				return fs.SkipDir
 			}
 			return nil
@@ -97,27 +115,75 @@ func walkSources(ctx context.Context, dir string, visit func(*os.Root, string) e
 	})
 }
 
+func projectManifest(name string) bool {
+	switch strings.ToLower(name) {
+	case "package.json", "go.mod", "cargo.toml", "pyproject.toml", "composer.json", "pom.xml":
+		return true
+	}
+	return false
+}
+
+func moduleDir(name string) bool {
+	switch strings.ToLower(name) {
+	case "pages", "src", "components", "app", "lib", "hooks", "utils", "styles", "assets", "public", "static", "routes", "tests", "cmd", "internal":
+		return true
+	}
+	return false
+}
+
+func codeFile(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".html", ".htm", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro", ".py", ".go", ".rs", ".php", ".java", ".kt", ".swift", ".cpp", ".c", ".h", ".cs", ".rb", ".dart", ".sql", ".sh", ".ps1":
+		return true
+	}
+	return false
+}
+
+// Одних зависимостей, настроек сборки и деклараций типов недостаточно.
+func projectCode(path string) bool {
+	name := strings.ToLower(filepath.Base(path))
+	return codeFile(name) && !strings.Contains(name, ".config.") && !strings.HasSuffix(name, ".d.ts")
+}
+
 func containsSource(ctx context.Context, dir string) bool {
 	found := false
-	_ = walkSources(ctx, dir, func(_ *os.Root, path string) error {
-		switch strings.ToLower(filepath.Ext(path)) {
-		case ".txt", ".md", ".svg", ".yaml", ".yml":
-			return nil
-		case ".json":
-			if filepath.Base(path) != "package.json" {
-				return nil
-			}
+	_ = walkSources(ctx, dir, nil, func(_ *os.Root, path string) error {
+		if projectCode(path) {
+			found = true
+			return fs.SkipAll
 		}
-		found = true
-		return fs.SkipAll
+		return nil
 	})
 	return found
 }
 
-func localChanges(ctx context.Context, dir string) ([]ReviewFile, error) {
+// Внутренняя папка становится самостоятельным проектом только при наличии
+// собственного корня. Вложенные манифесты не учитываем.
+func independentProject(dir string, parentProject bool) bool {
+	module := moduleDir(filepath.Base(dir))
+	if !parentProject && !module {
+		return true
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() {
+			continue
+		}
+		name := strings.ToLower(entry.Name())
+		if projectManifest(name) || (!module && (name == "index.html" || name == "index.htm")) {
+			return true
+		}
+	}
+	return false
+}
+
+func localChanges(ctx context.Context, dir string, include map[string]bool) ([]ReviewFile, error) {
 	files := []ReviewFile{}
 	total := 0
-	err := walkSources(ctx, dir, func(root *os.Root, path string) error {
+	err := walkSources(ctx, dir, include, func(root *os.Root, path string) error {
 		if len(files) >= 500 {
 			return errLargeReview
 		}
@@ -209,13 +275,38 @@ func (w *discovery) scan(ctx context.Context) []string {
 	}
 	var result []string
 	for _, p := range w.parents {
+		if p == w.base && !sameDirectory(p, w.choices[p]) {
+			continue
+		}
 		entries, _ := os.ReadDir(p)
+		// В папке профиля код может появиться прямо в корне, без отдельной папки.
+		var hasManifest, newManifest, newCode bool
+		if p == w.base {
+			w.profileFiles = make(map[string]bool)
+			for _, entry := range entries {
+				if ctx.Err() != nil {
+					return nil
+				}
+				name := entry.Name()
+				if !entry.Type().IsRegular() || strings.HasPrefix(name, ".") {
+					continue
+				}
+				marker := projectManifest(name)
+				hasManifest = hasManifest || marker
+				if w.existed[filepath.Join(p, name)] || !sourcePath(name) || (!marker && !w.mentioned(name)) {
+					continue
+				}
+				w.profileFiles[name] = true
+				newManifest = newManifest || marker
+				newCode = newCode || projectCode(name)
+			}
+		}
 		for _, e := range entries {
 			if ctx.Err() != nil {
 				return nil
 			}
 			path := filepath.Join(p, e.Name())
-			if w.existed[path] || !e.IsDir() || strings.HasPrefix(e.Name(), ".") || e.Name() == "node_modules" || !w.mentioned(e.Name()) {
+			if w.existed[path] || !e.IsDir() || ignoredDir(e.Name()) || !w.mentioned(e.Name()) {
 				continue
 			}
 			// Привязываем выбор к первой найденной папке, даже если путь использовали повторно.
@@ -226,8 +317,18 @@ func (w *discovery) scan(ctx context.Context) []string {
 			if !sameDirectory(path, info) || !containsSource(ctx, path) {
 				continue
 			}
+			if p == w.base && !independentProject(path, hasManifest) {
+				if hasManifest {
+					newCode = true
+					w.profileFiles[e.Name()] = true
+				}
+				continue
+			}
 			w.choices[path] = info
 			result = append(result, path)
+		}
+		if newManifest && newCode {
+			result = append(result, w.base)
 		}
 	}
 	return result
@@ -250,7 +351,8 @@ func (w *discovery) selection() ProjectSelection {
 	sel := ProjectSelection{Task: w.task, Options: w.last, Folder: w.base, Default: true}
 	if len(w.last) == 1 {
 		sel.Folder = w.last[0]
-		sel.Default = false
+		sel.Default = sel.Folder == w.base
+		sel.InProfile = sel.Default
 	}
 	return sel
 }
@@ -260,10 +362,13 @@ func (s ProjectSelection) send(emit func(Update)) {
 }
 
 func (b *Bridge) attachProject(w *discovery, path string) (ProjectSelection, error) {
+	inProfile := path == w.base
 	if path == "" {
 		path = w.base
+	} else if !slices.Contains(w.last, path) {
+		return ProjectSelection{}, errFolder
 	}
-	if path != w.base && (!slices.Contains(w.last, path) || !sameDirectory(path, w.choices[path])) {
+	if !sameDirectory(path, w.choices[path]) {
 		return ProjectSelection{}, errFolder
 	}
 	p := b.profile
@@ -284,6 +389,7 @@ func (b *Bridge) attachProject(w *discovery, path string) (ProjectSelection, err
 	}
 	sel := w.selection()
 	sel.Default = path == w.base
+	sel.InProfile = inProfile
 	sel.Folder = path
 	return sel, nil
 }

@@ -464,13 +464,19 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 			}
 			if len(watch.last) > 0 {
 				sel := watch.selection()
+				var include map[string]bool
 				if err != nil || ctx.Err() != nil {
 					sel.Folder = dir
 					sel.Default = true
+					sel.InProfile = false
 					sel.Options = nil
 				} else {
 					watch.hints = nil
 					watch.existed = nil
+					if sel.InProfile {
+						include = watch.profileFiles
+					}
+					watch.profileFiles = nil
 					b.detected = watch
 					if !sel.Default {
 						if _, saveErr := b.attachProject(watch, sel.Folder); saveErr != nil {
@@ -481,9 +487,9 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 					}
 				}
 				sel.send(publish)
-				if !sel.Default && !hasPatch {
+				if (!sel.Default || sel.InProfile) && !hasPatch {
 					// Команда терминала может создать сайт без событий fileChange.
-					if files, readErr := localChanges(ctx, sel.Folder); readErr == nil {
+					if files, readErr := localChanges(ctx, sel.Folder, include); readErr == nil {
 						for _, file := range files {
 							if file.Patch != "" {
 								publish(Update{"action", file.Path + "\n" + file.Patch})

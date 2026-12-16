@@ -273,7 +273,7 @@ export function App({
       warn("");
       if (compact) collapse(true);
     } catch (e) {
-      setNotice(codexError(e));
+      setNotice(codexError(e, ""));
     } finally {
       setPending(false);
       setAdding(false);
@@ -307,7 +307,7 @@ export function App({
       }
       browse(false);
     } catch (error) {
-      setNotice(codexError(error));
+      setNotice(codexError(error, ""));
     } finally {
       setRefreshing(false);
       setPending(false);

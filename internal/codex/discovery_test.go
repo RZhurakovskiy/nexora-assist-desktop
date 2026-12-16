@@ -5,10 +5,95 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
+
+func TestProjectRoots(t *testing.T) {
+	for _, tt := range []struct {
+		name                  string
+		before, created, want []string
+	}{
+		{
+			name:    "NextSite with only dependencies on desktop",
+			created: []string{"Desktop/NextSite/package.json", "Desktop/NextSite/package-lock.json", "Desktop/NextSite/node_modules/next/index.js", "profile/package.json", "profile/pages/index.js", "profile/pages/_app.js", "profile/pages/style.css", "profile/.next/server/index.js"},
+			want:    []string{"profile"},
+		},
+		{
+			name:    "NextSite complete on desktop",
+			created: []string{"profile/pages/index.js", "profile/src/App.tsx", "profile/components/Button.tsx", "profile/public/index.html", "Desktop/NextSite/package.json", "Desktop/NextSite/pages/index.js"},
+			want:    []string{"Desktop/NextSite"},
+		},
+		{
+			name:    "static site on desktop and configuration without source",
+			created: []string{"Desktop/NextSite/package.json", "Desktop/NextSite/next.config.js", "Desktop/NextSite/next-env.d.ts", "Desktop/App/index.html"},
+			want:    []string{"Desktop/App"},
+		},
+		{
+			name:    "existing project gets new modules",
+			before:  []string{"profile/package.json"},
+			created: []string{"profile/pages/index.js", "profile/components/Menu.tsx", "profile/src/main.ts", "profile/lib/colors.ts", "profile/build/main.js"},
+		},
+		{
+			name:    "Go project in profile",
+			created: []string{"profile/go.mod", "profile/cmd/server/main.go", "profile/internal/store/store.go"},
+			want:    []string{"profile"},
+		},
+		{
+			name:    "standalone child with its own manifest",
+			before:  []string{"profile/package.json"},
+			created: []string{"profile/src/package.json", "profile/src/index.ts", "profile/pages/index.js", "Desktop/Site/index.html"},
+			want:    []string{"profile/src", "Desktop/Site"},
+		},
+		{
+			name:    "two separate sites with identical manifests",
+			created: []string{"profile/First/package.json", "profile/First/src/index.js", "Desktop/Second/package.json", "Desktop/Second/src/index.js"},
+			want:    []string{"profile/First", "Desktop/Second"},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			abs := func(p string) string { return filepath.Join(root, p) }
+			write := func(p string) {
+				t.Helper()
+				if err := os.MkdirAll(filepath.Dir(abs(p)), 0700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(abs(p), []byte("{}"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, p := range []string{"profile", "Desktop"} {
+				if err := os.Mkdir(abs(p), 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, p := range tt.before {
+				write(p)
+			}
+			w := watchProjects("task", abs("profile"), abs("Desktop"))
+			for _, p := range tt.created {
+				write(p)
+				w.observe(Item{Type: "commandExecution", Command: "create '" + abs(p) + "'"})
+				w.last = w.scan(t.Context())
+				for _, candidate := range w.last {
+					if !slices.ContainsFunc(tt.want, func(path string) bool { return candidate == abs(path) }) {
+						t.Errorf("после %s лишняя папка %s", p, candidate)
+					}
+				}
+			}
+			var want []string
+			for _, p := range tt.want {
+				want = append(want, abs(p))
+			}
+			if !slices.Equal(w.last, want) {
+				t.Fatalf("найдены %v, нужны %v", w.last, want)
+			}
+		})
+	}
+}
 
 func TestDiscoverSiteFromCommand(t *testing.T) {
 	base, desk := t.TempDir(), t.TempDir()
@@ -77,6 +162,37 @@ func TestDiscoverSiteFromCommand(t *testing.T) {
 	}
 	if _, err = api.SelectDetectedProject("owner", "task", site); err != nil || b.workdir() != site {
 		t.Fatal(err)
+	}
+}
+
+func TestProfileProjectReplaced(t *testing.T) {
+	root := t.TempDir()
+	base := filepath.Join(root, "profile")
+	create := func() {
+		t.Helper()
+		if err := os.Mkdir(base, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create()
+	w := watchProjects("task", base)
+	for _, file := range []string{"package.json", "index.js"} {
+		if err := os.WriteFile(filepath.Join(base, file), []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.observe(Item{Type: "commandExecution", Command: "create package.json index.js"})
+	w.last = w.scan(t.Context())
+	if !w.selection().InProfile {
+		t.Fatal(w.last)
+	}
+	if err := os.Rename(base, filepath.Join(root, "saved")); err != nil {
+		t.Fatal(err)
+	}
+	create()
+	b := &Bridge{profile: profiles.ChatProfile{Project: base}}
+	if _, err := b.attachProject(w, base); err != errFolder {
+		t.Fatal("Папка профиля подменена", err)
 	}
 }
 

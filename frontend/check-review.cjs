@@ -145,7 +145,7 @@ const data = [
                         task: r.taskId,
                         folder: multiple ? "project" : folder,
                         options: multiple
-                          ? [folder, "Desktop/Test Two"]
+                          ? [folder, "C:\\Nexora\\projects\\p\\Test Two"]
                           : [folder],
                         defaultFolder: multiple,
                         pending,
@@ -172,6 +172,13 @@ const data = [
       await p.locator(".rv-cell mark").first().waitFor({ state: "attached" });
       assert.equal(await p.locator(".rv-top .rv-stats").textContent(), "+24−9");
       await p.waitForTimeout(330);
+      const checkSize = async () =>
+        assert.deepEqual(await p.locator(".review-drawer").boundingBox(), {
+          x: 0,
+          y: 0,
+          ...p.viewportSize(),
+        });
+      await checkSize();
       assert.equal(await p.locator(".rv-hunk").count(), 2);
       assert.equal(await p.locator(".rv-tree button").count(), 8);
       if (process.env.NEXORA_REVIEW)
@@ -192,7 +199,10 @@ const data = [
         -1,
         true,
       ]);
+      await p.setViewportSize({ width: 1800, height: 960 });
+      await checkSize();
       await p.setViewportSize({ width: 840, height: 540 });
+      await checkSize();
       await p.getByTitle("Рядом", { exact: true }).click();
       assert(
         await p
@@ -233,8 +243,33 @@ const data = [
         window.site(false, true);
         window.sendEvent("completed", "");
       });
-      await p.getByText("Desktop / Test Two").click();
+      await p.getByText("Рабочий стол / Test Site").waitFor();
+      const option = p.getByText("Папка профиля / Test Two");
+      assert.equal(
+        await option.getAttribute("title"),
+        "Папка профиля / Test Two",
+      );
+      await option.click();
       await p.getByText("Подключён проект Test Two").waitFor();
+      assert.equal(
+        await p.locator(".detected-project .caption").textContent(),
+        "Папка профиля / Test Two",
+      );
+      await p.evaluate(() => delete window.sendEvent);
+      await p.locator(".project-launch").click();
+      await p.waitForFunction(() => window.sendEvent !== undefined);
+      await p.evaluate(() => {
+        window.sendEvent("delta", "http://127.0.0.1:3000/");
+        window.sendEvent("completed", "");
+      });
+      const site = p.getByText("Открыть сайт · http://127.0.0.1:3000/");
+      await site.waitFor();
+      for (const width of [840, 1440]) {
+        await p.setViewportSize({ width, height: 720 });
+        const link = await site.boundingBox();
+        const tools = await p.locator(".project-tools").boundingBox();
+        assert.equal(tools.y - link.y - link.height, 8);
+      }
       assert.deepEqual(errors, []);
       await p.close();
       console.log(theme, "OK");

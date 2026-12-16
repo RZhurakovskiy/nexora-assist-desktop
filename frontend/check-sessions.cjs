@@ -56,6 +56,12 @@ const assert = require("node:assert/strict");
         },
         codex: {
           Accounts: {
+            AddProfile: () =>
+              new Promise((_, reject) => {
+                window.failAddProfile = reject;
+              }),
+            CancelAddProfile: async () =>
+              window.failAddProfile("context canceled"),
             List: async () => [
               { id: "p", name: "Работа" },
               { id: "q", name: "Личный" },
@@ -131,6 +137,17 @@ const assert = require("node:assert/strict");
     await p.getByText("Обновляем сессию…").waitFor();
     await p.evaluate(() => window.finishRefresh());
     await p.getByText("Сессия обновлена").waitFor();
+    assert.equal(await draft.inputValue(), "Проверка обновления");
+    const accountAlert = p.locator(".account [role=alert]");
+    await click("Добавить профиль");
+    await p.getByText("Войдите в другой аккаунт ChatGPT в браузере.").waitFor();
+    await p.evaluate(() => window.failAddProfile(new Error("Ошибка входа")));
+    await accountAlert.getByText("Ошибка входа").waitFor();
+    await click("Добавить профиль");
+    await click("Отменить");
+    await p.getByText("Добавить профиль", { exact: true }).waitFor();
+    assert.equal(await accountAlert.count(), 0);
+    assert.equal(await cards.count(), 2);
     assert.equal(await draft.inputValue(), "Проверка обновления");
     await click("С подтверждением");
     await click("Отмена");
