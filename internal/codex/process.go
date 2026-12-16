@@ -80,7 +80,9 @@ func spawn(c Config) (*process, error) {
 			return nil, ErrEngine
 		}
 	}
-	cmd := exec.Command(binary, "app-server", "--stdio", "-c", `cli_auth_credentials_store="keyring"`)
+	cmd := exec.Command(binary, "app-server", "--stdio",
+		"-c", `cli_auth_credentials_store="keyring"`,
+		"-c", "features.default_mode_request_user_input=true")
 	cmd.Env = environment(c.Engine, sandboxPath(c.Home))
 	cmd.Dir = sandboxPath(c.Directory)
 	configure(cmd)

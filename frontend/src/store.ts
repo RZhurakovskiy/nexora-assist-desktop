@@ -8,6 +8,7 @@ type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   followUpError?: string;
   steering?: boolean;
+  waiting?: string;
   lastDiff?: string;
   detected?: ProjectSelection;
   modePreview?: boolean;
@@ -289,7 +290,10 @@ export async function send(
     choice &&
     !t.messages.some(
       (m) =>
-        m.id === choice.id && m.questions?.length && m.questionState !== "sent",
+        m.id === choice.id &&
+        !m.requiresAnswer &&
+        m.questions?.length &&
+        m.questionState !== "sent",
     )
   )
     return;
@@ -342,7 +346,9 @@ export async function send(
   let frame: ReturnType<typeof setTimeout> | undefined;
   const messages = (item: Thread, status?: Task["status"]) => {
     const list = item.messages.map((m): Message => {
-      if (choice && status && m.id === choice.id)
+      if (status && m.id === item.waiting)
+        return { ...m, questionState: "closed" };
+      if (choice && status && m.id === choice.id && m.questionState !== "sent")
         return {
           ...m,
           questionState: status === "completed" ? "sent" : "failed",
@@ -375,12 +381,48 @@ export async function send(
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace, action, approval) => {
-        if (action === "question") {
+        if (action === "inputClosed") {
+          const result: { id: string; answers: string[][] | null } =
+            JSON.parse(chunk);
+          label = "Готовлю ответ";
+          update(id, (item) => {
+            if (item.waiting !== result.id) return item;
+            const answers = result.answers;
+            return {
+              ...item,
+              waiting: undefined,
+              activity: item.activity && { ...item.activity, label },
+              messages: item.messages.map((m): Message =>
+                m.id !== result.id
+                  ? m
+                  : {
+                      ...m,
+                      questionState: answers ? "sent" : "closed",
+                      text: m
+                        .questions!.map((q, i) =>
+                          [q.title, ...(answers?.[i] ?? [])].join("\n"),
+                        )
+                        .join("\n\n"),
+                    },
+              ),
+            };
+          });
+          return;
+        }
+        if (action === "question" || action === "input") {
           const prompt: Message = JSON.parse(chunk);
           if (!prompt.questions?.length || !prompt.id) return;
+          prompt.requiresAnswer = action === "input";
+          if (prompt.requiresAnswer)
+            prompt.text = prompt.questions.map((q) => q.title).join("\n\n");
           update(id, (item) => {
             if (item.messages.some((m) => m.id === prompt.id)) return item;
-            const list = item.messages.slice();
+            // Новый вопрос в этом ходе подтверждает доставку предыдущего ответа.
+            const list = item.messages.map((m): Message =>
+              choice && m.id === choice.id
+                ? { ...m, questionState: "sent" }
+                : m,
+            );
             const index = list.findIndex((m) => m.id === answer.id);
             if (index < 0) return item;
             // Закрепляем вступление. Следующий фрагмент придёт после вопроса.
@@ -398,7 +440,11 @@ export async function send(
             list.splice(index, 1, ...segment, prompt, { ...answer });
             shown = "";
             actions = [];
-            return { ...item, messages: list };
+            return {
+              ...item,
+              messages: list,
+              waiting: prompt.requiresAnswer ? prompt.id : item.waiting,
+            };
           });
           return;
         }
@@ -471,6 +517,7 @@ export async function send(
     draft:
       !keepDraft && status === "failed" && !item.draft ? t.draft : item.draft,
     detected: item.detected?.pending ? undefined : item.detected,
+    waiting: undefined,
     approval: undefined,
     activity: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",

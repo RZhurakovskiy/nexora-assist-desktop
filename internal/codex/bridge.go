@@ -37,6 +37,7 @@ type Bridge struct {
 	desktop       func() string
 	detected      *discovery
 	approval      *grant
+	input         *pendingInput
 	skills        map[string]string
 	historyMu     sync.Mutex
 	reader        *Client
@@ -108,6 +109,7 @@ func (b *Bridge) enter(task string) (context.Context, error) {
 func (b *Bridge) release() {
 	b.mu.Lock()
 	b.approval = nil
+	b.input = nil
 	defer b.mu.Unlock()
 	b.cancel()
 	b.cancel = nil
@@ -352,7 +354,7 @@ func (b *Bridge) Older(local int, cursor string) (State, error) {
 func (b *Bridge) Steer(task, text string, images []string) error {
 	b.mu.Lock()
 	steer := b.steer
-	ok := !b.closed && b.task == task && steer != nil
+	ok := !b.closed && b.task == task && steer != nil && b.input == nil
 	b.mu.Unlock()
 	if !ok || !validMessage(text, images) {
 		return ErrRequest
@@ -471,8 +473,8 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	if req.Project && dir == b.profile.DefaultProject {
 		watch = watchProjects(req.TaskID, dir, b.desktop())
 	}
-	c.acceptApprovals.Store(true)
-	defer c.acceptApprovals.Store(false)
+	c.acceptRequests.Store(true)
+	defer c.acceptRequests.Store(false)
 	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
 	if err == nil {
 		turn := e.TurnID

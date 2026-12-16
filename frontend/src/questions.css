@@ -54,7 +54,7 @@
   border: 1px solid var(--line);
   font-size: var(--size-control);
 }
-.question-option span {
+.question-option span:first-child {
   display: grid;
   place-items: center;
   flex: 0 0 23px;
@@ -63,6 +63,13 @@
   color: var(--muted);
   background: var(--hover);
   font: 600 var(--size-small)/1 var(--font-ui);
+}
+.question-option small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--size-small);
+  line-height: 1.4;
 }
 .question-card .question-option[aria-pressed="true"] {
   background: var(--active);
@@ -97,7 +104,7 @@
 .question-send {
   margin-left: auto;
 }
-.question-option[aria-pressed="true"] span,
+.question-option[aria-pressed="true"] span:first-child,
 .question-card .question-send {
   color: var(--on-primary);
   background: var(--primary);

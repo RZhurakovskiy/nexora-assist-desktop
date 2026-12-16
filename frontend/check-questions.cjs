@@ -23,6 +23,7 @@ const { chromium } = require("playwright-core");
         };
         window.sent = [];
         window.steers = [];
+        window.answers = [];
         window.go = {
           profiles: {
             Startup: {
@@ -68,6 +69,11 @@ const { chromium } = require("playwright-core");
               Steer: async (owner, task, text, images) => {
                 if (window.rejectChoice) throw Error("Повторите отправку");
                 window.steers.push({ owner, task, text, images });
+              },
+              AnswerQuestions: async (owner, task, id, answers) => {
+                if (window.rejectChoice) throw Error("Повторите отправку");
+                window.answers.push({ owner, task, id, answers });
+                window.emit("inputClosed", JSON.stringify({ id, answers }));
               },
             },
           },
@@ -182,6 +188,58 @@ const { chromium } = require("playwright-core");
       await p.evaluate(() => window.emit("failed"));
       await p.locator("footer .attachment").waitFor();
       assert.equal(await p.locator(".user .attachment").count(), 3);
+      await box.fill("Уточни палитру");
+      await send.click();
+      await p.waitForFunction(() => window.sent.length === 5);
+      await p.evaluate(() => {
+        window.emit(
+          "input",
+          JSON.stringify({
+            id: "pick",
+            role: "assistant",
+            questions: [
+              {
+                title: "Какая палитра?",
+                options: ["Светлая", "Тёмная"],
+                descriptions: ["Белый фон", "Чёрный фон"],
+              },
+              { title: "Какой акцент?" },
+            ],
+          }),
+        );
+      });
+      await card.getByText("Белый фон").waitFor();
+      assert(await card.getByText("Далее").isDisabled());
+      await box.fill("Оставить черновик");
+      await box.press("Enter");
+      assert(await send.isDisabled());
+      await card.locator(".question-option").first().click();
+      await card.locator("textarea").fill("Без теней");
+      await click("Далее");
+      await card.locator("textarea").fill("Синий");
+      await p.evaluate(() => (window.rejectChoice = true));
+      await click("Отправить ответ");
+      await card.getByRole("alert").waitFor();
+      assert.equal(await card.locator("textarea").inputValue(), "Синий");
+      await p.evaluate(() => (window.rejectChoice = false));
+      await click("Отправить ответ");
+      await card.waitFor({ state: "detached" });
+      assert.deepEqual(await p.evaluate(() => window.answers), [
+        {
+          owner: "test",
+          task: await p.evaluate(() => window.sent[4].taskId),
+          id: "pick",
+          answers: [["Светлая", "Без теней"], ["Синий"]],
+        },
+      ]);
+      assert.equal(await p.evaluate(() => window.steers.length), 2);
+      assert.equal(await p.evaluate(() => window.sent.length), 5);
+      await p.evaluate(() => {
+        window.emit("delta", "Палитра выбрана.");
+        window.emit("completed");
+      });
+      await p.getByText("Палитра выбрана.").waitFor();
+      assert.equal(await box.inputValue(), "Оставить черновик");
       assert.equal(
         await p
           .locator("section")

@@ -268,6 +268,20 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 	}
 	// У вопроса есть собственный блок. Повтор событий в turn/completed
 	// не должен дублировать ни его, ни уже показанное вступление.
+	showQuestion := func(id string, update Update) {
+		if part := parts[id]; part != nil && part.Len() > 0 {
+			part.Reset()
+			replace()
+		}
+		for _, key := range order {
+			previous[key] = true
+		}
+		previous[id] = true
+		clear(parts)
+		order = nil
+		hasText = false
+		emit(update)
+	}
 	finishMessage := func(item Item) {
 		if previous[item.ID] {
 			return
@@ -276,19 +290,17 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			message(item.ID, item.Text, true)
 			return
 		}
-		if part := parts[item.ID]; part != nil && part.Len() > 0 {
-			part.Reset()
-			replace()
-		}
-		for _, key := range order {
-			previous[key] = true
-		}
-		previous[item.ID] = true
-		clear(parts)
-		order = nil
-		hasText = false
-		emit(item.questionUpdate())
+		showQuestion(item.ID, item.questionUpdate())
 	}
+	var waiting *pendingInput
+	var replies <-chan [][]string
+	closeQuestion := func(answers [][]string) {
+		if waiting != nil {
+			b.closeInput(waiting, answers, emit)
+			waiting, replies = nil, nil
+		}
+	}
+	defer closeQuestion(nil)
 	running := map[string]string{}
 	completed := map[string]bool{}
 	for {
@@ -299,6 +311,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			}
 		case <-cancel:
 			cancel = nil
+			closeQuestion(nil)
 			timeout, stop := context.WithTimeout(context.Background(), 5*time.Second)
 			err := c.Interrupt(timeout, id, turn)
 			stop()
@@ -311,14 +324,41 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			return context.Canceled
 		case <-c.done:
 			return ErrDisconnected
+		case answers := <-replies:
+			if ctx.Err() == nil {
+				if err := c.send(ctx, waiting.response(answers)); err != nil {
+					if ctx.Err() != nil {
+						continue
+					}
+					return err
+				}
+				closeQuestion(answers)
+			}
 		case r := <-c.requests:
 			allow := b != nil && b.approve(ctx, c.done, r, id, turn, emit)
 			if err := c.send(context.Background(), decision(r.ID, allow)); err != nil {
 				return err
 			}
 		case e := <-c.events:
+			if e.Method == requestUserInput {
+				var r envelope
+				if json.Unmarshal(e.Params, &r) != nil || len(r.ID) == 0 || ctx.Err() != nil {
+					continue
+				}
+				w, question := b.openInput(r, id, turn)
+				if w == nil {
+					if err := c.rejectInput(ctx, r.ID); err != nil && ctx.Err() == nil {
+						return err
+					}
+					continue
+				}
+				waiting, replies = w, w.answers
+				showQuestion(w.token, question)
+				continue
+			}
 			var p struct {
 				ThreadID, TurnID, ItemID, Delta string
+				RequestID                       json.RawMessage
 				Diff                            string
 				Turn                            Turn
 				Item                            Item
@@ -331,6 +371,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 				return ErrLogin
 			}
 			if p.ThreadID != id {
+				continue
+			}
+			if e.Method == "serverRequest/resolved" && waiting != nil && string(p.RequestID) == string(waiting.id) {
+				closeQuestion(nil)
 				continue
 			}
 			if e.Method == "turn/completed" && p.Turn.ID == turn {

@@ -181,7 +181,35 @@
   ).set.call(name, "Ракурс");
   name.dispatchEvent(new Event("input", { bubbles: true }));
   await button("Отправить ответ");
+  await wait(
+    () => text(".question-top")?.includes("Жду вашего ответа"),
+    "Вопрос с ожиданием",
+  );
+  if (
+    !q(".send:disabled") ||
+    !q(".stop:enabled") ||
+    text(".question-option small") !== "Белый фон"
+  )
+    throw Error("Нет описания выбора или неверное состояние кнопок");
+  await click(".question-option");
+  await button("Далее");
+  const custom = q(".question-card textarea");
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    "value",
+  ).set.call(custom, "Галерея");
+  custom.dispatchEvent(new Event("input", { bubbles: true }));
+  await button("Отправить ответ");
   await completed(3);
+  if (
+    !Array.from(document.querySelectorAll(".question-past")).some(
+      (el) =>
+        el.textContent.includes("Галерея") &&
+        el.textContent.includes("Светлые"),
+    ) ||
+    q(".addition-receipt")
+  )
+    throw Error("Ответ на обязательный вопрос не доставлен отдельно");
   if (!q(".question-past") || !document.body.innerText.includes("Ракурс"))
     throw Error("Решение не появилось в беседе");
   window.runtime.EventsEmit("review-test", "done");

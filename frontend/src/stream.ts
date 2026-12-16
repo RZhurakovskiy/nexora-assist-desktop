@@ -52,6 +52,8 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
           | "action"
           | "approval"
           | "question"
+          | "input"
+          | "inputClosed"
           | "activity"
           | "diff"
           | "project";
@@ -63,7 +65,14 @@ export type Source = (
   append: (
     text: string,
     replace?: boolean,
-    action?: boolean | "activity" | "diff" | "project" | "question",
+    action?:
+      | boolean
+      | "activity"
+      | "diff"
+      | "project"
+      | "question"
+      | "input"
+      | "inputClosed",
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
@@ -104,6 +113,11 @@ type Live = {
   ): Promise<number[]>;
   Screenshot?(path: string): Promise<string>;
   Steer?(task: string, text: string, images: string[]): Promise<void>;
+  AnswerQuestions?(
+    task: string,
+    token: string,
+    answers: string[][],
+  ): Promise<void>;
   Logout(): Promise<void>;
   Older(local: number, cursor: string): Promise<Connection>;
   Start(request: Request): Promise<void>;
@@ -119,6 +133,7 @@ export function forProfile(owner: string): Live | undefined {
     Start: (req) => a.Start(owner, req),
     Cancel: (task) => a.Cancel(owner, task),
     Steer: (...args) => a.Steer(owner, ...args),
+    AnswerQuestions: (...args) => a.AnswerQuestions(owner, ...args),
     Older: (...args) => a.Older(owner, ...args),
     Screenshot: (name) => a.Screenshot(owner, name),
     BrowseHistory: (...args) => a.BrowseHistory(owner, ...args),
@@ -249,6 +264,7 @@ export const stream: Source = async (request, append, signal) => {
     let next = 1;
     let conversationId: string | undefined, turnId: string | undefined;
     let finished = false;
+    let waiting = false;
     let timer: ReturnType<typeof setTimeout>;
     function close() {
       finished = true;
@@ -262,6 +278,8 @@ export const stream: Source = async (request, append, signal) => {
       resolve(result);
     }
     const cancel = () => {
+      waiting = false;
+      resetTimeout();
       void service.Cancel(taskId).catch(() => finish(lost));
     };
     function disconnect() {
@@ -270,7 +288,7 @@ export const stream: Source = async (request, append, signal) => {
     }
     function resetTimeout() {
       clearTimeout(timer);
-      timer = setTimeout(disconnect, 180000);
+      if (!waiting && !finished) timer = setTimeout(disconnect, 180000);
     }
     const unsubscribe = runtime.EventsOn("chat:stream", (event) => {
       if (
@@ -298,9 +316,16 @@ export const stream: Source = async (request, append, signal) => {
         finish(event);
         return;
       }
+      if (event.kind === "input" && !signal.aborted) waiting = true;
+      if (event.kind === "inputClosed") waiting = false;
       resetTimeout();
-      if (!signal.aborted && event.kind === "question")
-        append(event.text, false, "question");
+      if (
+        !signal.aborted &&
+        (event.kind === "question" ||
+          event.kind === "input" ||
+          event.kind === "inputClosed")
+      )
+        append(event.text, false, event.kind);
       if (!signal.aborted && event.kind === "approval")
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")

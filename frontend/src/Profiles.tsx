@@ -67,9 +67,11 @@ export function Profiles({
                   : "",
           items.some((t) => t.approval)
             ? "Запрос доступа"
-            : items.some((t) => t.task?.status === "running")
-              ? "Отвечает"
-              : "",
+            : items.some((t) => t.waiting)
+              ? "Ждёт ответа"
+              : items.some((t) => t.task?.status === "running")
+                ? "Отвечает"
+                : "",
           items.some((t) => t.unread) ? "Новый ответ" : "",
         ]
           .filter(Boolean)

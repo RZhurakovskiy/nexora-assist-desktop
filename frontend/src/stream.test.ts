@@ -75,6 +75,66 @@ test("вопрос остаётся отдельной карточкой, от�
   expect(service.Start).toHaveBeenCalledTimes(2);
 });
 
+test("обязательный вопрос приостанавливает таймаут до ответа", async () => {
+  vi.useFakeTimers();
+  const { service, emit, listeners } = bridge();
+  const thread = () => useChat.getState().threads[0];
+  useChat.getState().update(1, (t) => ({ ...t, draft: "сайт" }));
+  const request = send(1, stream);
+  const [r] = service.Start.mock.calls[0];
+  const question = {
+    id: "q",
+    role: "assistant",
+    questions: [{ title: "Цвет?" }],
+  };
+  emit({ ...r, seq: 1, kind: "input", text: JSON.stringify(question) });
+  emit({ ...r, seq: 2, kind: "activity", text: "Работаю" });
+  await vi.advanceTimersByTimeAsync(600000);
+  expect(thread().waiting).toBe("q");
+  expect(service.Cancel).not.toHaveBeenCalled();
+  emit({
+    ...r,
+    seq: 3,
+    kind: "inputClosed",
+    text: JSON.stringify({ id: "q", answers: [["Синий"]] }),
+  });
+  expect(thread().waiting).toBeUndefined();
+  expect(thread().messages[1]).toMatchObject({
+    questionState: "sent",
+    text: "Цвет?\nСиний",
+  });
+  await vi.advanceTimersByTimeAsync(180000);
+  await request;
+  expect(service.Cancel).toHaveBeenCalledOnce();
+  expect(listeners.size).toBe(0);
+});
+
+test("остановка закрывает обязательный вопрос без повторной отправки", async () => {
+  const { service, emit, listeners } = bridge();
+  useChat.getState().update(1, (t) => ({ ...t, draft: "сайт" }));
+  const request = send(1, stream);
+  const [r] = service.Start.mock.calls[0];
+  emit({
+    ...r,
+    seq: 1,
+    kind: "input",
+    text: JSON.stringify({
+      id: "q",
+      role: "assistant",
+      questions: [{ title: "Цвет?" }],
+    }),
+  });
+  stop(1);
+  emit({ ...r, seq: 2, kind: "cancelled" });
+  await request;
+  const thread = useChat.getState().threads[0];
+  expect(thread.waiting).toBeUndefined();
+  expect(thread.messages[1].questionState).toBe("closed");
+  await send(1, stream, { answer: { id: "q", text: "Синий" } });
+  expect(service.Start).toHaveBeenCalledOnce();
+  expect(listeners.size).toBe(0);
+});
+
 test("два потока разделены, дубли и устаревшие фрагменты пропускаются", async () => {
   const { service, listeners, emit } = bridge();
   const store = useChat.getState();

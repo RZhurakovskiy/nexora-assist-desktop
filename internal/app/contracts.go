@@ -20,8 +20,9 @@ type Attachment struct {
 }
 
 type Question struct {
-	Title   string   `json:"title"`
-	Options []string `json:"options,omitempty"`
+	Title        string   `json:"title"`
+	Options      []string `json:"options,omitempty"`
+	Descriptions []string `json:"descriptions,omitempty"`
 }
 
 type Message struct {

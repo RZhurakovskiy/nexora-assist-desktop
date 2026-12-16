@@ -2,6 +2,7 @@ package codex
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -48,18 +49,18 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
-	onLimits        func(Limits)
-	acceptApprovals atomic.Bool
-	requests        chan envelope
-	p               *process
-	mu              sync.Mutex
-	serial          uint64
-	pending         map[uint64]chan envelope
-	outgoing        chan params
-	events          chan notification
-	done            chan struct{}
-	once            sync.Once
-	wg              sync.WaitGroup
+	onLimits       func(Limits)
+	acceptRequests atomic.Bool
+	requests       chan envelope
+	p              *process
+	mu             sync.Mutex
+	serial         uint64
+	pending        map[uint64]chan envelope
+	outgoing       chan params
+	events         chan notification
+	done           chan struct{}
+	once           sync.Once
+	wg             sync.WaitGroup
 }
 
 func connect(cfg Config) (*Client, error) {
@@ -99,8 +100,17 @@ func (c *Client) read() {
 		}
 		if msg.Method != "" {
 			if len(msg.ID) > 0 {
+				// Вопрос должен прийти после предшествующего текста и до serverRequest/resolved.
+				if msg.Method == requestUserInput && c.acceptRequests.Load() {
+					select {
+					case c.events <- notification{msg.Method, bytes.Clone(scan.Bytes())}:
+						continue
+					default:
+						return
+					}
+				}
 				if msg.Method == commandApproval || msg.Method == fileApproval {
-					if c.acceptApprovals.Load() {
+					if c.acceptRequests.Load() {
 						select {
 						case c.requests <- msg:
 							continue

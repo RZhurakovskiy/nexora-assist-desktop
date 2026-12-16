@@ -366,6 +366,27 @@ export function App({
     }
   }
   const hasInput = !!thread.draft.trim() || !!thread.images?.length;
+  async function answerQuestions(token: string, values: string[][]) {
+    if (!thread.task || thread.waiting !== token || !busy) return;
+    const setState = (questionState: "sending" | "failed") =>
+      update(active, (t) =>
+        t.waiting !== token
+          ? t
+          : {
+              ...t,
+              messages: t.messages.map((m) =>
+                m.id === token ? { ...m, questionState } : m,
+              ),
+            },
+      );
+    setState("sending");
+    try {
+      if (!codex?.AnswerQuestions) throw Error();
+      await codex.AnswerQuestions(thread.task.id, token, values);
+    } catch {
+      setState("failed");
+    }
+  }
   async function steer(answer?: { id: string; text: string }) {
     if (!codex?.Steer || !thread.task || steering || (!answer && !hasInput))
       return;
@@ -382,7 +403,7 @@ export function App({
     }
   }
   const submit = () => {
-    if (steering || !hasInput) return;
+    if (thread.waiting || steering || !hasInput) return;
     if (busy) {
       if (thread.model) void steer();
       return;
@@ -790,13 +811,19 @@ export function App({
                               disabled={
                                 !!(
                                   pending ||
+                                  (thread.waiting &&
+                                    message.id !== thread.waiting) ||
                                   steering ||
                                   toolsBusy ||
                                   preview ||
                                   (running && !busy)
                                 )
                               }
-                              onAnswer={(text) => {
+                              onAnswer={(text, values) => {
+                                if (message.requiresAnswer) {
+                                  void answerQuestions(message.id, values);
+                                  return;
+                                }
                                 const answer = { id: message.id, text };
                                 if (busy) void steer(answer);
                                 else void send(active, stream, { answer });
@@ -805,6 +832,13 @@ export function App({
                           );
                         }
                         const reply = message.id === thread.task?.id + "-reply";
+                        if (
+                          reply &&
+                          thread.waiting &&
+                          !message.text &&
+                          !message.actions?.length
+                        )
+                          return null;
                         return (
                           <Bubble
                             key={active + ":" + message.id}
@@ -855,7 +889,9 @@ export function App({
                       {running.mode === "project" ? "Codex" : "Чат"} ·{" "}
                       {running.approval
                         ? "Ждёт разрешения"
-                        : "Ответ в процессе"}
+                        : running.waiting
+                          ? "Ждёт ответа"
+                          : "Ответ в процессе"}
                     </span>
                     <span>Вернуться к ответу ↑</span>
                   </button>
@@ -891,9 +927,11 @@ export function App({
                     aria-label="Сообщение"
                     ref={input}
                     placeholder={
-                      running && !busy
-                        ? "Можно подготовить сообщение. Отправка после ответа…"
-                        : "Напишите сообщение…"
+                      thread.waiting
+                        ? "Ответьте в карточке выше. Здесь можно оставить черновик…"
+                        : running && !busy
+                          ? "Можно подготовить сообщение. Отправка после ответа…"
+                          : "Напишите сообщение…"
                     }
                     rows={2}
                     maxLength={4000}
@@ -1009,13 +1047,18 @@ export function App({
                     <button
                       className="send icon"
                       title={
-                        busy
-                          ? "Дополнить текущую задачу · Enter"
-                          : "Отправить · Enter"
+                        thread.waiting
+                          ? "Ответьте в карточке вопроса"
+                          : busy
+                            ? "Дополнить текущую задачу · Enter"
+                            : "Отправить · Enter"
                       }
                       disabled={
                         busy
-                          ? steering || !thread.model || !hasInput
+                          ? !!thread.waiting ||
+                            steering ||
+                            !thread.model ||
+                            !hasInput
                           : steering ||
                             !hasInput ||
                             pending ||

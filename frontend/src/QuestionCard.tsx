@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   MessageCircleQuestion,
+  CirclePause,
   Send,
 } from "lucide-react";
 import type { Message } from "./shared/contracts";
@@ -23,7 +24,7 @@ export function QuestionCard({
   live: boolean;
   past: boolean;
   disabled: boolean;
-  onAnswer: (text: string) => void;
+  onAnswer: (text: string, answers: string[][]) => void;
 }) {
   const questions = message.questions!;
   const [index, go] = useState(0);
@@ -43,19 +44,31 @@ export function QuestionCard({
       ),
     );
   }
-  const values = answers.map(({ option, note }, i) =>
-    [option === undefined ? "" : questions[i].options?.[option], note.trim()]
-      .filter(Boolean)
-      .join("\n"),
+  const parts = answers.map(({ option, note }, i) =>
+    [
+      option === undefined ? "" : (questions[i].options?.[option] ?? ""),
+      note.trim(),
+    ].filter(Boolean),
   );
+  const values = parts.map((answer) => answer.join("\n"));
   const text = multiple
     ? values.map((value, i) => i + 1 + ". " + value).join("\n\n")
     : values[0];
   const tooLong = text.length > 4000;
-  if (state === "sent" || (past && !state)) {
+  const required = message.requiresAnswer;
+  if (
+    state === "sent" ||
+    state === "closed" ||
+    (required ? !live : past && !state)
+  ) {
     return (
       <details className="question-past" data-message={message.id}>
-        <summary>{questions[0].title}</summary>
+        <summary>
+          {required
+            ? (state === "sent" ? "Ответ отправлен" : "Вопрос закрыт") + " · "
+            : ""}
+          {questions[0].title}
+        </summary>
         <p className="whitespace-pre-wrap">{message.text}</p>
       </details>
     );
@@ -68,8 +81,16 @@ export function QuestionCard({
         aria-expanded={!collapsed}
         onClick={() => collapse(!collapsed)}
       >
-        <MessageCircleQuestion aria-hidden />
-        {collapsed ? question.title : "Вопрос к вам"}
+        {required ? (
+          <CirclePause aria-hidden />
+        ) : (
+          <MessageCircleQuestion aria-hidden />
+        )}
+        {required
+          ? "Жду вашего ответа"
+          : collapsed
+            ? question.title
+            : "Вопрос к вам"}
         {multiple && (
           <span>
             {index + 1} из {questions.length}
@@ -91,7 +112,12 @@ export function QuestionCard({
               }
             >
               <span aria-hidden>{reply.option === i ? <Check /> : i + 1}</span>
-              {option}
+              <span>
+                {option}
+                {question.descriptions?.[i] && (
+                  <small>{question.descriptions[i]}</small>
+                )}
+              </span>
             </button>
           ))}
           <textarea
@@ -112,7 +138,9 @@ export function QuestionCard({
           {tooLong && <p role="alert">Сократите ответ до 4000 символов.</p>}
           {state === "failed" && (
             <p role="alert">
-              Ответ не подтверждён. Проверьте беседу перед повтором.
+              {required
+                ? "Не удалось передать ответ. Повторите отправку."
+                : "Ответ не подтверждён. Проверьте беседу перед повтором."}
             </p>
           )}
           <div className="question-buttons">
@@ -125,16 +153,18 @@ export function QuestionCard({
             <span className="caption">
               {state === "sending"
                 ? "Отправляем…"
-                : live
-                  ? "Отправится как дополнение"
-                  : "Отправится в этот чат"}
+                : required
+                  ? "Продолжу после ответа"
+                  : live
+                    ? "Отправится как дополнение"
+                    : "Отправится в этот чат"}
             </span>
             {last ? (
               <button
                 type="button"
                 className="question-send"
                 disabled={tooLong || values.some((v) => !v)}
-                onClick={() => onAnswer(text)}
+                onClick={() => onAnswer(text, parts)}
               >
                 Отправить ответ
                 <Send aria-hidden />
