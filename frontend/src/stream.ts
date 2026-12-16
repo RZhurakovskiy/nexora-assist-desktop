@@ -51,6 +51,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
           | "replace"
           | "action"
           | "approval"
+          | "question"
           | "activity"
           | "diff"
           | "project";
@@ -62,7 +63,7 @@ export type Source = (
   append: (
     text: string,
     replace?: boolean,
-    action?: boolean | "activity" | "diff" | "project",
+    action?: boolean | "activity" | "diff" | "project" | "question",
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
@@ -102,7 +103,7 @@ type Live = {
     confirmed: boolean,
   ): Promise<number[]>;
   Screenshot?(path: string): Promise<string>;
-  Steer?(task: string, text: string): Promise<void>;
+  Steer?(task: string, text: string, images: string[]): Promise<void>;
   Logout(): Promise<void>;
   Older(local: number, cursor: string): Promise<Connection>;
   Start(request: Request): Promise<void>;
@@ -298,6 +299,8 @@ export const stream: Source = async (request, append, signal) => {
         return;
       }
       resetTimeout();
+      if (!signal.aborted && event.kind === "question")
+        append(event.text, false, "question");
       if (!signal.aborted && event.kind === "approval")
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")

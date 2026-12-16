@@ -37,6 +37,44 @@ afterEach(() => {
   useChat.setState(useChat.getInitialState(), true);
 });
 
+test("вопрос остаётся отдельной карточкой, ответ не забирает черновик с картинкой", async () => {
+  const { service, emit } = bridge();
+  const state = useChat.getState();
+  const current = () => useChat.getState().threads[0];
+  state.update(1, (t) => ({ ...t, draft: "сайт" }));
+  const request = send(1, stream);
+  const [r] = service.Start.mock.calls[0];
+  const prompt = {
+    role: "assistant",
+    id: "q",
+    text: "Какой сайт?",
+    questions: [{ title: "Какой сайт?", options: ["Студия", "Визитка"] }],
+    attachments: [],
+  };
+  emit({ ...r, kind: "delta", text: "Проверю.", seq: 1 });
+  emit({ ...r, kind: "question", text: JSON.stringify(prompt), seq: 2 });
+  emit({ ...r, kind: "question", text: JSON.stringify(prompt), seq: 3 });
+  emit({ ...r, kind: "completed", seq: 4 });
+  await request;
+  expect(current().messages.map((m) => m.text)).toEqual([
+    "сайт",
+    "Проверю.",
+    "Какой сайт?",
+  ]);
+  const images = ["data:image/png;base64,test"];
+  state.update(1, (t) => ({ ...t, draft: "Отдельный вопрос", images }));
+  const decision = send(1, stream, { answer: { id: "q", text: "Визитка" } });
+  const [reply] = service.Start.mock.calls[1];
+  expect(reply.text).toBe("Визитка");
+  expect(reply.images).toBeUndefined();
+  emit({ ...reply, kind: "completed", seq: 1 });
+  await decision;
+  expect(current()).toMatchObject({ draft: "Отдельный вопрос", images });
+  expect(current().messages[2].questionState).toBe("sent");
+  await send(1, stream, { answer: { id: "q", text: "Визитка" } });
+  expect(service.Start).toHaveBeenCalledTimes(2);
+});
+
 test("два потока разделены, дубли и устаревшие фрагменты пропускаются", async () => {
   const { service, listeners, emit } = bridge();
   const store = useChat.getState();

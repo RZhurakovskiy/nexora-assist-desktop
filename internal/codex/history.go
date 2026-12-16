@@ -134,7 +134,7 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 		b.threads[local] = id
 	}
 	if local == 0 {
-		return State{ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
+		return State{ProfileID: profile, ConversationID: id, Messages: pageMessages(page, false), NextCursor: page.NextCursor}, nil
 	}
 	state := State{Project: b.profile.ProjectMode, Study: b.profile.Study, Effort: b.profile.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}
 	err = state.projectFolder(b.profile)

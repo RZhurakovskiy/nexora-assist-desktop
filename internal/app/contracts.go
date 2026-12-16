@@ -19,7 +19,14 @@ type Attachment struct {
 	Size     int64  `json:"size"`
 }
 
+type Question struct {
+	Title   string   `json:"title"`
+	Options []string `json:"options,omitempty"`
+}
+
 type Message struct {
+	Questions   []Question   `json:"questions,omitempty"`
+	Images      []string     `json:"images,omitempty"`
 	ID          string       `json:"id"`
 	Role        string       `json:"role"`
 	Text        string       `json:"text"`

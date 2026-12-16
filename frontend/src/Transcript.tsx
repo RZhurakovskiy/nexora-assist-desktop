@@ -195,7 +195,7 @@ export const Bubble = memo(function Bubble({
       <div data-message={message.id}>
         <div className="user">
           <Attachments images={message.images} />
-          <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>
+          {text && <p className="whitespace-pre-wrap wrap-anywhere">{text}</p>}
         </div>
         {(text || count) && (
           <div className="message-meta caption">

@@ -49,7 +49,7 @@ type Bridge struct {
 	cancel        context.CancelFunc
 	task          string
 	reviewDir     string
-	steer         func(string) error
+	steer         func(string, []string) error
 	models        []Model
 	wg            sync.WaitGroup
 
@@ -277,26 +277,55 @@ func (b *Bridge) Logout() error {
 }
 
 func messages(page Page) []app.Message {
+	return pageMessages(page, true)
+}
+
+func pageMessages(page Page, includeImages bool) []app.Message {
 	list := []app.Message{}
+	// Ограничиваем объём картинок на страницу размером одного полного набора вложений.
+	remaining := 4 * (4<<20 + 64)
 	for n := len(page.Data) - 1; n >= 0; n-- {
 		for _, i := range page.Data[n].Items {
 			msg := app.Message{ID: i.ID, Attachments: []app.Attachment{}}
 			switch i.Type {
 			case "userMessage":
 				msg.Role = "user"
+				hasImage := false
 				for _, part := range i.Content {
-					if part.Type == "text" {
-						msg.Text = part.Text
-						break
+					switch part.Type {
+					case "text":
+						if msg.Text == "" {
+							msg.Text = part.Text
+						}
+					case "image", "localImage":
+						hasImage = true
+						if includeImages && len(msg.Images) < 4 && len(part.URL) <= remaining && validImages([]string{part.URL}) {
+							msg.Images = append(msg.Images, part.URL)
+							remaining -= len(part.URL)
+						}
 					}
+				}
+				if hasImage && strings.HasPrefix(msg.Text, "[Nexora Assist · ") {
+					if strings.HasPrefix(msg.Text, "[Nexora Assist · Общая память] Справочные заметки") {
+						msg.Text = ""
+					}
+					for _, lesson := range lessons {
+						if lesson == msg.Text {
+							msg.Text = ""
+						}
+					}
+				}
+				if hasImage && len(msg.Images) == 0 && msg.Text == "" {
+					msg.Text = "Изображение без подписи"
 				}
 			case "agentMessage":
 				msg.Role = "assistant"
 				msg.Text = i.Text
+				msg.Questions = i.questions()
 			default:
 				continue
 			}
-			if msg.Text != "" {
+			if msg.Text != "" || len(msg.Images) > 0 || len(msg.Questions) > 0 {
 				list = append(list, msg)
 			}
 		}
@@ -320,15 +349,18 @@ func (b *Bridge) Older(local int, cursor string) (State, error) {
 	return State{ProfileID: b.profile.ID, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
 }
 
-func (b *Bridge) Steer(task, text string) error {
+func (b *Bridge) Steer(task, text string, images []string) error {
 	b.mu.Lock()
 	steer := b.steer
 	ok := !b.closed && b.task == task && steer != nil
 	b.mu.Unlock()
-	if !ok || strings.TrimSpace(text) == "" || len([]rune(text)) > 4000 {
+	if !ok || !validMessage(text, images) {
 		return ErrRequest
 	}
-	return steer(text)
+	return steer(text, images)
+}
+func validMessage(text string, images []string) bool {
+	return (strings.TrimSpace(text) != "" || len(images) > 0) && len([]rune(text)) <= 4000 && validImages(images)
 }
 func validImages(images []string) bool {
 	if len(images) > 4 {
@@ -351,10 +383,10 @@ func validImages(images []string) bool {
 	return true
 }
 func (b *Bridge) Start(req app.Request) error {
-	if (req.FullAccess && !req.Project) || !validImages(req.Images) {
+	if (req.FullAccess && !req.Project) || !validMessage(req.Text, req.Images) {
 		return ErrRequest
 	}
-	if req.TaskID == "" || req.ThreadID < 1 || strings.TrimSpace(req.Text) == "" || len([]rune(req.Text)) > 4000 {
+	if req.TaskID == "" || req.ThreadID < 1 {
 		return ErrRequest
 	}
 	ctx, err := b.enter(req.TaskID)
@@ -445,7 +477,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 	if err == nil {
 		turn := e.TurnID
 		b.mu.Lock()
-		b.steer = func(text string) error { return c.Steer(ctx, id, turn, text) }
+		b.steer = func(text string, images []string) error { return c.Steer(ctx, id, turn, text, images...) }
 		b.mu.Unlock()
 		hasPatch := false
 		publish := func(u Update) {
@@ -540,6 +572,14 @@ func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
 		}
 		var parts []string
 		for _, i := range turn.Items {
+			if len(i.questions()) > 0 {
+				u := i.questionUpdate()
+				e.Kind, e.Text = u.Kind, u.Text
+				b.emit(*e)
+				e.Seq++
+				parts = nil
+				continue
+			}
 			if i.Type == "agentMessage" && i.Text != "" {
 				parts = append(parts, i.Text)
 			}

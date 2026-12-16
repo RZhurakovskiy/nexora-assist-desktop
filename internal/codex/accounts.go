@@ -164,12 +164,12 @@ func (a *Accounts) Cancel(owner, task string) {
 		b.Cancel(task)
 	}
 }
-func (a *Accounts) Steer(owner, task, text string) error {
+func (a *Accounts) Steer(owner, task, text string, images []string) error {
 	b, err := a.session(owner)
 	if err != nil {
 		return err
 	}
-	return b.Steer(task, text)
+	return b.Steer(task, text, images)
 }
 func (a *Accounts) Older(owner string, local int, cursor string) (State, error) {
 	b, err := a.session(owner)

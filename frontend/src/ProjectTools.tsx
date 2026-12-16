@@ -342,7 +342,7 @@ export function ProjectTools({
           <button
             className="project-launch"
             title="Запустить проект через Codex"
-            onClick={() => void send(id, stream, true)}
+            onClick={() => void send(id, stream, { launch: true })}
           >
             <Play aria-hidden />
             {thread.preview?.launching ? "Запускается…" : "Запустить проект"}

@@ -16,6 +16,7 @@ const levels: Record<string, string> = {
 };
 import { Bubble, useReadingPosition } from "./Transcript";
 import { ProjectTools } from "./ProjectTools";
+import { QuestionCard } from "./QuestionCard";
 import { Notes } from "./Notes";
 import { ThreadActions } from "./ThreadActions";
 import { History } from "./History";
@@ -78,6 +79,8 @@ export function App({
   } = useChat();
   const thread = all.find((t) => t.id === active)!;
   const owner = thread.profileId;
+  let lastUser = thread.messages.length - 1;
+  while (lastUser >= 0 && thread.messages[lastUser].role !== "user") lastUser--;
   const threads = profiles.length
     ? all.filter((t) => t.profileId === owner)
     : all;
@@ -362,19 +365,16 @@ export function App({
       warn("Не удалось прочитать изображение");
     }
   }
-  async function steer() {
-    if (
-      !codex?.Steer ||
-      !thread.task ||
-      steering ||
-      !thread.draft.trim() ||
-      thread.images?.length
-    )
+  const hasInput = !!thread.draft.trim() || !!thread.images?.length;
+  async function steer(answer?: { id: string; text: string }) {
+    if (!codex?.Steer || !thread.task || steering || (!answer && !hasInput))
       return;
     update(active, (t) => ({ ...t, steering: true, followUpError: undefined }));
     try {
-      await codex.Steer(thread.task.id, thread.draft);
-      addFollowUp(active, thread.task.id, thread.draft);
+      const text = answer?.text ?? thread.draft;
+      const images = answer ? undefined : thread.images;
+      await codex.Steer(thread.task.id, text, images ?? []);
+      addFollowUp(active, thread.task.id, text, images, answer?.id);
     } catch (e) {
       update(active, (t) => ({ ...t, followUpError: codexError(e) }));
     } finally {
@@ -382,7 +382,7 @@ export function App({
     }
   }
   const submit = () => {
-    if (steering) return;
+    if (steering || !hasInput) return;
     if (busy) {
       if (thread.model) void steer();
       return;
@@ -474,7 +474,10 @@ export function App({
                       )}
                       <span className="truncate">
                         {t.mode === "project" ? "Codex · " : "Чат · "}
-                        {t.messages[0]?.text || "Новый чат"}
+                        {t.messages[0]?.text ||
+                          (t.messages[0]?.images?.length
+                            ? "Изображение"
+                            : "Новый чат")}
                       </span>
                     </button>
                     {accounts && t.messages.length > 0 && (
@@ -776,7 +779,31 @@ export function App({
                     <Welcome project={thread.mode === "project"} />
                   ) : (
                     <div className="content space-y-3 py-6">
-                      {thread.messages.map((message) => {
+                      {thread.messages.map((message, index) => {
+                        if (message.questions?.length) {
+                          return (
+                            <QuestionCard
+                              key={active + ":" + message.id}
+                              message={message}
+                              past={index < lastUser}
+                              live={busy}
+                              disabled={
+                                !!(
+                                  pending ||
+                                  steering ||
+                                  toolsBusy ||
+                                  preview ||
+                                  (running && !busy)
+                                )
+                              }
+                              onAnswer={(text) => {
+                                const answer = { id: message.id, text };
+                                if (busy) void steer(answer);
+                                else void send(active, stream, { answer });
+                              }}
+                            />
+                          );
+                        }
                         const reply = message.id === thread.task?.id + "-reply";
                         return (
                           <Bubble
@@ -988,12 +1015,9 @@ export function App({
                       }
                       disabled={
                         busy
-                          ? steering ||
-                            !thread.model ||
-                            !thread.draft.trim() ||
-                            !!thread.images?.length
+                          ? steering || !thread.model || !hasInput
                           : steering ||
-                            !thread.draft.trim() ||
+                            !hasInput ||
                             pending ||
                             (!!thread.model && working)
                       }

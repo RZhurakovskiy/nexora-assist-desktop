@@ -40,7 +40,10 @@
     );
   const review = async () => {
     const drawer = await wait(() => q(".review-drawer"), "Просмотр изменений");
-    if (drawer.offsetWidth !== innerWidth || drawer.offsetHeight !== innerHeight)
+    if (
+      drawer.offsetWidth !== innerWidth ||
+      drawer.offsetHeight !== innerHeight
+    )
       throw Error("Изменения не занимают всё окно");
     for (const [name, value] of [
       ["index.html", "mini"],
@@ -157,5 +160,29 @@
   await send("Создай дочернюю папку с сайтом");
   await completed(1);
   if (folder() !== manual || notice()) throw Error("Сменилась выбранная папка");
+  const file = q('.composer input[type="file"]');
+  const transfer = new DataTransfer();
+  const blob = await new Promise((resolve) =>
+    document.createElement("canvas").toBlob(resolve),
+  );
+  transfer.items.add(new File([blob], "screen.png", { type: "image/png" }));
+  file.files = transfer.files;
+  file.dispatchEvent(new Event("change", { bubbles: true }));
+  await click(".send");
+  await completed(2);
+  if (!q(".user .attachment") || !q(".question-card .question-send:disabled"))
+    throw Error("Снимок без подписи или вопрос не отображается");
+  await click(".question-option");
+  await button("Далее");
+  const name = q(".question-card textarea");
+  Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    "value",
+  ).set.call(name, "Ракурс");
+  name.dispatchEvent(new Event("input", { bubbles: true }));
+  await button("Отправить ответ");
+  await completed(3);
+  if (!q(".question-past") || !document.body.innerText.includes("Ракурс"))
+    throw Error("Решение не появилось в беседе");
   window.runtime.EventsEmit("review-test", "done");
 })().catch((err) => window.runtime.EventsEmit("review-test", String(err)));

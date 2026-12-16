@@ -233,11 +233,24 @@ export function projectSelected(id: number, selection: ProjectSelection) {
     };
   });
 }
-export function addFollowUp(id: number, taskId: string, text: string) {
+export function addFollowUp(
+  id: number,
+  taskId: string,
+  text: string,
+  images?: string[],
+  questionId?: string,
+) {
   useChat.getState().update(id, (t) => {
     const index = t.messages.findIndex((m) => m.id === taskId + "-reply");
     if (index < 0) return t;
     const messages = t.messages.slice();
+    if (questionId) {
+      const question = messages.findIndex(
+        (m) => m.id === questionId && m.questions?.length,
+      );
+      if (question < 0) return t;
+      messages[question] = { ...messages[question], questionState: "sent" };
+    }
     const previous = messages[index - 1];
     const acceptedAdditions = (previous?.acceptedAdditions ?? 0) + 1;
     if (previous?.acceptedAdditions)
@@ -246,25 +259,46 @@ export function addFollowUp(id: number, taskId: string, text: string) {
       acceptedAdditions,
       id: taskId + "-follow-" + index,
       text,
+      images,
       role: "user",
       attachments: [],
     });
-    return { ...t, messages, draft: t.draft === text ? "" : t.draft };
+    return {
+      ...t,
+      messages,
+      draft: !questionId && t.draft === text ? "" : t.draft,
+      images: !questionId && t.images === images ? undefined : t.images,
+    };
   });
 }
 export function stop(id: number) {
   requests.get(id)?.abort();
 }
 
-export async function send(id: number, source: Source, launch = false) {
+export async function send(
+  id: number,
+  source: Source,
+  options: { launch?: boolean; answer?: { id: string; text: string } } = {},
+) {
   const { threads, update } = useChat.getState();
   const t = threads.find((item) => item.id === id);
-  if (launch && (!t?.model || t.mode !== "project")) return;
+  const { launch, answer: choice } = options;
+  if (!t || t.task?.status === "running") return;
+  if (launch && (!t.model || t.mode !== "project")) return;
+  if (
+    choice &&
+    !t.messages.some(
+      (m) =>
+        m.id === choice.id && m.questions?.length && m.questionState !== "sent",
+    )
+  )
+    return;
+  const keepDraft = launch || !!choice;
   const text = launch
     ? "Запусти локальный сайт текущего проекта. Проверь доступность и верни точный URL с localhost или 127.0.0.1 и портом. Системный браузер не открывай. Если запуск не удался, сообщи причину."
-    : t?.draft.trim();
-  const images = launch ? undefined : t?.images;
-  if (!t || !text || t.task?.status === "running") return;
+    : (choice?.text.trim() ?? t.draft.trim());
+  const images = keepDraft ? undefined : t.images;
+  if (!text && !images?.length) return;
   const controller = new AbortController();
   requests.set(id, controller);
   const task: Task = {
@@ -286,26 +320,45 @@ export async function send(id: number, source: Source, launch = false) {
     text: "",
     attachments: [],
   };
-  const start = [...t.messages, user];
+  const start = choice
+    ? t.messages.map((m): Message =>
+        m.id === choice.id ? { ...m, questionState: "sending" } : m,
+      )
+    : t.messages;
   update(id, (item) => ({
     ...item,
     followUpError: undefined,
-    draft: launch ? item.draft : "",
-    images: launch ? item.images : undefined,
+    draft: keepDraft ? item.draft : "",
+    images: keepDraft ? item.images : undefined,
     lastDiff: undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
     activity: { since, label: "Готовлю ответ" },
-    messages: [...start, answer],
+    messages: [...start, user, answer],
   }));
   let shown = "";
   let label = "Готовлю ответ";
   let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
-  const messages = (item: Thread) =>
-    item.messages.map((m) =>
-      m.id === answer.id ? { ...answer, text: shown, actions } : m,
-    );
+  const messages = (item: Thread, status?: Task["status"]) => {
+    const list = item.messages.map((m): Message => {
+      if (choice && status && m.id === choice.id)
+        return {
+          ...m,
+          questionState: status === "completed" ? "sent" : "failed",
+        };
+      return m.id === answer.id ? { ...answer, text: shown, actions } : m;
+    });
+    if (
+      status === "completed" &&
+      !shown &&
+      !actions.length &&
+      list.at(-2)?.questions &&
+      list.at(-1)?.id === answer.id
+    )
+      list.pop();
+    return list;
+  };
   let result: Awaited<ReturnType<Source>>;
   try {
     result = await source(
@@ -313,7 +366,7 @@ export async function send(id: number, source: Source, launch = false) {
         threadId: id,
         taskId: task.id,
         text,
-        skill: launch ? undefined : t.skill,
+        skill: keepDraft ? undefined : t.skill,
         fullAccess: t.mode === "project" && !!t.fullAccess,
         project: t.mode === "project",
         model: t.model,
@@ -322,6 +375,33 @@ export async function send(id: number, source: Source, launch = false) {
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace, action, approval) => {
+        if (action === "question") {
+          const prompt: Message = JSON.parse(chunk);
+          if (!prompt.questions?.length || !prompt.id) return;
+          update(id, (item) => {
+            if (item.messages.some((m) => m.id === prompt.id)) return item;
+            const list = item.messages.slice();
+            const index = list.findIndex((m) => m.id === answer.id);
+            if (index < 0) return item;
+            // Закрепляем вступление. Следующий фрагмент придёт после вопроса.
+            const segment =
+              shown || actions.length
+                ? [
+                    {
+                      ...answer,
+                      id: answer.id + "-part-" + index,
+                      text: shown,
+                      actions,
+                    },
+                  ]
+                : [];
+            list.splice(index, 1, ...segment, prompt, { ...answer });
+            shown = "";
+            actions = [];
+            return { ...item, messages: list };
+          });
+          return;
+        }
         if (approval) {
           update(id, (t) => ({
             ...t,
@@ -385,16 +465,17 @@ export async function send(id: number, source: Source, launch = false) {
           }
       : item.preview,
     images:
-      !launch && status === "failed" && !item.draft && !item.images?.length
+      !keepDraft && status === "failed" && !item.draft && !item.images?.length
         ? t.images
         : item.images,
-    draft: !launch && status === "failed" && !item.draft ? t.draft : item.draft,
+    draft:
+      !keepDraft && status === "failed" && !item.draft ? t.draft : item.draft,
     detected: item.detected?.pending ? undefined : item.detected,
     approval: undefined,
     activity: undefined,
     unread: useChat.getState().active !== id && status !== "cancelled",
     task: { ...task, status, error: status === "failed" ? error : undefined },
-    messages: messages(item),
+    messages: messages(item, status),
   }));
 }
 

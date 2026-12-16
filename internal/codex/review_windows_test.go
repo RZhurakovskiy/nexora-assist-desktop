@@ -50,6 +50,7 @@ Set-Content -LiteralPath 'pages/index.js' -Value 'export default function Home()
 		command("pair", "foreach ($name in 'First','Second') { New-Item -ItemType Directory -Path $name; Set-Content -LiteralPath ($name + '/index.html') -Value $name }"),
 		command("launch", "if ((Split-Path -Leaf $PWD.Path) -eq 'Second') { Set-Content -LiteralPath 'launched.txt' -Value 'ok' }"),
 		command("manual", "New-Item -ItemType Directory -Path 'Child'; Set-Content -LiteralPath 'Child/index.html' -Value 'child'"),
+		siteQuestions,
 	)
 	startup := profiles.NewStartup()
 	release, err := profiles.Start(startup)
@@ -96,7 +97,7 @@ Set-Content -LiteralPath 'pages/index.js' -Value 'export default function Home()
 	}
 	var live context.Context
 	ready := make(chan struct{})
-	completed := make(chan string, 7)
+	completed := make(chan string, 9)
 	accounts, shutdown := NewAccounts(startup, nil, func(e app.Event) {
 		<-ready
 		if e.Kind == "completed" {

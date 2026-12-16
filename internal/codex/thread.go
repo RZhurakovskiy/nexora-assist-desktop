@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 )
 
 type Thread struct {
@@ -22,11 +24,26 @@ type Item struct {
 	AggregatedOutput string
 	Changes          []struct{ Path, Diff string }
 
-	ID      string                        `json:"id"`
-	Type    string                        `json:"type"`
-	Text    string                        `json:"text"`
-	Content []struct{ Type, Text string } `json:"content"`
+	ID        string                             `json:"id"`
+	Type      string                             `json:"type"`
+	Text      string                             `json:"text"`
+	Content   []struct{ Type, Text, URL string } `json:"content"`
+	Delivery  string                             `json:"delivery,omitempty"`
+	Questions []app.Question                     `json:"questions,omitempty"`
 }
+
+func (i Item) questions() []app.Question {
+	if i.Type != "agentMessage" || i.Delivery != "async" || i.ID == "" || len(i.Questions) > 32 {
+		return nil
+	}
+	for _, q := range i.Questions {
+		if strings.TrimSpace(q.Title) == "" || len(q.Options) > 64 {
+			return nil
+		}
+	}
+	return i.Questions
+}
+
 type Turn struct {
 	ID     string                    `json:"id"`
 	Status string                    `json:"status"`
@@ -96,15 +113,21 @@ func input(text string) []params {
 func (c *Client) Begin(ctx context.Context, id, text, model string) (string, error) {
 	return c.startTurn(ctx, id, text, model, "", nil, nil, projectOptions{})
 }
-func (c *Client) startTurn(ctx context.Context, id, text, model, effort string, images []string, extra []string, project projectOptions) (string, error) {
-	parts := input(text)
+func turnInput(text string, images, extra []string) []params {
+	var parts []params
+	if strings.TrimSpace(text) != "" {
+		parts = input(text)
+	}
 	for _, part := range extra {
 		parts = append(parts, input(part)...)
 	}
 	for _, url := range images {
 		parts = append(parts, params{"type": "image", "url": url})
 	}
-	p := project.turnParams(id, parts)
+	return parts
+}
+func (c *Client) startTurn(ctx context.Context, id, text, model, effort string, images []string, extra []string, project projectOptions) (string, error) {
+	p := project.turnParams(id, turnInput(text, images, extra))
 	if model != "" {
 		p["model"] = model
 	}
@@ -120,14 +143,21 @@ func (c *Client) startTurn(ctx context.Context, id, text, model, effort string, 
 	}
 	return r.Turn.ID, nil
 }
-func (c *Client) Steer(ctx context.Context, id, turn, text string) error {
-	return c.call(ctx, "turn/steer", params{"threadId": id, "expectedTurnId": turn, "input": input(text)}, nil)
+func (c *Client) Steer(ctx context.Context, id, turn, text string, images ...string) error {
+	return c.call(ctx, "turn/steer", params{"threadId": id, "expectedTurnId": turn, "input": turnInput(text, images, nil)}, nil)
 }
 func (c *Client) Interrupt(ctx context.Context, id, turn string) error {
 	return c.call(ctx, "turn/interrupt", params{"threadId": id, "turnId": turn}, nil)
 }
 
 type Update struct{ Kind, Text string }
+
+func (i Item) questionUpdate() Update {
+	data, _ := json.Marshal(app.Message{
+		ID: i.ID, Role: "assistant", Questions: i.questions(), Text: i.Text, Attachments: []app.Attachment{},
+	})
+	return Update{"question", string(data)}
+}
 
 func activity(item Item) string {
 	switch item.Type {
@@ -165,9 +195,11 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 	cancel := ctx.Done()
 	// После дополнения итоговый текст может исправить уже показанный фрагмент.
 	parts := make(map[string]*strings.Builder)
+	previous := make(map[string]bool)
+	async := make(map[string]bool)
 	var order []string
 	message := func(key, text string, final bool) {
-		if text == "" {
+		if text == "" || previous[key] || (async[key] && !final) {
 			return
 		}
 		part := parts[key]
@@ -201,6 +233,33 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			full.WriteString(parts[k].String())
 		}
 		emit(Update{"replace", full.String()})
+	}
+	// У вопроса есть собственный блок. Повтор событий в turn/completed
+	// не должен дублировать ни его, ни уже показанное вступление.
+	finishMessage := func(item Item) {
+		if previous[item.ID] {
+			return
+		}
+		if len(item.questions()) == 0 {
+			message(item.ID, item.Text, true)
+			return
+		}
+		if parts[item.ID] != nil {
+			var intro []string
+			for _, key := range order {
+				if key != item.ID {
+					intro = append(intro, parts[key].String())
+				}
+			}
+			emit(Update{"replace", strings.Join(intro, "\n\n")})
+		}
+		for _, key := range order {
+			previous[key] = true
+		}
+		previous[item.ID] = true
+		clear(parts)
+		order = nil
+		emit(item.questionUpdate())
 	}
 	running := map[string]string{}
 	completed := map[string]bool{}
@@ -251,7 +310,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 				case "completed":
 					for _, item := range p.Turn.Items {
 						if item.Type == "agentMessage" {
-							message(item.ID, item.Text, true)
+							finishMessage(item)
 						}
 					}
 					return nil
@@ -283,7 +342,9 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 				}
 				if p.Item.Type == "agentMessage" {
 					if e.Method == "item/completed" {
-						message(p.Item.ID, p.Item.Text, true)
+						finishMessage(p.Item)
+					} else if p.Item.Delivery == "async" {
+						async[p.Item.ID] = true
 					}
 					continue
 				}

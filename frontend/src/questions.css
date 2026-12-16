@@ -1,0 +1,111 @@
+.question-card,
+.question-past {
+  max-width: 600px;
+  margin-left: calc(var(--avatar) + 3 * var(--unit));
+  overflow-wrap: anywhere;
+}
+.question-past {
+  color: var(--muted);
+  font-size: var(--size-control);
+}
+.question-card {
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--line));
+  border-radius: var(--radius-window);
+  background: var(--surface);
+}
+.question-card button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: var(--radius);
+  text-align: left;
+}
+.question-card .question-top {
+  padding: 11px 16px;
+  width: 100%;
+  font: 600 var(--size-control)/1.4 var(--font-ui);
+  color: var(--accent);
+  border-radius: inherit;
+}
+.question-top span {
+  white-space: nowrap;
+  font-weight: 400;
+  color: var(--muted);
+}
+.question-top svg:last-child {
+  margin-left: auto;
+}
+.question-top[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.question-card fieldset {
+  min-width: 0;
+  padding: 0 16px 14px;
+}
+.question-card legend {
+  width: 100%;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+.question-option {
+  width: 100%;
+  padding: 8px 11px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line);
+  font-size: var(--size-control);
+}
+.question-option span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 23px;
+  height: 23px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--hover);
+  font: 600 var(--size-small)/1 var(--font-ui);
+}
+.question-card .question-option[aria-pressed="true"] {
+  background: var(--active);
+  border-color: var(--accent);
+}
+.question-card textarea {
+  display: block;
+  width: 100%;
+  padding: 8px 11px;
+  margin-top: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: var(--size-control);
+  resize: vertical;
+  max-height: 28vh;
+}
+.question-card textarea:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.question-buttons {
+  margin-top: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.question-buttons button {
+  padding: 8px 10px;
+  font-size: var(--size-control);
+}
+.question-send {
+  margin-left: auto;
+}
+.question-option[aria-pressed="true"] span,
+.question-card .question-send {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+.question-card .question-send:enabled:hover {
+  background: color-mix(in srgb, var(--primary) 88%, white);
+}
+.question-card svg {
+  width: 16px;
+  height: 16px;
+}

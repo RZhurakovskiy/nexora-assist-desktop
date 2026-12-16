@@ -11,7 +11,10 @@ export type Attachment = {
   mimeType: string;
   size: number;
 };
+export type Question = { title: string; options?: string[] };
 export type Message = {
+  questions?: Question[];
+  questionState?: "sending" | "sent" | "failed";
   acceptedAdditions?: number;
   duration?: number;
   actions?: string[];
