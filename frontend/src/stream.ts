@@ -45,10 +45,10 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
 } & (
     | Result
     | { kind: "limits"; limits: Limits }
+    | { kind: "replace"; text?: string }
     | {
         kind:
           | "delta"
-          | "replace"
           | "action"
           | "approval"
           | "question"
@@ -314,7 +314,7 @@ export const stream: Source = async (request, append, signal) => {
         !signal.aborted &&
         (event.kind === "delta" || event.kind === "replace")
       )
-        append(event.text, event.kind === "replace");
+        append(event.text ?? "", event.kind === "replace");
     });
     resetTimeout();
     // Отмена во время запуска должна дойти до уже созданной задачи Go.

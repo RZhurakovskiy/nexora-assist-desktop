@@ -28,13 +28,18 @@ func TestStream(t *testing.T) {
 	}
 }
 
-func TestStreamAfterFollowUp(t *testing.T) {
-	c := &Client{events: make(chan notification, 8)}
+func followUpStream() (*Client, func(string, params)) {
+	c := &Client{events: make(chan notification, 16)}
 	push := func(method string, p params) {
 		p["threadId"], p["turnId"] = "a", "t"
 		data, _ := json.Marshal(p)
 		c.events <- notification{method, data}
 	}
+	return c, push
+}
+
+func TestStreamAfterFollowUp(t *testing.T) {
+	c, push := followUpStream()
 	push("item/agentMessage/delta", params{"itemId": "x", "delta": "1. Один\n2. «там да"})
 	push("item/completed", params{"item": Item{ID: "u", Type: "userMessage"}})
 	push("item/agentMessage/delta", params{"itemId": "y", "delta": "Дальше"})
@@ -51,6 +56,29 @@ func TestStreamAfterFollowUp(t *testing.T) {
 	})
 	if err != nil || text != "1. Один\n2. «там дальше»\n\nДальше." {
 		t.Fatal(err, text)
+	}
+}
+
+func TestStreamRepeatedFollowUps(t *testing.T) {
+	c, push := followUpStream()
+	push("item/agentMessage/delta", params{"itemId": "intro", "delta": "Проверил папку."})
+	push("item/completed", params{"item": Item{ID: "intro", Type: "agentMessage", Text: "Проверил папку."}})
+	for _, key := range []string{"x", "y"} {
+		push("item/agentMessage/delta", params{"itemId": key, "delta": "Предлага"})
+		push("item/completed", params{"item": Item{ID: "u" + key, Type: "userMessage"}})
+		push("item/agentMessage/delta", params{"itemId": key, "delta": "ю"})
+	}
+	push("turn/completed", params{"turn": Turn{ID: "t", Status: "completed", Items: []Item{{ID: "z", Type: "agentMessage", Text: "Готово."}}}})
+	var got []Update
+	err := c.Stream(t.Context(), "a", "t", func(u Update) { got = append(got, u) })
+	want := []Update{
+		{"delta", "Проверил папку."},
+		{"delta", "\n\nПредлага"}, {"replace", "Проверил папку."},
+		{"delta", "\n\nПредлага"}, {"replace", "Проверил папку."},
+		{"delta", "\n\nГотово."},
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Fatal(got, err)
 	}
 }
 

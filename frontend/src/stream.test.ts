@@ -133,6 +133,25 @@ test("статус команды виден только в своём чате
   });
 });
 
+test("после уточнения пустая замена удаляет только оборванную фразу", async () => {
+  const { service, emit } = bridge();
+  useChat.getState().update(1, (t) => ({ ...t, draft: "сайт" }));
+  const pending = send(1, stream);
+  const [{ threadId, taskId, profileId }] = service.Start.mock.calls[0];
+  const event = { threadId, taskId, profileId };
+  emit({ ...event, seq: 1, kind: "action", text: "Команда · dir" });
+  emit({ ...event, seq: 2, kind: "delta", text: "Сделаю фотосту" });
+  // При пустой строке Go опускает поле text.
+  emit({ ...event, seq: 3, kind: "replace" });
+  emit({ ...event, seq: 4, kind: "delta", text: "Сделаю визитку." });
+  emit({ ...event, seq: 5, kind: "completed" });
+  await pending;
+  expect(useChat.getState().threads[0].messages.at(-1)).toMatchObject({
+    text: "Сделаю визитку.",
+    actions: ["Команда · dir"],
+  });
+});
+
 test("пропуск номера завершает задачу, частичный текст сохраняется", async () => {
   const { service, listeners, emit } = bridge();
   useChat.getState().update(1, (t) => ({ ...t, draft: "тест" }));

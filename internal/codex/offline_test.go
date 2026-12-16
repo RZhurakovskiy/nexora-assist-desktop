@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -189,6 +190,42 @@ func TestOfflineRoundTrip(t *testing.T) {
 	}
 	if f.hits.Load() != 1 {
 		t.Fatal("replayed request")
+	}
+}
+
+func TestOfflineSteerMidSentence(t *testing.T) {
+	gate := make(chan struct{})
+	release := sync.OnceFunc(func() { close(gate) })
+	defer release()
+	f := offlineWithGate(t, gate)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	c, id := f.open(t, ctx, "")
+	turn, err := c.Begin(ctx, id, "hello", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	sent := false
+	err = c.Stream(ctx, id, turn, func(u Update) {
+		switch u.Kind {
+		case "replace":
+			shown = u.Text
+		case "delta":
+			shown += u.Text
+			// Первый ответ ещё не закончен. Завершиться разрешаем только второму.
+			if sent {
+				release()
+			} else {
+				sent = true
+				if err := c.Steer(ctx, id, turn, "detail"); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	})
+	if err != nil || shown != "local answer" || f.hits.Load() != 2 {
+		t.Fatalf("После уточнения показано %q, запросов %d, ошибка %v", shown, f.hits.Load(), err)
 	}
 }
 

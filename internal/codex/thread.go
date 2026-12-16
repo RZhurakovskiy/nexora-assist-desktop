@@ -193,24 +193,63 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 	}
 	var interrupt <-chan time.Time
 	cancel := ctx.Done()
-	// После дополнения итоговый текст может исправить уже показанный фрагмент.
-	parts := make(map[string]*strings.Builder)
+	type messagePart struct {
+		strings.Builder
+		closed bool
+	}
+	parts := make(map[string]*messagePart)
 	previous := make(map[string]bool)
 	async := make(map[string]bool)
 	var order []string
+	var hasText bool
+	replace := func() {
+		var full strings.Builder
+		for _, key := range order {
+			if part := parts[key]; part.Len() > 0 {
+				if full.Len() > 0 {
+					full.WriteString("\n\n")
+				}
+				full.WriteString(part.String())
+			}
+		}
+		hasText = full.Len() > 0
+		emit(Update{"replace", full.String()})
+	}
+	// После turn/steer движок может прервать сообщение без item/completed.
+	// Сохраняем его место на случай, если итоговый текст всё же придёт позже.
+	discardDrafts := func() {
+		changed := false
+		for _, part := range parts {
+			if !part.closed {
+				part.Reset()
+				part.closed = true
+				changed = true
+			}
+		}
+		if changed {
+			replace()
+		}
+	}
 	message := func(key, text string, final bool) {
-		if text == "" || previous[key] || (async[key] && !final) {
+		if previous[key] || (async[key] && !final) {
 			return
 		}
 		part := parts[key]
+		if part != nil && final {
+			part.closed = true
+		}
+		if text == "" || (part != nil && part.closed && !final) {
+			return
+		}
 		if part == nil {
-			part = &strings.Builder{}
+			part = &messagePart{closed: final}
 			parts[key] = part
 			order = append(order, key)
 			part.WriteString(text)
-			if len(order) > 1 {
+			if hasText {
 				text = "\n\n" + text
 			}
+			hasText = true
 			emit(Update{"delta", text})
 			return
 		}
@@ -225,14 +264,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			emit(Update{"delta", text})
 			return
 		}
-		var full strings.Builder
-		for i, k := range order {
-			if i > 0 {
-				full.WriteString("\n\n")
-			}
-			full.WriteString(parts[k].String())
-		}
-		emit(Update{"replace", full.String()})
+		replace()
 	}
 	// У вопроса есть собственный блок. Повтор событий в turn/completed
 	// не должен дублировать ни его, ни уже показанное вступление.
@@ -244,14 +276,9 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			message(item.ID, item.Text, true)
 			return
 		}
-		if parts[item.ID] != nil {
-			var intro []string
-			for _, key := range order {
-				if key != item.ID {
-					intro = append(intro, parts[key].String())
-				}
-			}
-			emit(Update{"replace", strings.Join(intro, "\n\n")})
+		if part := parts[item.ID]; part != nil && part.Len() > 0 {
+			part.Reset()
+			replace()
 		}
 		for _, key := range order {
 			previous[key] = true
@@ -259,6 +286,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 		previous[item.ID] = true
 		clear(parts)
 		order = nil
+		hasText = false
 		emit(item.questionUpdate())
 	}
 	running := map[string]string{}
@@ -334,6 +362,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			case "item/agentMessage/delta":
 				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":
+				if p.Item.Type == "userMessage" && e.Method == "item/completed" {
+					discardDrafts()
+					continue
+				}
 				if watch != nil && (p.Item.Type == "commandExecution" || p.Item.Type == "fileChange") {
 					watch.observe(p.Item)
 					if e.Method == "item/completed" && ctx.Err() == nil {
