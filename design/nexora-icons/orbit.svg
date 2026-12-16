@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<defs><linearGradient id="base" x1=".2" y1="0" x2=".75" y2="1"><stop stop-color="#4922A0"/><stop offset="1" stop-color="#1D1044"/></linearGradient><linearGradient id="orbit"><stop stop-color="#C2A8FF"/><stop offset="1" stop-color="#9261FF"/></linearGradient></defs>
+<path fill="url(#base)" d="M37 1H91Q127 1 127 37V91Q127 127 91 127H37Q1 127 1 91V37Q1 1 37 1Z"/>
+<g transform="rotate(-39 64 64)"><path fill="url(#orbit)" d="M11 64C11 37 85 25 110 49C86 37 25 51 24 68C23 72 26 75 31 78Q11 75 11 64ZM117 64C117 91 43 103 18 79C42 91 103 77 104 60C105 56 102 53 97 50Q117 53 117 64Z"/></g><path transform="translate(12 11) scale(.83)" fill="white" d="M60 28Q63 16 66 28C71 51 76 56 97 61Q107 64 97 67C76 72 71 77 66 100Q63 112 60 100C55 77 50 72 30 67Q20 64 30 61C50 56 55 51 60 28Z"/>
+</svg>
