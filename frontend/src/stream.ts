@@ -96,7 +96,7 @@ type Live = {
     cursor: string,
   ): Promise<{
     sources: { id: string; name: string }[];
-    threads: { id: string; preview: string }[];
+    threads: { id: string; preview: string; updatedAt?: number }[];
     next: string;
   }>;
   ReadHistory?(

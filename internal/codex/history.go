@@ -72,7 +72,10 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 		args["cursor"] = cursor
 	}
 	var page struct {
-		Data       []struct{ ID, Preview, Cwd, ThreadSource string }
+		Data []struct {
+			ID, Name, Preview, Cwd, ThreadSource string
+			UpdatedAt                            int64
+		}
 		NextCursor string
 	}
 	if err = c.call(ctx, "thread/list", args, &page); err != nil {
@@ -92,7 +95,11 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 			continue
 		}
 		b.listed[historyKey{profile, t.ID}] = archive
-		result.Threads = append(result.Threads, Thread{ID: t.ID, Preview: t.Preview})
+		title := strings.TrimSpace(t.Name)
+		if title == "" {
+			title = t.Preview
+		}
+		result.Threads = append(result.Threads, Thread{ID: t.ID, Preview: title, UpdatedAt: t.UpdatedAt})
 	}
 	return result, nil
 }
@@ -186,6 +193,11 @@ func (b *Bridge) changeHistory(ctx context.Context, profile, id, action string, 
 	defer closeSource()
 	if err = c.call(ctx, "thread/"+action, params{"threadId": id}, nil); err != nil {
 		return nil, err
+	}
+	if action == "unarchive" {
+		// Восстановленную беседу можно сразу загрузить в боковую панель.
+		b.listed[key] = false
+		return nil, nil
 	}
 	delete(b.listed, key)
 	var removed []int

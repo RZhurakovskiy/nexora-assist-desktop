@@ -131,7 +131,7 @@ try {
       .locator("aside, .history")
       .getByRole("button", { name, exact: true })
       .click();
-  await click("История и архив");
+  await click("История бесед");
   await page.getByLabel("Профиль истории").click();
   await page.getByRole("option", { name: "Другой" }).click();
   await page.getByRole("searchbox").fill("Другое");
@@ -148,7 +148,7 @@ try {
   await page.locator("nav button").nth(1).click();
   assert.equal(await input.inputValue(), "черновик");
   assert.equal(await top(), before);
-  await click("История и архив");
+  await click("История бесед");
   await click("Тест test");
   assert.equal(
     await page

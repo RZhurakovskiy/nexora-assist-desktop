@@ -210,10 +210,28 @@ func TestOfflineProfileReopen(t *testing.T) {
 				if err != nil {
 					t.Fatal(action, err)
 				}
+				if action == "unarchive" {
+					restored, err := b.ReadHistory(p.ID, threadID, "", 2)
+					if err != nil || restored.Local != 2 || len(restored.Messages) != 4 {
+						t.Fatal("Восстановление беседы в боковой панели", err)
+					}
+				}
 				if action != "delete" {
 					list, err = b.BrowseHistory(p.ID, action == "archive", "")
 					if err != nil || len(list.Threads) != 1 {
 						t.Fatal(action, list, err)
+					}
+					if action == "archive" {
+						if _, err := b.ChangeHistory(p.ID, threadID, "archive", false); err != ErrRequest {
+							t.Fatal("Повторная архивация")
+						}
+						if _, err := b.ReadHistory(p.ID, threadID, "", 2); err != ErrRequest {
+							t.Fatal("Открытие архива без восстановления")
+						}
+						view, err := b.ReadHistory(p.ID, threadID, "", 0)
+						if err != nil || len(view.Messages) != 4 || list.Threads[0].UpdatedAt <= 0 {
+							t.Fatal("Просмотр архива", list.Threads[0].UpdatedAt, err)
+						}
 					}
 				}
 			}

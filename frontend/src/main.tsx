@@ -19,7 +19,7 @@ import { ProjectTools } from "./ProjectTools";
 import { QuestionCard } from "./QuestionCard";
 import { Notes } from "./Notes";
 import { ThreadActions } from "./ThreadActions";
-import { History } from "./History";
+import { History, type LibraryPanel } from "./History";
 import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -28,6 +28,8 @@ const Review = lazy(() => import("./review/Review"));
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   GitCompareArrows,
+  Archive,
+  ChevronRight,
   ImagePlus,
   ArrowUp,
   Check,
@@ -92,6 +94,11 @@ export function App({
   const [target, setTarget] = useState<{ url: string }>();
   const [browsing, browse] = useState(false);
   const [covered, cover] = useState(false);
+  const [library, setLibrary] = useState<LibraryPanel>();
+  function showLibrary(panel?: LibraryPanel) {
+    setLibrary(panel);
+    cover(!!panel);
+  }
   const [compact, setCompact] = useState(window.innerWidth < 960);
   const [collapsed, collapse] = useState(window.innerWidth < 960);
   const [toolsBusy, lockTools] = useState(false);
@@ -592,13 +599,19 @@ export function App({
               remote={remote}
               disabled={pending || preview}
               working={working}
-              cover={cover}
+              panel={library}
+              navigate={showLibrary}
               onSelect={() => {
                 browse(false);
                 if (compact) collapse(true);
               }}
             />
-            <Dialog.Root onOpenChange={cover}>
+            <Dialog.Root
+              open={library === "settings"}
+              onOpenChange={(open) =>
+                showLibrary(open ? "settings" : undefined)
+              }
+            >
               <Dialog.Trigger className="row">
                 <Settings2 />
                 Настройки
@@ -610,8 +623,19 @@ export function App({
                     Настройки
                   </Dialog.Title>
                   <Dialog.Description className="caption mt-1 mb-5">
-                    Внешний вид и уведомления
+                    Беседы, оформление и уведомления
                   </Dialog.Description>
+                  {codex?.BrowseHistory && (
+                    <button
+                      className="row archive-settings"
+                      disabled={pending || preview}
+                      onClick={() => showLibrary("settingsArchive")}
+                    >
+                      <Archive aria-hidden />
+                      Архив бесед
+                      <ChevronRight className="ml-auto" aria-hidden />
+                    </button>
+                  )}
                   <SystemSettings />
                   <h3 className="mt-4 mb-2 font-semibold">Тема</h3>
                   <div className="themes">

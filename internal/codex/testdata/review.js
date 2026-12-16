@@ -212,5 +212,25 @@
     throw Error("Ответ на обязательный вопрос не доставлен отдельно");
   if (!q(".question-past") || !document.body.innerText.includes("Ракурс"))
     throw Error("Решение не появилось в беседе");
+  await click('.thread-menu[aria-label*="Создай дочернюю папку"]');
+  await button("В архив");
+  await wait(() => !q(".thread-actions") && !q(".thread-menu"), "Архивация");
+  await button("Настройки");
+  await button("Архив бесед");
+  await click(".history-name");
+  await wait(
+    () => text(".history-preview")?.includes("Создай дочернюю папку"),
+    "Чтение архива",
+  );
+  if (text(".history").includes("В архив"))
+    throw Error("В архиве снова предлагается архивация");
+  await button("Восстановить");
+  await wait(
+    () => !!q('.thread-menu[aria-label*="Создай дочернюю папку"]'),
+    "Возврат беседы в боковую панель",
+  );
+  await click('.history [aria-label="Закрыть"]');
+  await click(".thread-item:has(.thread-menu) .row");
+  await completed(3);
   window.runtime.EventsEmit("review-test", "done");
 })().catch((err) => window.runtime.EventsEmit("review-test", String(err)));
