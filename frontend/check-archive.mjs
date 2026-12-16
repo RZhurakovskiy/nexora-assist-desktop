@@ -18,12 +18,16 @@ try {
       const archived = [
         "Лендинг для фотостудии",
         "Анимация логотипа Nexora Assist",
-        "Сравнение версий проекта и подсветка изменений в файлах",
+        "Как организовать путешествие в Карелию",
         "Подключение локального сервера",
         "Настройка цветовой схемы",
       ].map((preview, i) => ({
         id: String(i),
         preview,
+        project: [1, 3, 4].includes(i),
+        projectName:
+          i === 1 ? "Nexora Assist" : i === 3 ? "NextSite" : undefined,
+        otherProject: i === 3,
         updatedAt: 1797321600 - 86400 * i,
       }));
       const state = (text) => ({
@@ -32,6 +36,7 @@ try {
         messages: [{ id: text, role: "user", text, attachments: [] }],
       });
       window.changes = [];
+      window.opened = [];
       window.go = {
         profiles: {
           Startup: {
@@ -50,11 +55,18 @@ try {
               ],
               threads:
                 owner === "other"
-                  ? []
+                  ? archive
+                    ? [{ id: "foreign", preview: "Личная беседа" }]
+                    : []
                   : archive
                     ? cursor
                       ? [
-                          { id: "extra", preview: "Ещё одна беседа" },
+                          {
+                            id: "extra",
+                            preview: "Ещё одна беседа",
+                            project: true,
+                            projectName: "Галерея",
+                          },
                           ...Array.from({ length: 60 }, (_, i) => ({
                             id: "more" + i,
                             preview: "Проект " + i,
@@ -64,12 +76,16 @@ try {
                     : [{ id: "active", preview: "Мой чат" }],
               next: owner === "test" && archive && !cursor ? "next" : "",
             }),
-            ReadHistory: async (owner, id, cursor, local) => ({
-              ...state(
-                archived.find((item) => item.id === id)?.preview ?? "Мой чат",
-              ),
-              local,
-            }),
+            ReadHistory: async (owner, id, cursor, local) => {
+              if (local) window.opened.push(id);
+              return {
+                ...state(
+                  archived.find((item) => item.id === id)?.preview ?? "Мой чат",
+                ),
+                project: archived.find((item) => item.id === id)?.project,
+                local,
+              };
+            },
             ChangeHistory: async (...args) => {
               window.changes.push(args);
               return [];
@@ -87,9 +103,17 @@ try {
     await click("Настройки");
     await click("Архив бесед");
     const dialog = p.locator(".history");
+    const tab = (name) => dialog.getByRole("tab", { name, exact: true });
+    const search = dialog.getByRole("searchbox");
+    const entries = dialog.locator(".history-entry");
     await dialog.getByText("Лендинг для фотостудии").waitFor();
     assert.equal(await dialog.getByText("В архив", { exact: true }).count(), 0);
     assert.equal(await dialog.locator(".restore").count(), 5);
+    assert.equal(await tab("Все").getAttribute("aria-selected"), "true");
+    assert.deepEqual(
+      await dialog.locator(".history-folder").allTextContents(),
+      ["Nexora Assist", "NextSite"],
+    );
     assert(
       await dialog.evaluate(
         (el) =>
@@ -104,6 +128,29 @@ try {
       await p.waitForTimeout(200);
       await dialog.screenshot({ path: process.env.NEXORA_ARCHIVE });
     }
+    await tab("Чат").click();
+    assert.equal(await entries.count(), 2);
+    assert.equal(await dialog.locator(".history-folder").count(), 0);
+    await tab("Чат").press("ArrowRight");
+    assert.equal(await tab("Codex").getAttribute("aria-selected"), "true");
+    assert.equal(await entries.count(), 3);
+    if (process.env.NEXORA_CODEX_ARCHIVE && theme === "light") {
+      await p.mouse.move(0, 0);
+      await search.click();
+      await p.waitForTimeout(200);
+      await dialog.screenshot({ path: process.env.NEXORA_CODEX_ARCHIVE });
+    }
+    await search.fill("nExTsItE");
+    assert.equal(await entries.count(), 1);
+    await click("Подключение локального сервера");
+    await dialog.getByText("Codex · NextSite").waitFor();
+    await click("К списку");
+    assert.equal(await search.inputValue(), "nExTsItE");
+    await tab("Чат").click();
+    await dialog.getByText("Бесед не найдено").waitFor();
+    await click("Очистить поиск");
+    await tab("Чат").press("Home");
+    assert.equal(await entries.count(), 5);
     await click("К настройкам");
     await click("Закрыть");
     await click("История бесед");
@@ -111,7 +158,12 @@ try {
     await profiles.click();
     await p.getByRole("option", { name: "Личный профиль" }).click();
     await click("Архив");
-    await dialog.getByText("Архив пуст").waitFor();
+    await click("Личная беседа");
+    assert.equal(
+      await dialog.locator(".restore, .danger, textarea").count(),
+      0,
+    );
+    await click("К списку");
     await profiles.click();
     await p.getByRole("option", { name: "Работа" }).click();
     await click("К истории");
@@ -126,11 +178,14 @@ try {
     await click("Удалить беседу Настройка цветовой схемы");
     await click("Подтвердить удаление");
     await dialog.getByText("Беседа удалена.").waitFor();
-    const search = dialog.getByRole("searchbox");
+    await tab("Codex").click();
     await search.fill("ещё");
     await click("Ещё беседы");
     await dialog.getByText("Ещё одна беседа").waitFor();
+    await search.fill("галерея");
+    assert.equal(await entries.count(), 1);
     await search.fill("");
+    await tab("Все").click();
     assert(
       await dialog
         .locator(".history-scroll")
@@ -142,13 +197,22 @@ try {
     );
     await dialog.getByText("Проект 59").scrollIntoViewIfNeeded();
     assert(await search.isVisible());
+    await search.fill("NextSite");
+    await click("Восстановить");
+    await dialog.getByText(/выберите папку «NextSite»/).waitFor();
+    await search.fill("Nexora");
+    await click("Восстановить");
+    await dialog.getByText("Беседа восстановлена в режиме «Codex».").waitFor();
     await search.fill("Лендинг");
     await click("Восстановить");
     await dialog.getByText("Беседа восстановлена в боковой панели.").waitFor();
     assert.deepEqual(await p.evaluate(() => window.changes), [
       ["test", "4", "delete", true],
+      ["test", "3", "unarchive", false],
+      ["test", "1", "unarchive", false],
       ["test", "0", "unarchive", false],
     ]);
+    assert.deepEqual(await p.evaluate(() => window.opened), ["1", "0"]);
     await click("Закрыть");
     await p
       .locator("nav")

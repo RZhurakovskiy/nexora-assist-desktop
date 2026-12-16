@@ -88,6 +88,14 @@ export type ProjectSelection = {
   error?: string;
 };
 export type Profile = { id: string; name: string };
+export type HistoryEntry = {
+  id: string;
+  preview: string;
+  updatedAt?: number;
+  project?: boolean;
+  projectName?: string;
+  otherProject?: boolean;
+};
 type Live = {
   Connect(local: number, login: boolean): Promise<Connection>;
   BrowseHistory?(
@@ -96,7 +104,7 @@ type Live = {
     cursor: string,
   ): Promise<{
     sources: { id: string; name: string }[];
-    threads: { id: string; preview: string; updatedAt?: number }[];
+    threads: HistoryEntry[];
     next: string;
   }>;
   ReadHistory?(

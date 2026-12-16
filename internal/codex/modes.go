@@ -66,6 +66,18 @@ func (a *Accounts) Preferences(owner, model, effort, study string) error {
 	b.profile.Study = p.Study
 	return nil
 }
+func (b *Bridge) modeModel(model string) string {
+	if model != "" || len(b.models) == 0 {
+		return model
+	}
+	for _, m := range b.models {
+		if m.IsDefault {
+			return m.Model
+		}
+	}
+	return b.models[0].Model
+}
+
 func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 	b, err := a.session(owner)
 	if err != nil {
@@ -86,15 +98,7 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 	defer b.historyMu.Unlock()
 	p := b.profile
 	p.Toggle()
-	model := p.Model
-	if model == "" {
-		model = b.models[0].Model
-		for _, m := range b.models {
-			if m.IsDefault {
-				model = m.Model
-			}
-		}
-	}
+	model := b.modeModel(p.Model)
 	if !b.validModel(model, p.Effort) {
 		return State{}, ErrModel
 	}

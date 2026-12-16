@@ -10,10 +10,13 @@ import (
 )
 
 type Thread struct {
-	ID        string `json:"id"`
-	Preview   string `json:"preview"`
-	UpdatedAt int64  `json:"updatedAt,omitempty"`
-	Cwd       string `json:"-"`
+	ID           string `json:"id"`
+	Preview      string `json:"preview"`
+	UpdatedAt    int64  `json:"updatedAt,omitempty"`
+	Project      bool   `json:"project,omitempty"`
+	ProjectName  string `json:"projectName,omitempty"`
+	OtherProject bool   `json:"otherProject,omitempty"`
+	Cwd          string `json:"-"`
 }
 type ThreadPage struct {
 	Data       []Thread `json:"data"`

@@ -207,7 +207,11 @@ func HistoryProfiles(s *Startup) []ChatProfile {
 	var list []ChatProfile
 	for n, p := range index.Profiles {
 		raw := index.data["profiles"].([]any)[n].(object)
-		profile := ChatProfile{ID: p.ID, Name: p.Name, Home: p.Paths.Home, Directory: p.Paths.Conversations, Project: p.Paths.Project, Owner: raw["owner"].(string), Email: raw["email"].(string)}
+		profile := ChatProfile{
+			ID: p.ID, Name: p.Name, Home: p.Paths.Home, Directory: p.Paths.Conversations,
+			Project: p.Paths.Project, DefaultProject: paths(filepath.Dir(s.session.file.Name()), p.ID, "").Project,
+			Owner: raw["owner"].(string), Email: raw["email"].(string),
+		}
 		if profile.Owner != "" || profile.Email != "" {
 			list = append(list, profile)
 		}

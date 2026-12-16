@@ -4,17 +4,24 @@ import {
   ArchiveRestore,
   ArrowLeft,
   CircleUserRound,
+  Folder,
   History as HistoryIcon,
   MessageSquare,
   Search,
+  SquareTerminal,
   Trash2,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { profileName } from "./Appearance";
 import { Picker } from "./Picker";
 import { useChat, type Thread } from "./store";
-import { forProfile, codexError, type Connection } from "./stream";
+import {
+  forProfile,
+  codexError,
+  type Connection,
+  type HistoryEntry as Entry,
+} from "./stream";
 import "./history.css";
 
 export type LibraryPanel =
@@ -27,7 +34,63 @@ type Props = {
   navigate: (panel?: LibraryPanel) => void;
   onSelect: () => void;
 };
-type Entry = { id: string; preview: string; updatedAt?: number };
+const tabs = [
+  { id: "all", label: "Все" },
+  { id: "chat", label: "Чат" },
+  { id: "project", label: "Codex" },
+] as const;
+type Tab = (typeof tabs)[number]["id"];
+
+function ArchiveTabs({
+  value,
+  onChange,
+  panel,
+}: {
+  value: Tab;
+  onChange: (tab: Tab) => void;
+  panel: string;
+}) {
+  return (
+    <div role="tablist" aria-label="Беседы в архиве" className="archive-tabs">
+      {tabs.map(({ id, label }, index) => (
+        <button
+          key={id}
+          id={panel + id}
+          role="tab"
+          aria-selected={value === id}
+          aria-controls={panel}
+          tabIndex={value === id ? 0 : -1}
+          onClick={() => onChange(id)}
+          onKeyDown={(event) => {
+            let next;
+            switch (event.key) {
+              case "ArrowLeft":
+                next = (index + tabs.length - 1) % tabs.length;
+                break;
+              case "ArrowRight":
+                next = (index + 1) % tabs.length;
+                break;
+              case "Home":
+                next = 0;
+                break;
+              case "End":
+                next = tabs.length - 1;
+                break;
+              default:
+                return;
+            }
+            event.preventDefault();
+            onChange(tabs[next].id);
+            document.getElementById(panel + tabs[next].id)?.focus();
+          }}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const formatDate = new Intl.DateTimeFormat("ru-RU", {
   day: "numeric",
   month: "short",
@@ -35,6 +98,10 @@ const formatDate = new Intl.DateTimeFormat("ru-RU", {
 });
 function title(row: Entry) {
   return row.preview?.trim() || "Без названия";
+}
+function modeLabel(row: Entry) {
+  if (!row.project) return "Чат";
+  return row.projectName ? "Codex · " + row.projectName : "Codex";
 }
 
 export function History(props: Props) {
@@ -63,6 +130,8 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
   const owner = remote.profileId;
   const api = forProfile(owner);
   const archive = panel !== "history";
+  const [tab, setTab] = useState<Tab>("all");
+  const tabPanel = useId();
   const [query, search] = useState("");
   const [profile, source] = useState(owner);
   const [sources, profiles] = useState<{ id: string; name: string }[]>([]);
@@ -86,9 +155,16 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
   const project = remote.defaultFolder
     ? "Папка профиля"
     : remote.folder?.split(/[\\/]/).pop() || "Текущий проект";
-  const filtered = list.filter((item) =>
-    title(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
-  );
+  const term = query.trim().toLocaleLowerCase();
+  const filtered = list.filter((item) => {
+    if (archive && tab !== "all" && !!item.project !== (tab === "project"))
+      return false;
+    return (
+      title(item).toLocaleLowerCase().includes(term) ||
+      (archive && item.projectName?.toLocaleLowerCase().includes(term))
+    );
+  });
+  const emptyArchive = archive && !term && tab === "all" && !cursor;
 
   useEffect(() => {
     let current = true;
@@ -97,6 +173,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
       rows([]);
       page("");
       search("");
+      setTab("all");
       ask("");
       warn("");
       notify("");
@@ -154,7 +231,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
     });
     ask("");
     pick(row);
-    if (!own) {
+    if (!own && !archive) {
       const prefix = messages
         .map((m) => (m.role === "user" ? "Я" : "Ассистент") + ": " + m.text)
         .join("\n\n");
@@ -192,15 +269,32 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
       notify("Беседа удалена.");
       return;
     }
+    if (row.otherProject) {
+      const folder = row.projectName
+        ? "папку «" + row.projectName + "»"
+        : "папку профиля";
+      notify(
+        "Беседа восстановлена. В режиме Codex выберите " +
+          folder +
+          " и откройте историю бесед.",
+      );
+      return;
+    }
     try {
       await resume(row, true);
-      notify("Беседа восстановлена в боковой панели.");
+      notify(
+        !!row.project === (remote.mode === "project")
+          ? "Беседа восстановлена в боковой панели."
+          : "Беседа восстановлена в режиме «" +
+              (row.project ? "Codex" : "Чат") +
+              "».",
+      );
     } catch {
       warn("Беседа восстановлена. Откройте её через «История бесед».");
     }
   }
   function transfer() {
-    if (!draft.trim() || draft.length > 4000) return;
+    if (archive || !draft.trim() || draft.length > 4000) return;
     select(remote.id);
     createThread();
     update(useChat.getState().active, (t) => ({ ...t, draft }));
@@ -278,10 +372,16 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
         )}
         <div className="min-w-0 flex-1">
           <Dialog.Title className="truncate">{heading}</Dialog.Title>
-          <Dialog.Description className="caption truncate">
-            {remote.mode === "project"
-              ? "Codex · " + (own ? project : "Проект выбранного профиля")
-              : "Режим «Чат»"}
+          <Dialog.Description
+            className={archive && !selected ? "sr-only" : "caption truncate"}
+          >
+            {archive
+              ? selected
+                ? modeLabel(selected)
+                : "Беседы выбранного профиля во всех проектах и режимах"
+              : remote.mode === "project"
+                ? "Codex · " + (own ? project : "Проект выбранного профиля")
+                : "Режим «Чат»"}
           </Dialog.Description>
         </div>
         {!archive && !selected && (
@@ -315,14 +415,28 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
         {!selected ? (
           <>
             <div className="history-filters">
+              {archive && (
+                <ArchiveTabs
+                  value={tab}
+                  panel={tabPanel}
+                  onChange={(value) => {
+                    setTab(value);
+                    ask("");
+                    notify("");
+                  }}
+                />
+              )}
               <label className="history-search">
                 <Search aria-hidden />
                 <input
                   type="search"
                   aria-label="Поиск бесед"
-                  placeholder={archive ? "Поиск в архиве" : "Поиск бесед"}
+                  placeholder={archive ? "Беседа или проект" : "Поиск бесед"}
                   value={query}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => {
+                    ask("");
+                    search(e.target.value);
+                  }}
                 />
               </label>
               {others.length > 0 && (
@@ -345,7 +459,14 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                 />
               )}
             </div>
-            <div className="history-scroll" key={profile}>
+            <div
+              className="history-scroll"
+              key={profile + tab}
+              id={tabPanel}
+              role={archive ? "tabpanel" : undefined}
+              aria-labelledby={archive ? tabPanel + tab : undefined}
+              tabIndex={archive ? 0 : undefined}
+            >
               {filtered.map((row) => (
                 <div className="history-entry" key={row.id}>
                   {confirm === row.id ? (
@@ -354,18 +475,44 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                     <>
                       <button
                         className="history-name"
-                        title={title(row)}
+                        title={
+                          archive
+                            ? title(row) + " · " + modeLabel(row)
+                            : title(row)
+                        }
                         aria-label={title(row)}
+                        aria-description={archive ? modeLabel(row) : undefined}
                         onClick={() => void run(() => read(row))}
                       >
-                        <MessageSquare aria-hidden />
+                        {row.project ? (
+                          <SquareTerminal
+                            className="history-terminal"
+                            aria-hidden
+                          />
+                        ) : (
+                          <MessageSquare aria-hidden />
+                        )}
                         <span className="min-w-0">
                           <span className="block truncate">{title(row)}</span>
-                          {!!row.updatedAt && (
-                            <time>
-                              {formatDate.format(row.updatedAt * 1000)}
-                            </time>
-                          )}
+                          <span className="history-meta">
+                            {archive && row.project && row.projectName && (
+                              <span className="history-folder">
+                                <Folder aria-hidden />
+                                <span className="truncate">
+                                  {row.projectName}
+                                </span>
+                              </span>
+                            )}
+                            {!!row.updatedAt && (
+                              <time
+                                dateTime={new Date(
+                                  row.updatedAt * 1000,
+                                ).toISOString()}
+                              >
+                                {formatDate.format(row.updatedAt * 1000)}
+                              </time>
+                            )}
+                          </span>
                         </span>
                       </button>
                       {own && archive && (
@@ -394,11 +541,9 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                     <Archive aria-hidden />
                   )}
                   <strong>
-                    {archive && !query.trim() && !cursor
-                      ? "Архив пуст"
-                      : "Бесед не найдено"}
+                    {emptyArchive ? "Архив пуст" : "Бесед не найдено"}
                   </strong>
-                  {archive && !query.trim() && !cursor && (
+                  {emptyArchive && (
                     <p>Здесь появятся беседы, отправленные в архив.</p>
                   )}
                   {query.trim() && (
@@ -451,7 +596,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                 <p className="caption">Нет сообщений для просмотра.</p>
               )}
             </div>
-            {!own ? (
+            {!own && archive ? null : !own ? (
               <div className="history-transfer">
                 <label>
                   Черновик для текущего профиля

@@ -3,12 +3,19 @@ package codex
 import (
 	"context"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
 type historyKey struct{ profile, id string }
+type historyAccess struct{ archived, project, otherProject bool }
+type historyFolders struct{ chat, project, defaultProject string }
+type historyRecord struct {
+	ID, Name, Preview, Cwd, ThreadSource string
+	UpdatedAt                            int64
+}
 type HistorySource struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
@@ -19,17 +26,48 @@ type HistoryList struct {
 	Next    string          `json:"next"`
 }
 
-func (b *Bridge) source(ctx context.Context, profile string) (*Client, string, func(), error) {
+func sameHistoryFolder(path, root string) bool {
+	if path == "" || root == "" {
+		return false
+	}
+	path, root = filepath.Clean(path), filepath.Clean(root)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(path, root)
+	}
+	return path == root
+}
+
+// В старых чатах нет threadSource. Их отличает каталог бесед профиля.
+// В интерфейс передаём только имя проекта, без пути и служебного ID.
+func (dirs historyFolders) entry(t historyRecord) (Thread, bool) {
+	if t.ID == "" || strings.HasPrefix(t.ThreadSource, "nexora_dot_") {
+		return Thread{}, false
+	}
+	row := Thread{ID: t.ID, Preview: strings.TrimSpace(t.Name), UpdatedAt: t.UpdatedAt}
+	if row.Preview == "" {
+		row.Preview = t.Preview
+	}
+	if t.ThreadSource == "nexora_chat" || sameHistoryFolder(t.Cwd, dirs.chat) {
+		return row, true
+	}
+	if !filepath.IsAbs(t.Cwd) {
+		return Thread{}, false
+	}
+	row.Project = true
+	row.OtherProject = !sameHistoryFolder(t.Cwd, dirs.project)
+	if !sameHistoryFolder(t.Cwd, dirs.defaultProject) && filepath.Dir(t.Cwd) != filepath.Clean(t.Cwd) {
+		row.ProjectName = filepath.Base(t.Cwd)
+	}
+	return row, true
+}
+
+func (b *Bridge) source(ctx context.Context, profile string) (*Client, historyFolders, func(), error) {
 	if b.reader == nil {
-		return nil, "", nil, ErrLogin
+		return nil, historyFolders{}, nil, ErrLogin
 	}
 	if profile == b.profile.ID {
 		_, err := b.authorize(ctx, b.reader, b.identity())
-		dir := b.cfg.Directory
-		if b.profile.ProjectMode {
-			dir = b.profile.Project
-		}
-		return b.reader, dir, func() {}, err
+		return b.reader, historyFolders{b.cfg.Directory, b.profile.Project, b.profile.DefaultProject}, func() {}, err
 	}
 	for _, p := range b.sources {
 		if p.ID != profile {
@@ -37,19 +75,15 @@ func (b *Bridge) source(ctx context.Context, profile string) (*Client, string, f
 		}
 		c, err := Dial(ctx, Config{Engine: b.cfg.Engine, Home: p.Home, Directory: p.Directory})
 		if err != nil {
-			return nil, "", nil, err
+			return nil, historyFolders{}, nil, err
 		}
 		if _, err = c.Account(ctx, Identity{p.Owner, p.Email}); err != nil {
 			c.Close()
-			return nil, "", nil, err
+			return nil, historyFolders{}, nil, err
 		}
-		dir := p.Directory
-		if b.profile.ProjectMode {
-			dir = p.Project
-		}
-		return c, dir, c.Close, nil
+		return c, historyFolders{p.Directory, p.Project, p.DefaultProject}, c.Close, nil
 	}
-	return nil, "", nil, ErrOwner
+	return nil, historyFolders{}, nil, ErrOwner
 }
 func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (HistoryList, error) {
 	var result HistoryList
@@ -59,7 +93,7 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 		b.sources = profiles.HistoryProfiles(b.startup)
 	}
 	ctx := b.life
-	c, dir, closeSource, err := b.source(ctx, profile)
+	c, dirs, closeSource, err := b.source(ctx, profile)
 	if err != nil {
 		return result, err
 	}
@@ -72,10 +106,7 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 		args["cursor"] = cursor
 	}
 	var page struct {
-		Data []struct {
-			ID, Name, Preview, Cwd, ThreadSource string
-			UpdatedAt                            int64
-		}
+		Data       []historyRecord
 		NextCursor string
 	}
 	if err = c.call(ctx, "thread/list", args, &page); err != nil {
@@ -83,23 +114,16 @@ func (b *Bridge) BrowseHistory(profile string, archive bool, cursor string) (His
 	}
 	result.Next = page.NextCursor
 	if cursor == "" || b.listed == nil {
-		b.listed = make(map[historyKey]bool)
+		b.listed = make(map[historyKey]historyAccess)
 	}
-	root := filepath.Clean(sandboxPath(dir))
+	dirs = historyFolders{sandboxPath(dirs.chat), sandboxPath(dirs.project), sandboxPath(dirs.defaultProject)}
 	for _, t := range page.Data {
-		sameFolder := dir != "" && t.Cwd != "" && filepath.Clean(sandboxPath(t.Cwd)) == root
-		if b.profile.ProjectMode && (t.ThreadSource == "nexora_chat" || !sameFolder) {
+		row, ok := dirs.entry(t)
+		if !ok || !archive && (row.Project != b.profile.ProjectMode || row.OtherProject) {
 			continue
 		}
-		if t.ID == "" || strings.HasPrefix(t.ThreadSource, "nexora_dot_") || (t.ThreadSource != "nexora_chat" && !sameFolder) {
-			continue
-		}
-		b.listed[historyKey{profile, t.ID}] = archive
-		title := strings.TrimSpace(t.Name)
-		if title == "" {
-			title = t.Preview
-		}
-		result.Threads = append(result.Threads, Thread{ID: t.ID, Preview: title, UpdatedAt: t.UpdatedAt})
+		b.listed[historyKey{profile, t.ID}] = historyAccess{archive, row.Project, row.OtherProject}
+		result.Threads = append(result.Threads, row)
 	}
 	return result, nil
 }
@@ -115,8 +139,8 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	}
 	b.historyMu.Lock()
 	defer b.historyMu.Unlock()
-	archived, ok := b.listed[historyKey{profile, id}]
-	if !ok || local < 0 || local > 0 && (profile != b.profile.ID || archived) {
+	access, ok := b.listed[historyKey{profile, id}]
+	if !ok || local < 0 || local > 0 && (profile != b.profile.ID || access.archived || access.otherProject) {
 		return State{}, ErrRequest
 	}
 	c, _, closeSource, err := b.source(ctx, profile)
@@ -128,24 +152,34 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	if err != nil {
 		return State{}, err
 	}
-	if local > 0 {
-		for key, remote := range b.threads {
-			if remote == id {
-				local = key
-				break
-			}
-		}
-		if remote := b.threads[local]; remote != "" && remote != id {
-			return State{}, ErrRequest
-		}
-		b.threads[local] = id
-	}
 	if local == 0 {
 		return State{ProfileID: profile, ConversationID: id, Messages: pageMessages(page, false), NextCursor: page.NextCursor}, nil
 	}
-	state := State{Project: b.profile.ProjectMode, Study: b.profile.Study, Effort: b.profile.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: b.model}
-	err = state.projectFolder(b.profile)
-	return state, err
+	// Восстановление не переключает активный режим и не меняет его привязки.
+	p, threads, model := b.profile, b.threads, b.model
+	if access.project != p.ProjectMode {
+		p.Toggle()
+		if b.parked == nil {
+			b.parked = make(map[int]string)
+		}
+		threads = b.parked
+		model = b.modeModel(p.Model)
+	}
+	for key, remote := range threads {
+		if remote == id {
+			local = key
+			break
+		}
+	}
+	if remote := threads[local]; remote != "" && remote != id {
+		return State{}, ErrRequest
+	}
+	state := State{Project: p.ProjectMode, Study: p.Study, Effort: p.Effort, Local: local, ProfileID: profile, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor, Models: b.models, Model: model}
+	if err = state.projectFolder(p); err != nil {
+		return State{}, err
+	}
+	threads[local] = id
+	return state, nil
 }
 func (b *Bridge) ChangeHistory(profile, id, action string, confirmed bool) ([]int, error) {
 	ctx, err := b.enter("")
@@ -179,11 +213,11 @@ func (a *Accounts) ChangeOpenThread(owner string, local int, action string, conf
 }
 func (b *Bridge) changeHistory(ctx context.Context, profile, id, action string, confirmed, open bool) ([]int, error) {
 	key := historyKey{profile, id}
-	archived, ok := b.listed[key]
+	access, ok := b.listed[key]
 	if open {
-		archived, ok = false, true
+		access, ok = historyAccess{}, true
 	}
-	if !ok || profile != b.profile.ID || !(action == "archive" && !archived || action == "unarchive" && archived || action == "delete" && confirmed) {
+	if !ok || profile != b.profile.ID || !(action == "archive" && !access.archived || action == "unarchive" && access.archived || action == "delete" && confirmed) {
 		return nil, ErrRequest
 	}
 	c, _, closeSource, err := b.source(ctx, profile)
@@ -195,8 +229,8 @@ func (b *Bridge) changeHistory(ctx context.Context, profile, id, action string, 
 		return nil, err
 	}
 	if action == "unarchive" {
-		// Восстановленную беседу можно сразу загрузить в боковую панель.
-		b.listed[key] = false
+		access.archived = false
+		b.listed[key] = access
 		return nil, nil
 	}
 	delete(b.listed, key)

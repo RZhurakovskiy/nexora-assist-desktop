@@ -215,8 +215,14 @@
   await click('.thread-menu[aria-label*="Создай дочернюю папку"]');
   await button("В архив");
   await wait(() => !q(".thread-actions") && !q(".thread-menu"), "Архивация");
+  await button("Чат");
+  await wait(() => q('.mode-switch[data-mode="chat"]'), "Переход в чат");
   await button("Настройки");
   await button("Архив бесед");
+  await wait(() => text(".history-folder") === manual, "Проект из архива");
+  await click(".archive-tabs button:nth-child(2)");
+  await wait(() => !q(".history-name"), "Только обычные чаты");
+  await click(".archive-tabs button:last-child");
   await click(".history-name");
   await wait(
     () => text(".history-preview")?.includes("Создай дочернюю папку"),
@@ -226,11 +232,19 @@
     throw Error("В архиве снова предлагается архивация");
   await button("Восстановить");
   await wait(
+    () => text('.history [role="status"]')?.includes("Codex"),
+    "Уведомление о восстановлении в Codex",
+  );
+  if (!q('.mode-switch[data-mode="chat"]') || q(".thread-menu"))
+    throw Error("Беседа Codex появилась в режиме чата");
+  await click('.history [aria-label="Закрыть"]');
+  await button("Codex");
+  await wait(
     () => !!q('.thread-menu[aria-label*="Создай дочернюю папку"]'),
     "Возврат беседы в боковую панель",
   );
-  await click('.history [aria-label="Закрыть"]');
   await click(".thread-item:has(.thread-menu) .row");
   await completed(3);
+  if (folder() !== manual) throw Error("После восстановления сменилась папка");
   window.runtime.EventsEmit("review-test", "done");
 })().catch((err) => window.runtime.EventsEmit("review-test", String(err)));

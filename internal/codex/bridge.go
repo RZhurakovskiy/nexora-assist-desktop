@@ -42,7 +42,7 @@ type Bridge struct {
 	historyMu     sync.Mutex
 	reader        *Client
 	sources       []profiles.ChatProfile
-	listed        map[historyKey]bool
+	listed        map[historyKey]historyAccess
 	screenshotDir string
 	life          context.Context
 	mu            sync.Mutex

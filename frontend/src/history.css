@@ -56,6 +56,27 @@
   padding: 0 22px 16px;
   border-bottom: 1px solid var(--line);
 }
+.archive-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+}
+.archive-tabs button {
+  flex: 1 0 auto;
+  min-height: 30px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.archive-tabs [aria-selected="true"] {
+  color: var(--accent);
+  background: var(--active);
+}
 .history-search,
 .history-transfer textarea {
   border-radius: var(--radius);
@@ -83,7 +104,7 @@
   outline-offset: 1px;
 }
 .history-filters .picker {
-  max-width: 43%;
+  max-width: 30%;
   height: 38px;
 }
 .history-scroll {
@@ -110,13 +131,34 @@
   border-radius: var(--radius);
   font-weight: 500;
 }
-.history-name time {
-  display: block;
-  margin-top: 2px;
+.history-name .history-terminal {
+  color: var(--accent);
+}
+.history-meta,
+.history-folder {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.history-meta:not(:empty) {
+  margin-top: 3px;
   font-weight: 400;
   font-size: var(--size-small);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+.history-meta time {
+  flex: none;
+}
+.history-folder {
+  gap: 5px;
+  color: var(--accent);
+}
+.history-folder svg {
+  width: 14px;
+  height: 14px;
+  color: inherit;
 }
 .history-action {
   flex-shrink: 0;
@@ -220,6 +262,17 @@
 .history [role="status"] {
   color: var(--accent);
 }
+@media (max-width: 700px) {
+  .history-filters {
+    flex-wrap: wrap;
+  }
+  .archive-tabs {
+    flex-basis: 100%;
+  }
+  .history-filters .picker {
+    max-width: 42%;
+  }
+}
 @media (max-width: 520px) {
   .history-heading {
     padding: 10px 8px;
@@ -229,20 +282,20 @@
   }
   .history-filters {
     padding: 0 12px 12px;
+  }
+  .history-meta {
     flex-wrap: wrap;
+    gap: 2px 8px;
   }
-  .history-filters .picker,
-  .history-search {
-    flex: 1 1 100%;
-    max-width: 100%;
-  }
-  .history-name svg,
   .history-action svg {
     display: none;
   }
   .history-name,
   .history-action {
     padding-inline: 5px;
+  }
+  .history-name {
+    gap: 6px;
   }
   .history-scroll {
     padding-inline: 6px;
