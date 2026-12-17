@@ -12,7 +12,12 @@ type Phase =
   "queued" | "connecting" | "login" | "authorizing" | "error" | "ready";
 export type Snapshot = RateWindow & { received: number; stale?: boolean };
 export type Quota = Partial<Record<"primary" | "secondary", Snapshot>>;
-type Session = { phase: Phase; quota?: Quota; error?: string };
+type Session = {
+  phase: Phase;
+  quota?: Quota;
+  limitsRequest?: symbol;
+  error?: string;
+};
 export const useSessions = create<Record<string, Session>>(() => ({}));
 const sessions = () => useSessions.getState();
 
@@ -60,6 +65,7 @@ export function ready(session: Connection) {
       quota: mergeLimits(sessions()[id]?.quota, session.limits),
     },
   });
+  if (!session.limits) void refresh(id);
 }
 export function signedOut(id: string) {
   useSessions.setState({ [id]: { phase: "login" } });
@@ -67,10 +73,22 @@ export function signedOut(id: string) {
 export async function refresh(id: string) {
   const accounts = window.go?.codex?.Accounts;
   const before = sessions()[id];
-  if (before?.phase !== "ready" || !accounts?.Limits) return;
+  if (before?.phase !== "ready" || before.limitsRequest || !accounts?.Limits)
+    return;
+  const request = Symbol();
+  useSessions.setState({ [id]: { ...before, limitsRequest: request } });
   const data = await accounts.Limits(id).catch(() => undefined);
-  // Запоздалый ответ не заменяет более свежие события или другой сеанс.
-  if (sessions()[id] === before) receive(id, data);
+  const current = sessions()[id];
+  if (current?.limitsRequest !== request) return;
+  const quota = mergeLimits(before.quota, data);
+  // Пока шёл запрос, движок мог обновить только одно окно лимитов.
+  for (const key of ["primary", "secondary"] as const) {
+    if (current.quota?.[key] !== before.quota?.[key])
+      quota[key] = current.quota?.[key];
+  }
+  useSessions.setState({
+    [id]: { ...current, quota, limitsRequest: undefined },
+  });
 }
 export function watchLimits() {
   return window.runtime?.EventsOn("chat:stream", (event) => {
@@ -108,14 +126,17 @@ export async function connectProfile(id: string, login = false) {
     });
   }
 }
-export function restoreProfiles(ids: string[]) {
+export async function restoreProfiles(ids: string[]) {
   reserveProfiles(ids);
   const queue = ids.filter((id) => !sessions()[id]);
   for (const id of queue) useSessions.setState({ [id]: { phase: "queued" } });
+  const active = queue.shift();
+  if (active) await connectProfile(active);
   async function worker() {
+    // Выбор карточки запускает connectProfile сразу, вне фоновой очереди.
     for (let id = queue.shift(); id; id = queue.shift()) {
       if (sessions()[id]?.phase === "queued") await connectProfile(id);
     }
   }
-  return Promise.all([worker(), worker()]);
+  await Promise.all([worker(), worker()]);
 }

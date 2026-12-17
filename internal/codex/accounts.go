@@ -42,6 +42,22 @@ func NewAccounts(start *profiles.Startup, open func(string) error, emit func(app
 		wg.Wait()
 	}
 }
+
+// PrepareActive начинает восстановление активного профиля до создания окна.
+// Вход через браузер возможен только по явной команде из интерфейса.
+func PrepareActive(a *Accounts) {
+	owner := a.startup.Active()
+	if owner == "" {
+		return
+	}
+	if _, err := a.List(); err != nil {
+		return
+	}
+	if b, err := a.session(owner); err == nil {
+		b.prepareSession()
+	}
+}
+
 func (a *Accounts) List() ([]HistorySource, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()

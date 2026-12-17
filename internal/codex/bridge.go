@@ -27,7 +27,6 @@ type State struct {
 	ProfileID      string        `json:"profileId"`
 	ConversationID string        `json:"conversationId"`
 	Model          string        `json:"model"`
-	Limits         *Limits       `json:"limits,omitempty"`
 	Messages       []app.Message `json:"messages"`
 	NextCursor     string        `json:"nextCursor"`
 }
@@ -59,6 +58,7 @@ type Bridge struct {
 	emit      func(app.Event)
 	profile   profiles.ChatProfile
 	client    *Client
+	prepared  *pendingSession
 	cfg       Config
 	model     string
 	parked    map[int]string
@@ -161,6 +161,59 @@ func (b *Bridge) disconnect() {
 }
 func (b *Bridge) identity() Identity { return Identity{b.profile.Owner, b.profile.Email} }
 
+type pendingSession struct {
+	cancel context.CancelFunc
+	result chan openedSession
+}
+
+type openedSession struct {
+	client   *Client
+	state    State
+	identity Identity
+	err      error
+}
+
+// До первого Connect сеанс изолирован. Если окно закроется раньше,
+// горутина сама остановит движок, даже когда результат уже готов.
+func (b *Bridge) prepareSession() {
+	ctx, cancel := context.WithCancel(b.life)
+	p := &pendingSession{cancel: cancel, result: make(chan openedSession)}
+	b.prepared = p
+	profile := b.profile
+	b.wg.Go(func() {
+		defer cancel()
+		session := b.openSession(ctx, profile, profile.Last, false)
+		select {
+		case p.result <- session:
+		case <-ctx.Done():
+			if session.client != nil {
+				session.client.Close()
+			}
+		}
+	})
+}
+
+func (b *Bridge) sessionFor(ctx context.Context, local int, login bool) openedSession {
+	p := b.prepared
+	if p != nil {
+		b.prepared = nil
+		defer p.cancel()
+		select {
+		case result := <-p.result:
+			if !login || !errors.Is(result.err, ErrLogin) {
+				return result
+			}
+		case <-ctx.Done():
+			return openedSession{err: ctx.Err()}
+		}
+	}
+	last := b.profile.Last
+	if current, ok := b.threads[local]; ok {
+		last = current
+	}
+	return b.openSession(ctx, b.profile, last, login)
+}
+
 func (b *Bridge) Connect(local int, login bool) (State, error) {
 	ctx, err := b.enter("")
 	if err != nil {
@@ -178,59 +231,87 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		b.cfg = Config{Home: b.profile.Home, Directory: b.profile.Directory}
 	}
 	b.disconnect()
+	session := b.sessionFor(ctx, local, login)
+	if session.err != nil {
+		return State{}, session.err
+	}
+	c, state := session.client, session.state
+	if ctx.Err() != nil {
+		c.Close()
+		return State{}, ctx.Err()
+	}
+	profile := b.profile
+	profile.Owner, profile.Email = session.identity.Owner, session.identity.Email
+	if err = b.persist(profile); err != nil {
+		defer c.Close()
+		if errors.Is(err, profiles.ErrDuplicateAccount) {
+			_ = c.Logout(ctx)
+			return State{}, err
+		}
+		return State{}, errSave
+	}
+	b.profile = profile
+	b.model, b.models = state.Model, state.Models
+	b.attach(c)
+	b.threads[local] = state.ConversationID
+	return state, nil
+}
+
+func (b *Bridge) openSession(ctx context.Context, profile profiles.ChatProfile, last string, login bool) openedSession {
 	c, err := Dial(ctx, b.cfg)
 	if err != nil {
-		return State{}, err
+		return openedSession{err: err}
 	}
-	success := false
-	defer func() {
-		if !success {
-			c.Close()
-		}
-	}()
-	id, err := b.authorize(ctx, c, b.identity())
+	want := Identity{profile.Owner, profile.Email}
+	id, err := b.authorize(ctx, c, want)
 	if login && errors.Is(err, ErrLogin) {
 		authCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		id, err = c.Login(authCtx, b.identity(), b.open)
+		id, err = c.Login(authCtx, want, b.open)
 		cancel()
 	}
 	if err != nil {
-		return State{}, err
+		c.Close()
+		return openedSession{err: err}
 	}
+	state, err := loadSession(ctx, c, profile, last)
+	if err != nil {
+		c.Close()
+		return openedSession{err: err}
+	}
+	return openedSession{client: c, state: state, identity: id}
+}
+
+func loadSession(ctx context.Context, c *Client, profile profiles.ChatProfile, last string) (State, error) {
 	models, err := c.Models(ctx)
 	if err != nil {
 		return State{}, err
 	}
-	b.model = models[0].Model
+	model := models[0].Model
 	found := false
 	for _, m := range models {
 		if m.IsDefault {
-			b.model = m.Model
+			model = m.Model
 		}
-		if m.Model == b.profile.Model {
+		if m.Model == profile.Model {
 			found = true
 		}
 	}
-	if b.profile.Model != "" {
+	if profile.Model != "" {
 		if !found {
 			return State{}, ErrModel
 		}
-		b.model = b.profile.Model
+		model = profile.Model
 	}
-	b.models = models
-	state := State{Project: b.profile.ProjectMode, Effort: b.profile.Effort, Study: b.profile.Study, Models: models, ProfileID: b.profile.ID, Model: b.model, Messages: []app.Message{}}
-	if err = state.projectFolder(b.profile); err != nil {
+	state := State{Project: profile.ProjectMode, Effort: profile.Effort, Study: profile.Study, Models: models, ProfileID: profile.ID, Model: model, Messages: []app.Message{}}
+	if err = state.projectFolder(profile); err != nil {
 		return State{}, err
 	}
-	if limits, err := c.Limits(ctx); err == nil {
-		state.Limits = &limits
-	}
-	last := b.profile.Last
-	if current, ok := b.threads[local]; ok {
-		last = current
-	}
 	if last != "" {
-		if _, err = c.thread(ctx, b.workdir(), last, b.model, b.profile.ProjectMode); err != nil {
+		dir := profile.Directory
+		if profile.ProjectMode {
+			dir = profile.Project
+		}
+		if _, err = c.thread(ctx, dir, last, model, profile.ProjectMode); err != nil {
 			return State{}, err
 		}
 		page, err := c.History(ctx, last, "")
@@ -241,22 +322,6 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 		state.Messages = messages(page)
 		state.NextCursor = page.NextCursor
 	}
-	if ctx.Err() != nil {
-		return State{}, ctx.Err()
-	}
-	profile := b.profile
-	profile.Owner, profile.Email = id.Owner, id.Email
-	if err = b.persist(profile); err != nil {
-		if errors.Is(err, profiles.ErrDuplicateAccount) {
-			_ = c.Logout(ctx)
-			return State{}, err
-		}
-		return State{}, errSave
-	}
-	b.profile = profile
-	b.attach(c)
-	b.threads[local] = last
-	success = true
 	return state, nil
 }
 func (b *Bridge) Logout() error {

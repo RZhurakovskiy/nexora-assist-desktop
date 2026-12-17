@@ -107,7 +107,7 @@ func TestOfflineAccounts(t *testing.T) {
 			for i := 1; i <= 10; i++ {
 				entries = append(entries, params{"id": fmt.Sprintf("11111111-1111-4111-8111-%012d", i), "owner": fmt.Sprint(i), "label": fmt.Sprint(i), "email": "", "chat": true, "workspace": "", "plan": ""})
 			}
-			data, err := json.Marshal(params{"profiles": entries})
+			data, err := json.Marshal(params{"profiles": entries, "active": entries[1]["id"]})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -142,8 +142,14 @@ func TestOfflineAccounts(t *testing.T) {
 				}
 				b.cfg.Engine = f.Engine
 				b.authorize = func(_ context.Context, _ *Client, want Identity) (Identity, error) { return want, nil }
+				if i == 1 {
+					PrepareActive(accounts)
+					if b.prepared == nil || accounts.sessions[list[0].ID].prepared != nil {
+						t.Fatal("движок должен запускаться только для активного профиля")
+					}
+				}
 				state, err := accounts.Connect(owner, 1, false)
-				if err != nil || state.ProfileID != owner {
+				if err != nil || state.ProfileID != owner || b.prepared != nil {
 					t.Fatal("connect", err)
 				}
 				processes = append(processes, b.client)

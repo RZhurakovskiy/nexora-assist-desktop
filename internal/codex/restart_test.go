@@ -89,6 +89,68 @@ func TestOfflineRestart(t *testing.T) {
 	}
 }
 
+func TestOfflinePreparedSession(t *testing.T) {
+	for _, mode := range []string{"shutdown", "cancel", "wrong-owner"} {
+		t.Run(mode, func(t *testing.T) {
+			f := offline(t)
+			b, stop := NewBridge(nil, nil, nil)
+			t.Cleanup(stop)
+			b.profile = profiles.ChatProfile{ID: "test", Directory: f.Directory, Home: f.Home, Owner: "owner"}
+			b.cfg = f.Config
+			b.persist = func(profiles.ChatProfile) error {
+				t.Error("сохранён неподтверждённый профиль")
+				return nil
+			}
+			started := make(chan *Client, 1)
+			b.authorize = func(ctx context.Context, c *Client, want Identity) (Identity, error) {
+				started <- c
+				switch mode {
+				case "cancel":
+					<-ctx.Done()
+					return Identity{}, ctx.Err()
+				case "wrong-owner":
+					return Identity{}, ErrOwner
+				}
+				return want, nil
+			}
+			b.prepareSession()
+			var c *Client
+			select {
+			case c = <-started:
+			case <-time.After(10 * time.Second):
+				t.Fatal("не началась проверка владельца")
+			}
+			switch mode {
+			case "shutdown":
+				stop()
+			case "cancel":
+				ctx, err := b.enter("")
+				if err != nil {
+					t.Fatal(err)
+				}
+				b.Cancel("")
+				result := b.sessionFor(ctx, 1, false)
+				b.release()
+				if result.err != context.Canceled || b.prepared != nil {
+					t.Fatal("подготовка не отменена", result.err)
+				}
+			case "wrong-owner":
+				if _, err := b.Connect(1, false); err != ErrOwner {
+					t.Fatal("проверка владельца", err)
+				}
+			}
+			select {
+			case <-c.p.exited:
+			case <-time.After(10 * time.Second):
+				t.Fatal("движок остался запущен")
+			}
+			if b.client != nil || len(b.threads) != 0 {
+				t.Fatal("подключён неподтверждённый сеанс")
+			}
+		})
+	}
+}
+
 func TestOfflineProfileReopen(t *testing.T) {
 	f := offline(t)
 	root := t.TempDir()
@@ -126,6 +188,9 @@ func TestOfflineProfileReopen(t *testing.T) {
 		b.cfg = Config{Engine: f.Engine, Home: p.Home, Directory: p.Directory}
 		b.authorize = func(context.Context, *Client, Identity) (Identity, error) {
 			return Identity{Owner: "offline-owner"}, nil
+		}
+		if round == 1 {
+			b.prepareSession()
 		}
 		state, err := b.Connect(1, false)
 		if err != nil {

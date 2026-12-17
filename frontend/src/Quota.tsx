@@ -79,9 +79,21 @@ function Meter({
     </span>
   );
 }
-export function Meters({ quota, now }: { quota?: Quota; now: number }) {
+export function Meters({
+  quota,
+  now,
+  loading,
+}: {
+  quota?: Quota;
+  now: number;
+  loading?: boolean;
+}) {
   if (!quota?.primary && !quota?.secondary)
-    return <span className="profile-domain">Лимиты недоступны</span>;
+    return (
+      <span className="profile-domain">
+        {loading ? "Загружаем лимиты…" : "Лимиты недоступны"}
+      </span>
+    );
   return (
     <span className="meters">
       <span className="sr-only">Остаток лимитов</span>

@@ -5,6 +5,7 @@ import (
 	"embed"
 	"errors"
 	"log"
+	"sync"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
@@ -41,8 +42,7 @@ func startupMessage(err error) string {
 func run(panel *browser.Service, readyDOM func(context.Context)) {
 	files := &ChatFiles{}
 	startup := profiles.NewStartup()
-	var startupErr error
-	var release func()
+	release, startupErr := profiles.Start(startup)
 	var runtimeCtx context.Context
 	ready := make(chan struct{})
 	emit := func(event app.Event) {
@@ -66,6 +66,15 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		}
 		return runtime.OpenDirectoryDialog(runtimeCtx, runtime.OpenDialogOptions{Title: title})
 	})
+	if startupErr == nil {
+		codex.PrepareActive(bridge)
+	}
+	closeData := sync.OnceFunc(func() {
+		closeBridge()
+		if release != nil {
+			release()
+		}
+	})
 	err := wails.Run(&options.App{
 		Linux: &linux.Options{Icon: appIcon},
 		OnDomReady: func(ctx context.Context) {
@@ -86,7 +95,6 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		OnStartup: func(ctx context.Context) {
 			runtimeCtx = ctx
 			files.ctx = ctx
-			release, startupErr = profiles.Start(startup)
 			close(ready)
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
@@ -96,11 +104,8 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		},
 		OnShutdown: func(context.Context) {
 			<-ready
-			closeBridge()
+			closeData()
 			runtime.CleanupNotifications(runtimeCtx)
-			if release != nil {
-				release()
-			}
 		},
 		Title: "Nexora Assist", Width: 1120, Height: 760,
 		MinWidth: 840, MinHeight: 540,
@@ -108,6 +113,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		AssetServer:      &assetserver.Options{Assets: assets},
 		Bind:             []interface{}{panel, startup, bridge, files},
 	})
+	closeData()
 	if err != nil {
 		log.Fatal(err)
 	}

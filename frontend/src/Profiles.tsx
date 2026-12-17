@@ -99,7 +99,13 @@ export function Profiles({
               </span>
               {owner === id && <Check aria-hidden />}
             </span>
-            {phase === "ready" && <Meters quota={session.quota} now={now} />}
+            {phase === "ready" && (
+              <Meters
+                quota={session.quota}
+                now={now}
+                loading={!!session.limitsRequest}
+              />
+            )}
           </button>
         );
       })}
