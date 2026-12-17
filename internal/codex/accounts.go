@@ -229,7 +229,7 @@ func (a *Accounts) HasActiveTask() bool {
 	defer a.mu.Unlock()
 	for _, b := range a.sessions {
 		b.mu.Lock()
-		active := b.task != ""
+		active := len(b.turns) != 0
 		b.mu.Unlock()
 		if active {
 			return true

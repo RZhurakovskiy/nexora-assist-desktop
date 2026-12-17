@@ -44,7 +44,7 @@ func (a *Accounts) Preferences(owner, model, effort, study string) error {
 	if err != nil {
 		return err
 	}
-	if _, err = b.enter(""); err != nil {
+	if _, err = b.control(true); err != nil {
 		return err
 	}
 	defer b.release()
@@ -83,7 +83,7 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	ctx, err := b.enter("")
+	ctx, err := b.control(true)
 	if err != nil {
 		return State{}, err
 	}
@@ -103,14 +103,18 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 		return State{}, ErrModel
 	}
 	id := p.Last
-	if current, ok := b.parked[local]; ok {
+	current, known := b.parked[local]
+	if known {
 		id = current
+	} else if b.parked != nil {
+		// В уже открытом режиме незнакомый номер означает новый черновик.
+		id = ""
 	}
 	state := State{ProfileID: owner, ConversationID: id, Project: project, Effort: p.Effort, Study: p.Study, Models: b.models, Model: model, Messages: []app.Message{}}
 	if err = state.projectFolder(p); err != nil {
 		return State{}, err
 	}
-	if id != "" {
+	if id != "" && !b.running(local) {
 		page, err := b.client.History(ctx, id, "")
 		if err != nil {
 			return State{}, err
@@ -125,7 +129,6 @@ func (a *Accounts) Mode(owner string, local int, project bool) (State, error) {
 	b.mu.Lock()
 	b.screenshotDir = b.workdir()
 	b.mu.Unlock()
-	b.skills = nil
 	b.model = model
 	b.threads, b.parked = b.parked, b.threads
 	if b.threads == nil {

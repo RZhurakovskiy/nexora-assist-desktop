@@ -111,6 +111,8 @@ const assert = require("node:assert/strict");
               let seq = 0;
               window.reply[id] = (kind, text = "") =>
                 window.emit({ ...r, kind, text, seq: ++seq });
+              window.reply[id + (r.project ? "-project" : "-chat")] =
+                window.reply[id];
             },
             Steer: async (id, task, text) => {
               if (text === "Сбой") throw new Error("offline");
@@ -219,10 +221,18 @@ const assert = require("node:assert/strict");
     const mode = async (label) =>
       p.locator(".mode-switch").getByText(label, { exact: true }).click();
     await mode("Чат");
-    await draft.fill("План");
     await p.locator(".background-answer").waitFor();
+    await draft.fill("Задача в чате");
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.reply["p-chat"]);
+    await reply("p-chat", "delta", "Параллельный ответ");
+    await p.getByText("Параллельный ответ", { exact: true }).waitFor();
+    await draft.fill("План");
     await mode("Codex");
     await p.locator(".user").getByText("Ещё").waitFor();
+    assert.equal(await p.getByText("Параллельный ответ").count(), 0);
+    await reply("p-chat", "completed");
+    await p.evaluate(() => (window.reply.p = window.reply["p-project"]));
     await reply("q", "delta", "Текст второго ответа");
     await reply("q", "completed");
     await second.getByText("10%").waitFor();
@@ -367,8 +377,17 @@ const assert = require("node:assert/strict");
     await draft.press("Enter");
     await p.waitForFunction(() => window.request.project === false);
     await mode("Codex");
-    await reply("p", "delta", "Фоновый ответ");
-    await reply("p", "completed");
+    await draft.fill("Вторая задача в Codex");
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.request.project === true);
+    await reply("p-project", "delta", "Вторая правка");
+    await p.locator(".background-answer").click();
+    await reply("p-chat", "delta", "Фоновый ответ");
+    await reply("p-chat", "completed");
+    await p.getByText("Фоновый ответ", { exact: true }).waitFor();
+    await p.locator(".background-answer").click();
+    await reply("p-project", "completed");
+    await p.getByText("Вторая правка", { exact: true }).waitFor();
     await p.locator(".background-answer").waitFor({ state: "hidden" });
     await mode("Чат");
     await p.getByText("Фоновый ответ", { exact: true }).waitFor();

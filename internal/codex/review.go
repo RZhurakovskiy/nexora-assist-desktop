@@ -174,7 +174,7 @@ func (a *Accounts) ProjectChanges(owner string) ([]ReviewFile, error) {
 	}
 	b.mu.Lock()
 	dir := b.reviewDir
-	if b.cancel == nil && b.client != nil && b.profile.ProjectMode {
+	if b.cancel == nil && !b.hasProjectLocked() && b.client != nil && b.profile.ProjectMode {
 		dir = b.profile.Project
 	}
 	b.mu.Unlock()
@@ -199,7 +199,7 @@ func (a *Accounts) UndoChange(owner, version string, hunk int, confirmed bool) e
 	if err != nil {
 		return err
 	}
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return err
 	}

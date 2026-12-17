@@ -20,7 +20,7 @@ type pendingInput struct {
 	submitted bool
 }
 
-func (b *Bridge) openInput(r envelope, thread, turn string) (*pendingInput, Update) {
+func (b *activeTurn) openInput(r envelope, thread, turn string) (*pendingInput, Update) {
 	var p struct {
 		ThreadID, TurnID string
 		Questions        []struct {
@@ -57,7 +57,7 @@ func (b *Bridge) openInput(r envelope, thread, turn string) (*pendingInput, Upda
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.closed || b.task == "" || b.input != nil {
+	if b.task == "" || b.input != nil {
 		return nil, Update{}
 	}
 	b.input = wait
@@ -67,14 +67,18 @@ func (b *Bridge) openInput(r envelope, thread, turn string) (*pendingInput, Upda
 
 // Идентификаторы вопросов и запроса JSON-RPC остаются на стороне Go.
 func (a *Accounts) AnswerQuestions(owner, task, token string, answers [][]string) error {
-	b, err := a.session(owner)
+	profile, err := a.session(owner)
 	if err != nil {
 		return err
+	}
+	b := profile.turn(task)
+	if b == nil {
+		return ErrRequest
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	wait := b.input
-	if b.closed || b.task != task || wait == nil || wait.token != token || wait.submitted || len(answers) != len(wait.keys) {
+	if b.task != task || wait == nil || wait.token != token || wait.submitted || len(answers) != len(wait.keys) {
 		return ErrRequest
 	}
 	size := 0
@@ -102,7 +106,7 @@ func (w *pendingInput) response(answers [][]string) params {
 	return params{"id": w.id, "result": params{"answers": result}}
 }
 
-func (b *Bridge) closeInput(w *pendingInput, answers [][]string, emit func(Update)) {
+func (b *activeTurn) closeInput(w *pendingInput, answers [][]string, emit func(Update)) {
 	b.mu.Lock()
 	if b.input == w {
 		b.input = nil

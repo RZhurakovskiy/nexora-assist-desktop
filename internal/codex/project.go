@@ -107,11 +107,17 @@ func (a *Accounts) Project(owner, action string) (ProjectInfo, error) {
 	if err != nil {
 		return info, err
 	}
-	ctx, err := b.enter("")
+	ctx, err := b.control(true)
 	if err != nil {
 		return info, err
 	}
 	defer b.release()
+	b.mu.Lock()
+	busy := b.hasProjectLocked()
+	b.mu.Unlock()
+	if busy && action != "list" {
+		return info, errBusy
+	}
 	if !b.profile.ProjectMode || b.client == nil {
 		return info, ErrRequest
 	}

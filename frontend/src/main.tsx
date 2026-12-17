@@ -87,9 +87,11 @@ export function App({
     ? all.filter((t) => t.profileId === owner)
     : all;
   const busy = thread.task?.status === "running";
-  const running = threads.find((t) => t.task?.status === "running");
-  const deferred = useRef(new Map<string, number>());
-  const preview = deferred.current.has(owner);
+  const background = threads.filter(
+    (t) => t.id !== active && t.task?.status === "running",
+  );
+  const running =
+    background.find((t) => t.waiting || t.approval) ?? background[0];
 
   const [target, setTarget] = useState<{ url: string }>();
   const [browsing, browse] = useState(false);
@@ -126,8 +128,7 @@ export function App({
         e.code === "KeyN" &&
         thread.model &&
         !pending &&
-        !toolsBusy &&
-        !preview
+        !toolsBusy
       ) {
         e.preventDefault();
         browse(false);
@@ -145,7 +146,7 @@ export function App({
       query.removeEventListener("change", resize);
       window.removeEventListener("keydown", key);
     };
-  }, [covered, thread.model, pending, toolsBusy, createThread, preview]);
+  }, [covered, thread.model, pending, toolsBusy, createThread]);
   const codex = forProfile(owner);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -183,73 +184,30 @@ export function App({
   }, [wanted, wantedPhase, pending, toolsBusy, covered]);
   const accounts = window.go?.codex?.Accounts;
   const previousModes = useRef(new Map<string, number>());
-  // Пока профиль отвечает, меняем только открытую беседу. Движок завершает исходную задачу в её режиме.
-  async function changeMode(commitPreview = false) {
+  async function changeMode(preferredId?: number) {
     if (!accounts || pending || toolsBusy) return;
-    const origin = deferred.current.get(owner);
-    if (origin !== undefined && !commitPreview) {
-      deferred.current.delete(owner);
-      select(origin);
-      browse(false);
-      return;
-    }
-    const project = commitPreview
-      ? remote.mode === "project"
-      : remote.mode !== "project";
+    const project = remote.mode !== "project";
     const mode = project ? "project" : "chat";
-    if (!commitPreview)
-      previousModes.current.set(owner + remote.mode, remote.id);
-    const other = commitPreview
-      ? remote
-      : (threads.find(
-          (t) =>
-            t.mode === mode && t.id === previousModes.current.get(owner + mode),
-        ) ?? threads.find((t) => t.model && t.mode === mode));
+    previousModes.current.set(owner + remote.mode, remote.id);
+    const preferred = preferredId ?? previousModes.current.get(owner + mode);
+    const other =
+      threads.find((t) => t.mode === mode && t.id === preferred) ??
+      threads.find((t) => t.model && t.mode === mode);
     const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
-    if (running) {
-      deferred.current.set(owner, running.id);
-      if (other) select(id);
-      else {
-        useChat.getState().connected(id, {
-          profileId: owner,
-          model: remote.model!,
-          models: remote.models,
-          project,
-          conversationId: "",
-          nextCursor: "",
-          messages: [],
-        });
-        update(id, (t) => ({ ...t, modePreview: true }));
-      }
-      browse(false);
-      return;
-    }
     setPending(true);
     try {
       const state = await accounts.Mode(owner, id, project);
-      useChat.getState().connected(
-        id,
-        other && !other.modePreview
-          ? {
-              ...state,
-              messages: other.messages,
-              nextCursor: other.cursor ?? "",
-            }
-          : state,
-      );
+      // События могли поступить, пока переключался режим. Оставляем живую беседу.
+      if (other) select(id);
+      else useChat.getState().connected(id, state);
       browse(false);
       warn("");
     } catch (e) {
-      if (origin !== undefined) select(origin);
       warn(codexError(e));
     } finally {
-      deferred.current.delete(owner);
       setPending(false);
     }
   }
-  useEffect(() => {
-    if (preview && !running && !pending && !toolsBusy) void changeMode(true);
-  }, [preview, running, pending, toolsBusy, owner]);
   async function preferences(model: string, effort: string, study: string) {
     if (pending || working) return;
     setPending(true);
@@ -265,7 +223,8 @@ export function App({
       setPending(false);
     }
   }
-  const working = toolsBusy || preview || !!running;
+  const working = toolsBusy || busy;
+  const profileBusy = working || !!running;
   async function addProfile() {
     if (!accounts || pending || toolsBusy) return;
     setPending(true);
@@ -290,7 +249,7 @@ export function App({
     }
   }
   async function account(action: "connect" | "logout" | "older") {
-    if (!codex || pending || working) return;
+    if (!codex || pending || profileBusy) return;
     setRefreshing(action === "connect");
     setRefreshed("");
     setPending(true);
@@ -470,7 +429,7 @@ export function App({
             )}
             <button
               className="new row"
-              disabled={pending || toolsBusy || preview}
+              disabled={pending || toolsBusy}
               onClick={() => {
                 browse(false);
                 createThread();
@@ -511,7 +470,7 @@ export function App({
                     {accounts && t.messages.length > 0 && (
                       <ThreadActions
                         thread={t}
-                        disabled={pending || working}
+                        disabled={pending || profileBusy}
                         cover={cover}
                       />
                     )}
@@ -566,7 +525,7 @@ export function App({
                     )}
                     <button
                       className="row"
-                      disabled={working}
+                      disabled={profileBusy}
                       onClick={() => void account("connect")}
                     >
                       {refreshed === owner && owner ? (
@@ -584,7 +543,7 @@ export function App({
                     {remote && (
                       <button
                         className="row"
-                        disabled={working}
+                        disabled={profileBusy}
                         onClick={() => void account("logout")}
                       >
                         <LogOut />
@@ -597,8 +556,8 @@ export function App({
             )}
             <History
               remote={remote}
-              disabled={pending || preview}
-              working={working}
+              disabled={pending}
+              working={profileBusy}
               panel={library}
               navigate={showLibrary}
               onSelect={() => {
@@ -628,7 +587,7 @@ export function App({
                   {codex?.BrowseHistory && (
                     <button
                       className="row archive-settings"
-                      disabled={pending || preview}
+                      disabled={pending}
                       onClick={() => showLibrary("settingsArchive")}
                     >
                       <Archive aria-hidden />
@@ -755,7 +714,7 @@ export function App({
                       className="review-trigger"
                       title="Изменения проекта"
                       aria-label="Изменения проекта"
-                      disabled={pending || toolsBusy || preview}
+                      disabled={pending || toolsBusy}
                     >
                       <GitCompareArrows />
                       <span>Изменения</span>
@@ -772,7 +731,7 @@ export function App({
                         <Suspense
                           fallback={<p className="p-5">Загружаем просмотр…</p>}
                         >
-                          <Review thread={thread} busy={working} />
+                          <Review thread={thread} busy={profileBusy} />
                         </Suspense>
                       </Dialog.Content>
                     </Dialog.Portal>
@@ -814,7 +773,7 @@ export function App({
                   {thread.cursor && (
                     <button
                       className="row"
-                      disabled={working || pending}
+                      disabled={profileBusy || pending}
                       onClick={() => void account("older")}
                     >
                       Загрузить предыдущие сообщения
@@ -838,9 +797,7 @@ export function App({
                                   (thread.waiting &&
                                     message.id !== thread.waiting) ||
                                   steering ||
-                                  toolsBusy ||
-                                  preview ||
-                                  (running && !busy)
+                                  toolsBusy
                                 )
                               }
                               onAnswer={(text, values) => {
@@ -901,11 +858,13 @@ export function App({
                     lock={lockTools}
                   />
                 )}
-                {running && !busy && (
+                {running && (
                   <button
                     className="background-answer"
+                    disabled={pending || toolsBusy}
                     onClick={() => {
-                      if (preview) void changeMode();
+                      if (thread.mode !== running.mode)
+                        void changeMode(running.id);
                       else select(running.id);
                     }}
                   >
@@ -953,9 +912,7 @@ export function App({
                     placeholder={
                       thread.waiting
                         ? "Ответьте в карточке выше. Здесь можно оставить черновик…"
-                        : running && !busy
-                          ? "Можно подготовить сообщение. Отправка после ответа…"
-                          : "Напишите сообщение…"
+                        : "Напишите сообщение…"
                     }
                     rows={2}
                     maxLength={4000}

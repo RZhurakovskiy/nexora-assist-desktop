@@ -11,7 +11,6 @@ export type Thread = Conversation & {
   waiting?: string;
   lastDiff?: string;
   detected?: ProjectSelection;
-  modePreview?: boolean;
   fullAccess?: boolean;
   folder?: string;
   defaultFolder?: boolean;

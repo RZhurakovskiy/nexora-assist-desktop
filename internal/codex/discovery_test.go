@@ -118,7 +118,7 @@ func TestDiscoverSiteFromCommand(t *testing.T) {
 	write(desk, "Mini Site/index.html")
 	write(desk, "Mini Site/node_modules/other/index.js")
 	write(desk, "Mini Site/style.css")
-	b := &Bridge{life: t.Context(), profile: profiles.ChatProfile{ProjectMode: true, Project: base, DefaultProject: base, Last: "conversation"}, client: &Client{}, reviewDir: base, task: "task", cancel: func() {}}
+	b := &Bridge{life: t.Context(), profile: profiles.ChatProfile{ProjectMode: true, Project: base, DefaultProject: base, Last: "conversation"}, client: &Client{}, reviewDir: base, cancel: func() {}}
 	b.persist = func(p profiles.ChatProfile) error {
 		if p.Last != "conversation" {
 			t.Fatal("lost thread")
@@ -244,7 +244,7 @@ func TestCommandDiscoveryStream(t *testing.T) {
 	done, _ := json.Marshal(params{"threadId": "a", "turn": Turn{ID: "t", Status: "completed"}})
 	c.events <- notification{"turn/completed", done}
 	var updates []Update
-	err := c.stream(context.Background(), "a", "t", &Bridge{}, w, func(u Update) { updates = append(updates, u) })
+	err := c.stream(context.Background(), "a", "t", &activeTurn{owner: &Bridge{}}, w, func(u Update) { updates = append(updates, u) })
 	if err != nil || len(updates) == 0 || updates[0].Kind != "project" || w.selection().Folder != dir {
 		t.Fatal(err, updates)
 	}

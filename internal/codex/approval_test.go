@@ -3,7 +3,6 @@ package codex
 import (
 	"context"
 	"encoding/json"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"testing"
 	"time"
 )
@@ -30,21 +29,21 @@ func TestModeAccess(t *testing.T) {
 func TestSingleApproval(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
-	b := &Bridge{task: "task", profile: profiles.ChatProfile{Project: "folder"}}
-	a := Accounts{sessions: map[string]*Bridge{"first": b, "other": {task: "task"}}}
+	b := &activeTurn{task: "task"}
+	a := Accounts{sessions: map[string]*Bridge{"first": {turns: map[string]*activeTurn{"task": b}}, "other": {turns: map[string]*activeTurn{"task": {}}}}}
 	request := envelope{Method: commandApproval, Params: json.RawMessage(`{"threadId":"one","turnId":"turn","command":"example","cwd":"folder"}`)}
 	unexpected := func(Update) { t.Fatal("неожиданный запрос") }
 	if b.approve(ctx, nil, request, "one", "turn", unexpected) {
 		t.Fatal("доступ без рабочей папки")
 	}
-	b.profile.ProjectMode = true
+	b.dir = "folder"
 	if b.approve(ctx, nil, request, "another", "turn", unexpected) || b.approve(ctx, nil, request, "one", "old", unexpected) {
 		t.Fatal("чужой запрос")
 	}
 	last := ""
-	b.cfg.Directory = "chat"
+
 	for n, allow := range []bool{false, true, false, true} {
-		b.profile.ProjectMode = n >= 2
+		b.dir = []string{"chat", "folder"}[n/2]
 		request.Method = []string{commandApproval, fileApproval}[n%2]
 		approved := b.approve(ctx, nil, request, "one", "turn", func(u Update) {
 			if u.Text == "" {
@@ -71,7 +70,7 @@ func TestSingleApproval(t *testing.T) {
 func TestApprovalInterrupt(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	b := &Bridge{profile: profiles.ChatProfile{ProjectMode: true, Project: "folder"}}
+	b := &activeTurn{dir: "folder"}
 	request := envelope{Method: fileApproval, Params: json.RawMessage(`{"threadId":"one","turnId":"turn"}`)}
 	if b.approve(ctx, nil, request, "one", "turn", func(Update) { cancel() }) || b.approval != nil {
 		t.Fatal("отмена оставила разрешение")

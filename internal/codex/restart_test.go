@@ -124,7 +124,7 @@ func TestOfflinePreparedSession(t *testing.T) {
 			case "shutdown":
 				stop()
 			case "cancel":
-				ctx, err := b.enter("")
+				ctx, err := b.enter()
 				if err != nil {
 					t.Fatal(err)
 				}

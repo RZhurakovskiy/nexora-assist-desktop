@@ -313,11 +313,11 @@ func TestOfflineAccounts(t *testing.T) {
 }
 
 func TestBackgroundTask(t *testing.T) {
-	a := Accounts{sessions: map[string]*Bridge{"one": {}, "two": {task: "answer"}}}
+	a := Accounts{sessions: map[string]*Bridge{"one": {}, "two": {turns: map[string]*activeTurn{"answer": {}}}}}
 	if !a.HasActiveTask() {
 		t.Fatal("пропущен фоновый ответ")
 	}
-	a.sessions["two"].task = ""
+	a.sessions["two"].turns = nil
 	if a.HasActiveTask() {
 		t.Fatal("активных задач нет")
 	}

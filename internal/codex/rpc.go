@@ -50,6 +50,7 @@ func classify(message string) error {
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
 	onLimits       func(Limits)
+	routes         map[string]*turnInbox
 	acceptRequests atomic.Bool
 	requests       chan envelope
 	p              *process
@@ -61,6 +62,110 @@ type Client struct {
 	done           chan struct{}
 	once           sync.Once
 	wg             sync.WaitGroup
+}
+
+// Подписываемся до turn/start: первые события могут опередить ответ RPC.
+// Номер хода дополнительно проверяется в stream.
+type turnInbox struct {
+	events   chan notification
+	requests chan envelope
+}
+
+func (c *Client) subscribed(id string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.routes[id] != nil
+}
+
+func (c *Client) subscribe(id string) (func(), error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if id == "" || c.routes[id] != nil {
+		return nil, errBusy
+	}
+	if c.routes == nil {
+		c.routes = make(map[string]*turnInbox)
+	}
+	c.routes[id] = &turnInbox{make(chan notification, 1024), make(chan envelope, 32)}
+	return func() {
+		c.mu.Lock()
+		delete(c.routes, id)
+		c.mu.Unlock()
+	}, nil
+}
+
+func (c *Client) inbox(id string) *turnInbox {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if box := c.routes[id]; box != nil {
+		return box
+	}
+	return &turnInbox{c.events, c.requests}
+}
+
+func (c *Client) deliver(msg envelope, raw []byte) bool {
+	var p struct{ ThreadID string }
+	var box *turnInbox
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.routes != nil {
+		if msg.Method == "account/updated" && len(msg.ID) == 0 {
+			for _, target := range c.routes {
+				select {
+				case target.events <- notification{msg.Method, msg.Params}:
+				default:
+					return false
+				}
+			}
+			return true
+		}
+		if json.Unmarshal(msg.Params, &p) == nil {
+			box = c.routes[p.ThreadID]
+		}
+		if box == nil && len(msg.ID) == 0 {
+			return true
+		}
+	} else if len(msg.ID) == 0 || c.acceptRequests.Load() {
+		// Вход в аккаунт и отдельные вызовы Client.Stream без Bridge.
+		box = &turnInbox{c.events, c.requests}
+	}
+	switch {
+	case len(msg.ID) == 0:
+		select {
+		case box.events <- notification{msg.Method, msg.Params}:
+			return true
+		default:
+			return false
+		}
+	case msg.Method == requestUserInput && box != nil:
+		select {
+		case box.events <- notification{msg.Method, bytes.Clone(raw)}:
+			return true
+		default:
+			return false
+		}
+	case msg.Method == commandApproval || msg.Method == fileApproval:
+		if box != nil {
+			select {
+			case box.requests <- msg:
+				return true
+			default:
+			}
+		}
+		select {
+		case c.outgoing <- decision(msg.ID, false):
+			return true
+		default:
+			return false
+		}
+	default:
+		select {
+		case c.outgoing <- params{"id": msg.ID, "error": params{"code": -32601, "message": "Unsupported request"}}:
+			return true
+		default:
+			return false
+		}
+	}
 }
 
 func connect(cfg Config) (*Client, error) {
@@ -99,45 +204,9 @@ func (c *Client) read() {
 			return
 		}
 		if msg.Method != "" {
-			if len(msg.ID) > 0 {
-				// Вопрос должен прийти после предшествующего текста и до serverRequest/resolved.
-				if msg.Method == requestUserInput && c.acceptRequests.Load() {
-					select {
-					case c.events <- notification{msg.Method, bytes.Clone(scan.Bytes())}:
-						continue
-					default:
-						return
-					}
-				}
-				if msg.Method == commandApproval || msg.Method == fileApproval {
-					if c.acceptRequests.Load() {
-						select {
-						case c.requests <- msg:
-							continue
-						default:
-						}
-					}
-					select {
-					case c.outgoing <- decision(msg.ID, false):
-						continue
-					default:
-						return
-					}
-				}
-				select {
-				case c.outgoing <- params{"id": msg.ID, "error": params{"code": -32601, "message": "Unsupported request"}}:
-				default:
-					return
-				}
-				continue
-			}
-			if msg.Method == "account/rateLimits/updated" {
+			if msg.Method == "account/rateLimits/updated" && len(msg.ID) == 0 {
 				c.updateLimits(msg.Params)
-				continue
-			}
-			select {
-			case c.events <- notification{msg.Method, msg.Params}:
-			default:
+			} else if !c.deliver(msg, scan.Bytes()) {
 				return
 			}
 			continue

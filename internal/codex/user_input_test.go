@@ -20,8 +20,8 @@ func waitingQuestions(*http.Request) params {
 }
 
 func TestWaitingInputScope(t *testing.T) {
-	b := &Bridge{task: "task"}
-	a := Accounts{sessions: map[string]*Bridge{"one": b, "two": {task: b.task}}}
+	b := &activeTurn{task: "task"}
+	a := Accounts{sessions: map[string]*Bridge{"one": {turns: map[string]*activeTurn{b.task: b}}, "two": {turns: map[string]*activeTurn{b.task: {}}}}}
 	r := envelope{ID: json.RawMessage("0"), Params: json.RawMessage(`{"threadId":"thread","turnId":"turn","questions":[{"id":"first","question":"Выбор?"},{"id":"last","question":"Название?"}]}`)}
 	if w, _ := b.openInput(r, "thread", "other"); w != nil {
 		t.Fatal("Принят вопрос другой задачи")
@@ -59,7 +59,7 @@ func TestWaitingInputWithdrawn(t *testing.T) {
 	c.events <- notification{"serverRequest/resolved", json.RawMessage(`{"threadId":"thread","requestId":1}`)}
 	c.events <- notification{"serverRequest/resolved", json.RawMessage(`{"threadId":"thread","requestId":0}`)}
 	c.events <- notification{"turn/completed", json.RawMessage(`{"threadId":"thread","turn":{"id":"turn","status":"completed"}}`)}
-	b := &Bridge{task: "task"}
+	b := &activeTurn{task: "task"}
 	var kinds []string
 	err := c.stream(t.Context(), "thread", "turn", b, nil, func(u Update) {
 		kinds = append(kinds, u.Kind)
@@ -83,8 +83,8 @@ func TestOfflineWaitingQuestions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		b := &Bridge{task: "task"}
-		a := Accounts{sessions: map[string]*Bridge{"owner": b}}
+		b := &activeTurn{task: "task"}
+		a := Accounts{sessions: map[string]*Bridge{"owner": {turns: map[string]*activeTurn{b.task: b}}}}
 		var token, text string
 		var closed int
 		work, stop := context.WithCancel(ctx)

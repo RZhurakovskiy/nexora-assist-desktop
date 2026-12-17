@@ -24,22 +24,26 @@ func decision(id json.RawMessage, allow bool) params {
 	return params{"id": id, "result": params{"decision": value}}
 }
 func (a *Accounts) Decide(owner, task, token string, allow bool) error {
-	b, err := a.session(owner)
+	profile, err := a.session(owner)
 	if err != nil {
 		return err
 	}
+	b := profile.turn(task)
+	if b == nil {
+		return ErrRequest
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.closed || b.task != task || b.approval == nil || b.approval.token != token {
+	if b.approval == nil || b.approval.token != token {
 		return ErrRequest
 	}
 	b.approval.answer <- allow
 	b.approval = nil
 	return nil
 }
-func (b *Bridge) approve(ctx context.Context, done <-chan struct{}, r envelope, id, turn string, emit func(Update)) bool {
+func (b *activeTurn) approve(ctx context.Context, done <-chan struct{}, r envelope, id, turn string, emit func(Update)) bool {
 	var p struct{ ThreadID, TurnID, Command, Cwd, Reason, GrantRoot string }
-	if id == "" || turn == "" || b.workdir() == "" || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
+	if id == "" || turn == "" || b.dir == "" || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
 		return false
 	}
 	var label string
@@ -50,7 +54,7 @@ func (b *Bridge) approve(ctx context.Context, done <-chan struct{}, r envelope, 
 		}
 		label = "Команда в " + p.Cwd + "\n" + p.Command
 	case fileApproval:
-		label = "Изменить файлы в " + b.workdir()
+		label = "Изменить файлы в " + b.dir
 		if p.GrantRoot != "" {
 			label = "Разрешить запись в " + p.GrantRoot
 		}

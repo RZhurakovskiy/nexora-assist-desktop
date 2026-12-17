@@ -35,8 +35,8 @@ type State struct {
 type Bridge struct {
 	desktop       func() string
 	detected      *discovery
-	approval      *grant
-	input         *pendingInput
+	op            sync.Mutex
+	turns         map[string]*activeTurn
 	skills        map[string]string
 	historyMu     sync.Mutex
 	reader        *Client
@@ -47,9 +47,7 @@ type Bridge struct {
 	mu            sync.Mutex
 	closed        bool
 	cancel        context.CancelFunc
-	task          string
 	reviewDir     string
-	steer         func(string, []string) error
 	models        []Model
 	wg            sync.WaitGroup
 
@@ -88,42 +86,62 @@ func NewBridge(startup *profiles.Startup, open func(string) error, emit func(app
 		b.disconnect()
 	}
 }
-func (b *Bridge) enter(task string) (context.Context, error) {
+
+// op защищает привязки бесед, папку и настройки. Приём ответа не держит op.
+func (b *Bridge) enter() (context.Context, error) { return b.control(false) }
+func (b *Bridge) control(allowTurns bool) (context.Context, error) {
+	b.op.Lock()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
+		b.op.Unlock()
 		return nil, ErrDisconnected
 	}
-	if b.cancel != nil {
+	if !allowTurns && len(b.turns) > 0 {
+		b.op.Unlock()
 		return nil, errBusy
 	}
 	ctx, cancel := context.WithCancel(b.life)
-	b.task = task
-	if task != "" && b.profile.ProjectMode && b.client != nil {
-		b.reviewDir = b.profile.Project
-	}
 	b.cancel = cancel
 	b.wg.Add(1)
 	return ctx, nil
 }
 func (b *Bridge) release() {
 	b.mu.Lock()
-	b.approval = nil
-	b.input = nil
-	defer b.mu.Unlock()
 	b.cancel()
 	b.cancel = nil
-	b.task = ""
-	b.reviewDir = ""
+	b.mu.Unlock()
+	b.op.Unlock()
 	b.wg.Done()
 }
 func (b *Bridge) Cancel(task string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.task == task && b.cancel != nil {
+	if task == "" && b.cancel != nil {
 		b.cancel()
+	} else if t := b.turns[task]; t != nil {
+		t.cancel()
 	}
 }
+func (b *Bridge) turn(task string) *activeTurn {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return nil
+	}
+	return b.turns[task]
+}
+func (b *Bridge) running(local int) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, t := range b.turns {
+		if t.local == local {
+			return true
+		}
+	}
+	return false
+}
+
 func (b *Bridge) attach(c *Client) {
 	b.client = c
 	owner, emit := b.profile.ID, b.emit
@@ -215,7 +233,7 @@ func (b *Bridge) sessionFor(ctx context.Context, local int, login bool) openedSe
 }
 
 func (b *Bridge) Connect(local int, login bool) (State, error) {
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return State{}, err
 	}
@@ -325,7 +343,7 @@ func loadSession(ctx context.Context, c *Client, profile profiles.ChatProfile, l
 	return state, nil
 }
 func (b *Bridge) Logout() error {
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return err
 	}
@@ -400,7 +418,7 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 	return list
 }
 func (b *Bridge) Older(local int, cursor string) (State, error) {
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return State{}, err
 	}
@@ -417,10 +435,14 @@ func (b *Bridge) Older(local int, cursor string) (State, error) {
 }
 
 func (b *Bridge) Steer(task, text string, images []string) error {
-	b.mu.Lock()
-	steer := b.steer
-	ok := !b.closed && b.task == task && steer != nil && b.input == nil
-	b.mu.Unlock()
+	t := b.turn(task)
+	if t == nil {
+		return ErrRequest
+	}
+	t.mu.Lock()
+	steer := t.steer
+	ok := steer != nil && t.input == nil
+	t.mu.Unlock()
 	if !ok || !validMessage(text, images) {
 		return ErrRequest
 	}
@@ -449,24 +471,77 @@ func validImages(images []string) bool {
 	}
 	return true
 }
+
+type activeTurn struct {
+	mu                sync.Mutex
+	task              string
+	local             int
+	cancel            context.CancelFunc
+	steer             func(string, []string) error
+	approval          *grant
+	input             *pendingInput
+	owner             *Bridge
+	project           bool
+	dir, model, skill string
+	extra             []string
+}
+
 func (b *Bridge) Start(req app.Request) error {
-	if (req.FullAccess && !req.Project) || !validMessage(req.Text, req.Images) {
+	if (req.FullAccess && !req.Project) || !validMessage(req.Text, req.Images) ||
+		req.TaskID == "" || req.ThreadID < 1 || (!req.Project && req.Skill != "") {
 		return ErrRequest
 	}
-	if req.TaskID == "" || req.ThreadID < 1 {
-		return ErrRequest
-	}
-	ctx, err := b.enter(req.TaskID)
-	if err != nil {
-		return err
+	b.op.Lock()
+	b.mu.Lock()
+	fail := func(err error) error { b.mu.Unlock(); b.op.Unlock(); return err }
+	if b.closed {
+		return fail(ErrDisconnected)
 	}
 	if b.client == nil {
-		b.release()
-		return ErrLogin
+		return fail(ErrLogin)
 	}
+	if req.Project != b.profile.ProjectMode {
+		return fail(ErrRequest)
+	}
+	for _, current := range b.turns {
+		if current.task == req.TaskID || current.local == req.ThreadID {
+			return fail(errBusy)
+		}
+	}
+	if b.turns == nil {
+		b.turns = make(map[string]*activeTurn)
+	}
+	ctx, cancel := context.WithCancel(b.life)
+	t := &activeTurn{task: req.TaskID, local: req.ThreadID, cancel: cancel, owner: b, project: req.Project, dir: b.workdir(), model: b.model, skill: b.skills[req.Skill]}
+	if req.Project && !b.hasProjectLocked() {
+		b.reviewDir = t.dir
+	}
+	b.turns[t.task] = t
+	b.wg.Add(1)
+	b.mu.Unlock()
+	c := b.client
 	go func() {
+		defer b.wg.Done()
+		defer cancel()
 		event := app.Event{ThreadID: req.ThreadID, TaskID: req.TaskID, Seq: 1, ProfileID: b.profile.ID, ConversationID: b.threads[req.ThreadID]}
-		err := b.run(ctx, req, &event)
+		// Только подготовка и сохранение ID требуют неизменного режима профиля.
+		unsubscribe, err := b.prepareTurn(ctx, t, req, &event)
+		b.op.Unlock()
+		if err == nil {
+			err = b.run(ctx, c, t, req, &event)
+			unsubscribe()
+		}
+		if errors.Is(err, ErrDisconnected) || errors.Is(err, context.DeadlineExceeded) {
+			b.op.Lock()
+			err = b.recoverTurn(ctx, c, t, &event)
+			b.op.Unlock()
+		}
+		b.mu.Lock()
+		delete(b.turns, t.task)
+		if t.project && !b.hasProjectLocked() {
+			b.reviewDir = ""
+		}
+		b.mu.Unlock()
 		event.Text = ""
 		switch {
 		case errors.Is(err, context.Canceled):
@@ -478,74 +553,79 @@ func (b *Bridge) Start(req app.Request) error {
 			event.Kind = "completed"
 		}
 		b.emit(event)
-		b.release()
 	}()
 	return nil
 }
-func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
+func (b *Bridge) hasProjectLocked() bool {
+	for _, t := range b.turns {
+		if t.project {
+			return true
+		}
+	}
+	return false
+}
+func (b *Bridge) prepareTurn(ctx context.Context, t *activeTurn, req app.Request, e *app.Event) (func(), error) {
 	c := b.client
 	if _, err := b.authorize(ctx, c, b.identity()); err != nil {
-		if errors.Is(err, ErrDisconnected) {
-			return b.recover(ctx, e)
-		}
-		return err
-	}
-	if req.Project != b.profile.ProjectMode || (!req.Project && req.Skill != "") {
-		return ErrRequest
+		return nil, err
 	}
 	if req.Model != "" {
 		if !b.validModel(req.Model, req.Effort) {
-			return ErrModel
+			return nil, ErrModel
 		}
-		b.model = req.Model
+		t.model = req.Model
 	} else if req.Effort != "" {
-		return ErrModel
+		return nil, ErrModel
 	}
 	if req.Project {
 		if err := ensureProject(b.profile); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	dir := b.workdir()
-	if !validFolder(dir) {
-		return errFolder
+	if !validFolder(t.dir) {
+		return nil, errFolder
 	}
-	if req.Skill != "" && b.skills[req.Skill] == "" {
-		return ErrRequest
+	if req.Skill != "" && t.skill == "" {
+		return nil, ErrRequest
 	}
-	id, err := c.thread(ctx, dir, e.ConversationID, b.model, req.Project)
+	t.extra = b.additions()
+	if e.ConversationID != "" && c.subscribed(e.ConversationID) {
+		return nil, errBusy
+	}
+	id, err := c.thread(ctx, t.dir, e.ConversationID, t.model, t.project)
 	if err != nil {
-		if errors.Is(err, ErrDisconnected) {
-			return b.recover(ctx, e)
-		}
-		return err
+		return nil, err
 	}
 	e.ConversationID = id
 	b.threads[req.ThreadID] = id
 	if b.profile.Last != id {
-		previous := b.profile.Last
-		b.profile.Last = id
-		if err = b.persist(b.profile); err != nil {
-			b.profile.Last = previous
-			return errSave
+		p := b.profile
+		p.Last = id
+		if err = b.persist(p); err != nil {
+			return nil, errSave
 		}
+		b.profile.Last = id
 	}
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return nil, ctx.Err()
 	}
+	return c.subscribe(id)
+}
+
+func (b *Bridge) run(ctx context.Context, c *Client, t *activeTurn, req app.Request, e *app.Event) error {
+	id, dir := e.ConversationID, t.dir
+	var err error
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
 	var watch *discovery
 	if req.Project && dir == b.profile.DefaultProject {
 		watch = watchProjects(req.TaskID, dir, b.desktop())
 	}
-	c.acceptRequests.Store(true)
-	defer c.acceptRequests.Store(false)
-	e.TurnID, err = c.startTurn(b.life, id, req.Text, b.model, req.Effort, req.Images, b.additions(), projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: b.skills[req.Skill]})
+	e.TurnID, err = c.startTurn(b.life, id, req.Text, t.model, req.Effort, req.Images, t.extra, projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: t.skill})
 	if err == nil {
 		turn := e.TurnID
-		b.mu.Lock()
-		b.steer = func(text string, images []string) error { return c.Steer(ctx, id, turn, text, images...) }
-		b.mu.Unlock()
+		t.mu.Lock()
+		t.steer = func(text string, images []string) error { return c.Steer(ctx, id, turn, text, images...) }
+		t.mu.Unlock()
 		hasPatch := false
 		publish := func(u Update) {
 			if (u.Kind == "diff" && u.Text != "") || (u.Kind == "action" && !strings.HasPrefix(u.Text, "Команда · ")) {
@@ -556,7 +636,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 			b.emit(*e)
 			e.Seq++
 		}
-		err = c.stream(ctx, id, turn, b, watch, publish)
+		err = c.stream(ctx, id, turn, t, watch, publish)
 		if watch != nil {
 			if err == nil && ctx.Err() == nil {
 				watch.refresh(ctx, b, publish)
@@ -576,6 +656,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 						include = watch.profileFiles
 					}
 					watch.profileFiles = nil
+					b.op.Lock()
 					b.detected = watch
 					if !sel.Default {
 						if _, saveErr := b.attachProject(watch, sel.Folder); saveErr != nil {
@@ -584,6 +665,7 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 							sel.Error = saveErr.Error()
 						}
 					}
+					b.op.Unlock()
 				}
 				sel.send(publish)
 				if (!sel.Default || sel.InProfile) && !hasPatch {
@@ -598,35 +680,51 @@ func (b *Bridge) run(ctx context.Context, req app.Request, e *app.Event) error {
 				}
 			}
 		}
-		b.mu.Lock()
-		b.steer = nil
-		b.mu.Unlock()
-	}
-	if errors.Is(err, ErrDisconnected) || errors.Is(err, context.DeadlineExceeded) {
-		return b.recover(ctx, e)
+		t.mu.Lock()
+		t.steer = nil
+		t.mu.Unlock()
 	}
 	return err
 }
 
 // При разрыве выполняем только чтение истории. turn/start здесь не повторяется.
 func (b *Bridge) recover(ctx context.Context, e *app.Event) error {
-	b.disconnect()
+	return b.recoverTurn(ctx, b.client, &activeTurn{dir: b.workdir(), model: b.model, project: b.profile.ProjectMode}, e)
+}
+
+func (b *Bridge) recoverTurn(ctx context.Context, failed *Client, t *activeTurn, e *app.Event) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	c, err := Dial(ctx, b.cfg)
-	if err != nil {
-		return err
+	c := b.client
+	var err error
+	if c == failed || c == nil {
+		// Не перезапускаем исправный процесс под другими ответами из-за таймаута одной задачи.
+		b.mu.Lock()
+		alone := len(b.turns) <= 1
+		b.mu.Unlock()
+		if !alone && c != nil {
+			select {
+			case <-c.done:
+			default:
+				return ErrDisconnected
+			}
+		}
+		b.disconnect()
+		c, err = Dial(ctx, b.cfg)
+		if err != nil {
+			return err
+		}
+		if _, err = b.authorize(ctx, c, b.identity()); err != nil {
+			c.Close()
+			return err
+		}
+		b.attach(c)
 	}
-	if _, err = b.authorize(ctx, c, b.identity()); err != nil {
-		c.Close()
-		return err
-	}
-	b.attach(c)
 	if e.ConversationID == "" {
 		return ErrDisconnected
 	}
-	if _, err = c.thread(ctx, b.workdir(), e.ConversationID, b.model, b.profile.ProjectMode); err != nil {
+	if _, err = c.thread(ctx, t.dir, e.ConversationID, t.model, t.project); err != nil {
 		return err
 	}
 	page, err := c.History(ctx, e.ConversationID, "")

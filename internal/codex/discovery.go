@@ -382,7 +382,9 @@ func (b *Bridge) attachProject(w *discovery, path string) (ProjectSelection, err
 		b.listed = nil
 		b.historyMu.Unlock()
 		b.mu.Lock()
-		b.screenshotDir = path
+		if b.profile.ProjectMode {
+			b.screenshotDir = path
+		}
 		b.reviewDir = path
 		b.mu.Unlock()
 		b.skills = nil
@@ -399,7 +401,7 @@ func (a *Accounts) SelectDetectedProject(owner, task, path string) (ProjectSelec
 	if err != nil {
 		return ProjectSelection{}, err
 	}
-	_, err = b.enter("")
+	_, err = b.enter()
 	if err != nil {
 		return ProjectSelection{}, err
 	}

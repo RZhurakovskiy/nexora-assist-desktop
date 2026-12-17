@@ -188,7 +188,8 @@ func activity(item Item) string {
 func (c *Client) Stream(ctx context.Context, id, turn string, emit func(Update)) error {
 	return c.stream(ctx, id, turn, nil, nil, emit)
 }
-func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *discovery, emit func(Update)) error {
+func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, watch *discovery, emit func(Update)) error {
+	box := c.inbox(id)
 	var tick <-chan time.Time
 	if watch != nil {
 		timer := time.NewTicker(time.Second)
@@ -311,7 +312,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 		select {
 		case <-tick:
 			if len(running) > 0 && ctx.Err() == nil {
-				watch.refresh(ctx, b, emit)
+				watch.refresh(ctx, b.owner, emit)
 			}
 		case <-cancel:
 			cancel = nil
@@ -324,7 +325,13 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 			}
 			interrupt = time.After(5 * time.Second)
 		case <-interrupt:
-			c.stop()
+			// Таймаут остановки одной беседы не должен завершать соседние.
+			c.mu.Lock()
+			alone := len(c.routes) <= 1
+			c.mu.Unlock()
+			if alone {
+				c.stop()
+			}
 			return context.Canceled
 		case <-c.done:
 			return ErrDisconnected
@@ -338,12 +345,12 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 				}
 				closeQuestion(answers)
 			}
-		case r := <-c.requests:
+		case r := <-box.requests:
 			allow := b != nil && b.approve(ctx, c.done, r, id, turn, emit)
 			if err := c.send(context.Background(), decision(r.ID, allow)); err != nil {
 				return err
 			}
-		case e := <-c.events:
+		case e := <-box.events:
 			if e.Method == requestUserInput {
 				var r envelope
 				if json.Unmarshal(e.Params, &r) != nil || len(r.ID) == 0 || ctx.Err() != nil {
@@ -417,7 +424,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *Bridge, watch *
 				if watch != nil && (p.Item.Type == "commandExecution" || p.Item.Type == "fileChange") {
 					watch.observe(p.Item)
 					if e.Method == "item/completed" && ctx.Err() == nil {
-						watch.refresh(ctx, b, emit)
+						watch.refresh(ctx, b.owner, emit)
 					}
 				}
 				if p.Item.Type == "agentMessage" {

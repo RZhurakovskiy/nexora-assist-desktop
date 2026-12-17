@@ -160,13 +160,14 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 		}
 		mode := entry["modes"].([]any)[index].(object)
 		currentModel, _ := mode["model"].(string)
-		if (!value.ProjectMode || value.Project == p.Project) && entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last && entry["chat"] == !value.ProjectMode && entry["study"] == value.Study && currentModel == value.Model && mode["effort"] == value.Effort {
+		if value.Project == p.Project && entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last && entry["chat"] == !value.ProjectMode && entry["study"] == value.Study && currentModel == value.Model && mode["effort"] == value.Effort {
 			return nil
 		}
 		entry["owner"] = value.Owner
 		entry["email"] = value.Email
 		mode["thread"] = value.Last
-		if value.ProjectMode && value.Project != p.Project {
+		// Проект может определиться, когда пользователь уже вернулся в чат.
+		if value.Project != p.Project {
 			entry["project"] = value.Project
 		}
 		entry["chat"] = !value.ProjectMode
@@ -187,9 +188,7 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 			return err
 		}
 		pos = n
-		if value.ProjectMode {
-			p.Project = value.Project
-		}
+		p.Project = value.Project
 		s.index = updated
 		return nil
 	}

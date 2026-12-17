@@ -131,7 +131,7 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	ctx := b.life
 	if local != 0 {
 		var err error
-		ctx, err = b.enter("")
+		ctx, err = b.enter()
 		if err != nil {
 			return State{}, err
 		}
@@ -182,7 +182,7 @@ func (b *Bridge) ReadHistory(profile, id, cursor string, local int) (State, erro
 	return state, nil
 }
 func (b *Bridge) ChangeHistory(profile, id, action string, confirmed bool) ([]int, error) {
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +198,7 @@ func (a *Accounts) ChangeOpenThread(owner string, local int, action string, conf
 	if err != nil {
 		return nil, err
 	}
-	ctx, err := b.enter("")
+	ctx, err := b.enter()
 	if err != nil {
 		return nil, err
 	}
