@@ -51,21 +51,26 @@ export function RichText({
   text,
   profile = "",
   streaming = false,
+  document = false,
 }: {
   text: string;
   profile?: string;
   streaming?: boolean;
+  document?: boolean;
 }) {
   const hide = useDisplay((s) => s.hideEmoji);
   const components = useMemo<Components>(
     () => ({
-      img: ({ src, alt }) => (
-        <Picture
-          profile={profile}
-          path={typeof src === "string" ? src : ""}
-          alt={alt ?? ""}
-        />
-      ),
+      img: ({ src, alt }) =>
+        document ? (
+          <span>{alt}</span>
+        ) : (
+          <Picture
+            profile={profile}
+            path={typeof src === "string" ? src : ""}
+            alt={alt ?? ""}
+          />
+        ),
       a: ({ href, children }) =>
         href && /^https?:\/\//i.test(href) ? (
           <a href={href} target="_blank" rel="noreferrer">
@@ -75,14 +80,16 @@ export function RichText({
           <span>{children}</span>
         ),
     }),
-    [profile],
+    [profile, document],
   );
   return (
     <div className="prose min-w-0 wrap-anywhere">
       <Markdown
         skipHtml
-        remarkPlugins={hide ? [gfm, filterEmoji] : [gfm]}
-        rehypePlugins={streaming ? [] : [highlight]}
+        remarkPlugins={hide && !document ? [gfm, filterEmoji] : [gfm]}
+        rehypePlugins={
+          streaming || (document && text.length > 128 * 1024) ? [] : [highlight]
+        }
         components={components}
       >
         {text}

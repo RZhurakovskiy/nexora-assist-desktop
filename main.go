@@ -60,6 +60,12 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		return nil
 	}, emit, func(action string) (string, error) {
 		<-ready
+		if action == "document" {
+			return runtime.OpenFileDialog(runtimeCtx, runtime.OpenDialogOptions{
+				Title:   "Открыть текстовый файл",
+				Filters: []runtime.FileFilter{{DisplayName: "Markdown и текст", Pattern: "*.md;*.markdown;*.txt"}},
+			})
+		}
 		title := "Выберите папку проекта"
 		if action == "install" {
 			title = "Выберите папку проверенного навыка с SKILL.md"

@@ -25,6 +25,7 @@ type ThreadPage struct {
 type Item struct {
 	Cwd              string
 	Command          string
+	Status           string
 	AggregatedOutput string
 	Changes          []struct{ Path, Diff string }
 
@@ -392,6 +393,9 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 				switch p.Turn.Status {
 				case "completed":
 					for _, item := range p.Turn.Items {
+						if b != nil {
+							b.documents.observe(item)
+						}
 						if item.Type == "agentMessage" {
 							finishMessage(item)
 						}
@@ -417,6 +421,9 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 			case "item/agentMessage/delta":
 				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":
+				if b != nil && e.Method == "item/completed" {
+					b.documents.observe(p.Item)
+				}
 				if p.Item.Type == "userMessage" && e.Method == "item/completed" {
 					discardDrafts()
 					continue

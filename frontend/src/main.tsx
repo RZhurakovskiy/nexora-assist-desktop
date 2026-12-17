@@ -15,6 +15,7 @@ const levels: Record<string, string> = {
   persistent: "Длительный",
 };
 import { Bubble, useReadingPosition } from "./Transcript";
+import { DocumentButton } from "./DocumentViewer";
 import { ProjectTools } from "./ProjectTools";
 import { QuestionCard } from "./QuestionCard";
 import { Notes } from "./Notes";
@@ -708,6 +709,9 @@ export function App({
             )}
             {!browsing && (
               <div className="ml-auto flex items-center gap-2">
+                {thread.mode === "chat" && accounts?.PickDocument && (
+                  <DocumentButton key={owner} owner={owner} />
+                )}
                 {thread.mode === "project" && accounts && (
                   <Dialog.Root key={"review-" + active} onOpenChange={cover}>
                     <Dialog.Trigger

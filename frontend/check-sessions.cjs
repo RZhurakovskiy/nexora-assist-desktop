@@ -60,6 +60,20 @@ const assert = require("node:assert/strict");
         },
         codex: {
           Accounts: {
+            PickDocument: async () => ({
+              id: "picked",
+              name: "Заметки.txt",
+              path: "Desktop/Заметки.txt",
+            }),
+            ReadDocument: async (owner, id) => {
+              if (owner !== "p") throw Error("wrong profile");
+              if (id === "picked") return "Свой документ";
+              if (id !== "lesson") throw Error("wrong file");
+              return "# Учим Rust\n\nПлан занятий от первых шагов до самостоятельного проекта.\n\n## Основы языка\n\n- [x] Создать проект и запустить его через \x60cargo run\x60\n- [ ] Объяснить изменение переменной и затенение\n\n## Практическое задание\n\nКакое значение появится в консоли?\n\n\x60\x60\x60rust\nfn main() {\n    let mut x = 10;\n    x += 5;\n    println!(\"{x}\");\n}\n\x60\x60\x60\n\n![](https://example.invalid/a.png)\n\n<img onerror='alert(1)' src='bad'>";
+            },
+            OpenDocumentWith: async (owner, id) => {
+              window.externalDoc = { owner, id };
+            },
             AddProfile: () =>
               new Promise((_, reject) => {
                 window.failAddProfile = reject;
@@ -383,6 +397,15 @@ const assert = require("node:assert/strict");
     await reply("p-project", "delta", "Вторая правка");
     await p.locator(".background-answer").click();
     await reply("p-chat", "delta", "Фоновый ответ");
+    await reply(
+      "p-chat",
+      "document",
+      JSON.stringify({
+        id: "lesson",
+        name: "Rust-Junior.md",
+        path: "Desktop/Rust-Junior.md",
+      }),
+    );
     await reply("p-chat", "completed");
     await p.getByText("Фоновый ответ", { exact: true }).waitFor();
     await p.locator(".background-answer").click();
@@ -391,6 +414,36 @@ const assert = require("node:assert/strict");
     await p.locator(".background-answer").waitFor({ state: "hidden" });
     await mode("Чат");
     await p.getByText("Фоновый ответ", { exact: true }).waitFor();
+    await p.locator(".document-card").click();
+    const reader = p.locator(".document-reader");
+    await reader.getByRole("heading", { name: "Учим Rust" }).waitFor();
+    assert.equal(await reader.locator("input:checked").count(), 1);
+    assert.equal(await reader.locator("img").count(), 0);
+    assert.equal(await reader.locator("pre code").count(), 1);
+    await reader.getByText("Исходный текст").click();
+    assert.match(
+      await reader.locator(".document-source").innerText(),
+      /^# Учим Rust/,
+    );
+    await reader.getByLabel("Копировать путь").click();
+    assert.equal(
+      await p.evaluate(() => window.browserCopy),
+      "Desktop/Rust-Junior.md",
+    );
+    await reader.getByText("Просмотр").click();
+    if (process.env.NEXORA_DOCUMENT_PREVIEW)
+      await p.screenshot({ path: process.env.NEXORA_DOCUMENT_PREVIEW });
+    await reader.getByLabel("Открыть с помощью…").click();
+    assert.deepEqual(await p.evaluate(() => window.externalDoc), {
+      owner: "p",
+      id: "lesson",
+    });
+    await p.keyboard.press("Escape");
+    await reader.waitFor({ state: "detached" });
+    await p.getByLabel("Открыть Markdown или TXT").click();
+    await reader.getByText("Свой документ").waitFor();
+    await reader.getByLabel("Закрыть документ").click();
+    await reader.waitFor({ state: "detached" });
     await p.locator(".thread-menu").first().click();
     const popup = p.locator(".thread-actions");
     await popup.waitFor();

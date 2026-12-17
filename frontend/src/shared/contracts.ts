@@ -16,7 +16,9 @@ export type Question = {
   options?: string[];
   descriptions?: string[];
 };
+export type DocumentRef = { id: string; name: string; path: string };
 export type Message = {
+  documents?: DocumentRef[];
   questions?: Question[];
   requiresAnswer?: boolean;
   questionState?: "sending" | "sent" | "failed" | "closed";

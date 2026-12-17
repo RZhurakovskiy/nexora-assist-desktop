@@ -37,6 +37,7 @@ type Bridge struct {
 	detected      *discovery
 	op            sync.Mutex
 	turns         map[string]*activeTurn
+	documents     []documentFile
 	skills        map[string]string
 	historyMu     sync.Mutex
 	reader        *Client
@@ -355,6 +356,9 @@ func (b *Bridge) Logout() error {
 		return err
 	}
 	b.disconnect()
+	b.mu.Lock()
+	b.documents = nil
+	b.mu.Unlock()
 	b.skills = nil
 	b.parked = nil
 	b.threads = map[int]string{}
@@ -481,6 +485,7 @@ type activeTurn struct {
 	approval          *grant
 	input             *pendingInput
 	owner             *Bridge
+	documents         *documentWatch
 	project           bool
 	dir, model, skill string
 	extra             []string
@@ -617,6 +622,9 @@ func (b *Bridge) run(ctx context.Context, c *Client, t *activeTurn, req app.Requ
 	var err error
 	// После отправки дожидаемся ID даже при ранней отмене, чтобы прервать именно этот ход.
 	var watch *discovery
+	if !req.Project {
+		t.documents = watchDocuments(dir, b.desktop())
+	}
 	if req.Project && dir == b.profile.DefaultProject {
 		watch = watchProjects(req.TaskID, dir, b.desktop())
 	}
@@ -637,6 +645,9 @@ func (b *Bridge) run(ctx context.Context, c *Client, t *activeTurn, req app.Requ
 			e.Seq++
 		}
 		err = c.stream(ctx, id, turn, t, watch, publish)
+		if err == nil && ctx.Err() == nil {
+			t.documents.publish(b, publish)
+		}
 		if watch != nil {
 			if err == nil && ctx.Err() == nil {
 				watch.refresh(ctx, b, publish)

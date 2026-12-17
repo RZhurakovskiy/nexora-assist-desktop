@@ -1,16 +1,11 @@
 import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
-import { memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef, useState } from "react";
+import { CopyMessage } from "./CopyMessage";
+import { DocumentButton } from "./DocumentViewer";
 import { Action } from "./Action";
 import { Activity } from "./Activity";
-import {
-  Check,
-  CheckCheck,
-  ChevronDown,
-  Copy,
-  ListChecks,
-  Terminal,
-} from "lucide-react";
+import { CheckCheck, ChevronDown, ListChecks, Terminal } from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -136,43 +131,6 @@ const ActionSummary = memo(function ActionSummary({
   );
 });
 
-function CopyMessage({ text, label }: { text: string; label: string }) {
-  const [result, setResult] = useState<"copied" | "failed">();
-  useEffect(() => {
-    if (!result) return;
-    const timer = setTimeout(() => setResult(undefined), 2000);
-    return () => clearTimeout(timer);
-  }, [result]);
-  async function copy() {
-    try {
-      if (window.runtime?.ClipboardSetText) {
-        const ok = await window.runtime.ClipboardSetText(text);
-        setResult(ok ? "copied" : "failed");
-      } else {
-        await navigator.clipboard.writeText(text);
-        setResult("copied");
-      }
-    } catch {
-      setResult("failed");
-    }
-  }
-  const title = result === "copied" ? "Скопировано" : label;
-  return (
-    <>
-      <button
-        type="button"
-        className="icon message-copy"
-        title={title}
-        aria-label={title}
-        onClick={copy}
-      >
-        {result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
-      </button>
-      {result === "failed" && <span role="alert">Не удалось скопировать</span>}
-    </>
-  );
-}
-
 export const Bubble = memo(function Bubble({
   message,
   profile,
@@ -227,6 +185,9 @@ export const Bubble = memo(function Bubble({
         ) : (
           <Body text={message.text} profile={profile} />
         )}
+        {message.documents?.map((doc) => (
+          <DocumentButton key={doc.id} owner={profile} file={doc} />
+        ))}
         {!!message.actions?.length ? (
           <details
             className="actions"

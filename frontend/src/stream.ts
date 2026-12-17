@@ -1,4 +1,4 @@
-import type { ChatError, Message } from "./shared/contracts";
+import type { ChatError, DocumentRef, Message } from "./shared/contracts";
 
 type Request = {
   fullAccess?: boolean;
@@ -50,6 +50,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
         kind:
           | "delta"
           | "action"
+          | "document"
           | "approval"
           | "question"
           | "input"
@@ -68,6 +69,7 @@ export type Source = (
     action?:
       | boolean
       | "activity"
+      | "document"
       | "diff"
       | "project"
       | "question"
@@ -158,6 +160,9 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          PickDocument(owner: string): Promise<DocumentRef | null>;
+          ReadDocument(owner: string, id: string): Promise<string>;
+          OpenDocumentWith(owner: string, id: string): Promise<void>;
           SelectDetectedProject(
             owner: string,
             task: string,
@@ -338,6 +343,8 @@ export const stream: Source = async (request, append, signal) => {
         append(event.text, false, false, true);
       if (!signal.aborted && event.kind === "action")
         append(event.text, false, true);
+      if (!signal.aborted && event.kind === "document")
+        append(event.text, false, "document");
       if (event.kind === "project") append(event.text, false, "project");
       if (!signal.aborted && event.kind === "diff")
         append(event.text, false, "diff");

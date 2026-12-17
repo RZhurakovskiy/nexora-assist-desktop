@@ -357,6 +357,7 @@ export async function send(
     if (
       status === "completed" &&
       !shown &&
+      !answer.documents?.length &&
       !actions.length &&
       list.at(-2)?.questions &&
       list.at(-1)?.id === answer.id
@@ -452,6 +453,10 @@ export async function send(
             ...t,
             approval: chunk ? JSON.parse(chunk) : undefined,
           }));
+          return;
+        }
+        if (action === "document") {
+          answer.documents = [...(answer.documents ?? []), JSON.parse(chunk)];
           return;
         }
         if (action === "project") {
