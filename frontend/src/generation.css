@@ -74,6 +74,8 @@
   display: grid;
   place-items: center;
   align-content: center;
+  text-align: center;
+  padding-inline: 8px;
   gap: 6px;
   background: linear-gradient(90deg, #090e260a, #0d0a29b0, #090e260a);
   font-size: 14px;

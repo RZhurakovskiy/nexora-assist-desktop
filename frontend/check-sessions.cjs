@@ -178,8 +178,25 @@ const assert = require("node:assert/strict");
         reply("p", "generation", JSON.stringify({ id: "art", status, url }));
       await generation("running");
       await p.getByText("Играть", { exact: true }).waitFor();
+      const invitation = p.getByText(
+        "Пока создаётся изображение, можно поиграть",
+        { exact: true },
+      );
+      await invitation.waitFor();
       await shot("wait");
+      await p.setViewportSize({ width: 840, height: 540 });
+      assert(
+        await p
+          .locator(".star-menu")
+          .evaluate(
+            (el) =>
+              el.scrollHeight <= el.clientHeight &&
+              el.scrollWidth <= el.clientWidth,
+          ),
+      );
+      await p.setViewportSize({ width: 1110, height: 840 });
       await click("Играть");
+      await invitation.waitFor({ state: "hidden" });
       await p.waitForFunction(() =>
         document.querySelector(".star-score")?.textContent.includes("1"),
       );

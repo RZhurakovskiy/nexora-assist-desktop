@@ -269,7 +269,11 @@ function Starfall() {
                   ? "Финиш · " + hud.score + " ★"
                   : "Пауза"}
             </strong>
-            <span>Лови звёзды, избегай метеоров</span>
+            <span>
+              {mode === "intro"
+                ? "Пока создаётся изображение, можно поиграть"
+                : "Лови звёзды, избегай метеоров"}
+            </span>
             <button
               onClick={() => {
                 if (mode === "end") {
@@ -291,7 +295,15 @@ function Starfall() {
         )}
       </div>
       <footer>
-        Управление мышью или ← → <span>Esc · пауза</span>
+        {mode === "intro" ? (
+          <>
+            Лови звёзды, избегай метеоров <span>Мышь или ← →</span>
+          </>
+        ) : (
+          <>
+            Управление мышью или ← → <span>Esc · пауза</span>
+          </>
+        )}
       </footer>
     </section>
   );
