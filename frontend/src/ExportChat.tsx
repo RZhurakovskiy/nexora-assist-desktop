@@ -29,9 +29,9 @@ export async function transcript(
 }
 
 export function serialize(messages: Message[], format: Format) {
-  const entries = messages.map(({ role, text, images }) => ({
+  const entries = messages.map(({ role, text, images, limitError }) => ({
     role,
-    text,
+    text: limitError ? [text, limitError].filter(Boolean).join("\n\n") : text,
     ...(images?.length ? { imageCount: images.length } : {}),
   }));
   if (format === "json") return JSON.stringify({ messages: entries }, null, 2);

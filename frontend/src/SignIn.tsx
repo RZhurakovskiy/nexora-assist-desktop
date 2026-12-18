@@ -5,11 +5,13 @@ import { connectProfile, useSessions } from "./sessions";
 import ribbon from "./ribbon.svg";
 
 export function SignIn({
+  now,
   owner,
   profiles,
   switchProfile,
   wanted,
 }: {
+  now: number;
   owner: string;
   profiles: Profile[];
   switchProfile: (id: string) => void;
@@ -46,6 +48,7 @@ export function SignIn({
         </p>
         {profiles.length > 1 && (
           <Profiles
+            now={now}
             profiles={profiles}
             owner={owner}
             disabled={phase === "authorizing"}

@@ -500,6 +500,7 @@ export async function send(
   const error = result.kind === "failed" ? result.error : undefined;
   const status = controller.signal.aborted ? "cancelled" : result.kind;
   if (status === "cancelled") shown += " [Вывод остановлен]";
+  else if (error?.code === "limit") answer.limitError = error.message;
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
     ...item,

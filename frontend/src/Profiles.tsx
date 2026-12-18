@@ -1,19 +1,20 @@
-import { useSessions, refresh } from "./sessions";
-import { useWindowVisible } from "./visibility";
-import { Meters, outdated } from "./Quota";
+import { useSessions } from "./sessions";
+import { Meters } from "./Quota";
 import { Check } from "lucide-react";
-import { useLayoutEffect, useRef, useState, useEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useChat } from "./store";
 import type { Profile } from "./stream";
 
 export function Profiles({
   profiles,
+  now,
   wanted,
   owner,
   disabled,
   onChange,
 }: {
   profiles: Profile[];
+  now: number;
   wanted: string;
   owner: string;
   disabled: boolean;
@@ -21,26 +22,6 @@ export function Profiles({
 }) {
   const all = useChat((s) => s.threads);
   const sessions = useSessions();
-  const visible = useWindowVisible();
-  const [now, tick] = useState(Date.now);
-  useEffect(() => {
-    if (!visible) return;
-    function update() {
-      const time = Date.now();
-      tick(time);
-      for (const [id, s] of Object.entries(useSessions.getState())) {
-        if (
-          s.phase === "ready" &&
-          s.quota &&
-          Object.values(s.quota).some((w) => !w.stale && outdated(w, time))
-        )
-          void refresh(id);
-      }
-    }
-    update();
-    const timer = setInterval(update, 60000);
-    return () => clearInterval(timer);
-  }, [visible]);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     list.current

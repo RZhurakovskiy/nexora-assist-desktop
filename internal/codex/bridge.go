@@ -554,6 +554,9 @@ func (b *Bridge) Start(req app.Request) error {
 		case err != nil:
 			event.Kind = "failed"
 			event.Error = &app.ChatError{Code: "unavailable", Message: err.Error()}
+			if errors.Is(err, ErrLimit) || errors.Is(err, errRate) {
+				event.Error.Code = "limit"
+			}
 		default:
 			event.Kind = "completed"
 		}

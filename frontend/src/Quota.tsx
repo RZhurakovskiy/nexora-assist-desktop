@@ -1,5 +1,8 @@
-import type { Quota, Snapshot } from "./sessions";
-import { TimerReset } from "lucide-react";
+import { useEffect, useState } from "react";
+import { refresh, useSessions, type Quota, type Snapshot } from "./sessions";
+import { useWindowVisible } from "./visibility";
+import { Gauge, RefreshCw, TimerReset, X } from "lucide-react";
+import "./quota.css";
 
 export function period(minutes: number | undefined, fallback: string) {
   if (!minutes || minutes < 0) return fallback;
@@ -29,6 +32,121 @@ export function outdated(w: Snapshot, now: number) {
     !!(w.resetsAt && w.resetsAt * 1000 <= now)
   );
 }
+// Одни часы для профилей и предупреждения, даже когда панель свёрнута.
+export function useQuotaClock() {
+  const visible = useWindowVisible();
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    if (!visible) return;
+    function update() {
+      const time = Date.now();
+      tick(time);
+      for (const [id, s] of Object.entries(useSessions.getState())) {
+        if (
+          s.phase === "ready" &&
+          s.quota &&
+          Object.values(s.quota).some((w) => !w.stale && outdated(w, time))
+        )
+          void refresh(id);
+      }
+    }
+    update();
+    const timer = setInterval(update, 60000);
+    return () => clearInterval(timer);
+  }, [visible]);
+  return now;
+}
+
+function percentage(left: number) {
+  if (left > 0 && left < 1) return "<1%";
+  if (left > 99 && left < 100) return ">99%";
+  return Math.round(left) + "%";
+}
+
+export function limitNotice(quota: Quota | undefined, now: number) {
+  const windows = (["primary", "secondary"] as const).flatMap((key) => {
+    const w = quota?.[key];
+    if (!w || w.usedPercent == null || w.usedPercent < 90 || outdated(w, now))
+      return [];
+    const name = period(
+      w.windowDurationMins,
+      key === "primary" ? "Основной лимит" : "Дополнительный лимит",
+    );
+    const reset = w.resetsAt;
+    return [{ key, name, left: 100 - w.usedPercent, reset }];
+  });
+  if (!windows.length) return;
+  const lowest = Math.min(...windows.map((w) => w.left));
+  const important = windows.filter((w) => w.left === lowest);
+  return {
+    expired: lowest === 0,
+    title:
+      lowest === 0
+        ? important.length > 1
+          ? "Лимиты исчерпаны"
+          : "Лимит исчерпан"
+        : "Осталось " + percentage(lowest) + " лимита",
+    key: important.map((w) => w.key + "-" + w.reset).join("/"),
+    details: important.map(
+      (w) =>
+        w.name + (w.reset ? " · Сброс через " + timeLeft(w.reset, now) : ""),
+    ),
+  };
+}
+
+export function QuotaNotice({ owner, now }: { owner: string; now: number }) {
+  const session = useSessions((state) => state[owner]);
+  const [hidden, hide] = useState("");
+  const notice = limitNotice(session?.quota, now);
+  if (
+    session?.phase !== "ready" ||
+    !notice ||
+    (!notice.expired && hidden === notice.key)
+  )
+    return null;
+  const Icon = notice.expired ? TimerReset : Gauge;
+  const loading = !!session.limitsRequest;
+  return (
+    <div className="quota-notice" data-exhausted={notice.expired}>
+      <span className="quota-symbol">
+        <Icon aria-hidden />
+      </span>
+      <div
+        className="min-w-0 flex-1"
+        role={notice.expired ? "alert" : "status"}
+      >
+        <strong>{notice.title}</strong>
+        {notice.details.map((line, i) => (
+          <span key={i}>{line}</span>
+        ))}
+      </div>
+      <button
+        className="icon"
+        type="button"
+        disabled={loading}
+        title="Обновить лимиты"
+        aria-label="Обновить лимиты"
+        onClick={() => void refresh(owner)}
+      >
+        <RefreshCw
+          className={loading ? "motion-safe:animate-spin" : undefined}
+        />
+      </button>
+      {!notice.expired && (
+        <button
+          className="icon"
+          type="button"
+          title="Скрыть предупреждение"
+          aria-label="Скрыть предупреждение"
+          onClick={() => hide(notice.key)}
+        >
+          <X />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Meter({
   data,
   label,
@@ -42,12 +160,7 @@ function Meter({
   const stale = outdated(data, now);
   const title = period(data.windowDurationMins, label);
   const reset = data.resetsAt;
-  const remaining =
-    left > 0 && left < 1
-      ? "<1%"
-      : left > 99 && left < 100
-        ? ">99%"
-        : Math.round(left) + "%";
+  const remaining = percentage(left);
   return (
     <span
       className="quota"

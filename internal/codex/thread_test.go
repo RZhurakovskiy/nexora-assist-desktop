@@ -137,6 +137,16 @@ func TestStreamActivity(t *testing.T) {
 	}
 }
 
+func TestTurnLimitErrors(t *testing.T) {
+	for kind, want := range map[string]error{"usageLimitExceeded": ErrLimit, "rateLimitExceeded": errRate, "contextWindowExceeded": ErrRequest} {
+		c, push := followUpStream()
+		push("turn/completed", params{"turn": params{"id": "t", "status": "failed", "error": params{"message": "context limit", "codexErrorInfo": kind}}})
+		if got := c.Stream(t.Context(), "a", "t", func(Update) {}); got != want {
+			t.Fatal(kind, got)
+		}
+	}
+}
+
 func TestReasons(t *testing.T) {
 	for message, want := range map[string]error{"401 Unauthorized": ErrLogin, "usage limit exceeded": ErrLimit, "model not found": ErrModel, "internal": ErrRequest} {
 		if classify(message) != want {

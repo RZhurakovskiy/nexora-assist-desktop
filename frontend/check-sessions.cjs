@@ -123,8 +123,8 @@ const assert = require("node:assert/strict");
             Start: async (id, r) => {
               window.request = r;
               let seq = 0;
-              window.reply[id] = (kind, text = "") =>
-                window.emit({ ...r, kind, text, seq: ++seq });
+              window.reply[id] = (kind, text = "", error) =>
+                window.emit({ ...r, kind, text, error, seq: ++seq });
               window.reply[id + (r.project ? "-project" : "-chat")] =
                 window.reply[id];
             },
@@ -259,6 +259,7 @@ const assert = require("node:assert/strict");
     );
     await second.getByText("0%", { exact: true }).waitFor();
     await second.getByText("Неделя").waitFor();
+    assert.equal(await p.locator(".quota-notice").count(), 0);
     await reply("p", "delta", "Исправил цвет кнопки.");
     await reply(
       "p",
@@ -475,6 +476,30 @@ const assert = require("node:assert/strict");
 
     await second.click();
     await p.getByText("Текст второго ответа").waitFor();
+    const notice = p.locator(".quota-notice");
+    await notice.getByText("Лимит исчерпан").waitFor();
+    await notice.getByText(/5 часов · Сброс через/).waitFor();
+    await p.getByLabel("Обновить лимиты").click();
+    await notice.getByText("Осталось 10% лимита").waitFor();
+    if (process.env.NEXORA_LOW_PREVIEW)
+      await p.screenshot({ path: process.env.NEXORA_LOW_PREVIEW });
+    await p.getByLabel("Скрыть предупреждение").click();
+    await notice.waitFor({ state: "hidden" });
+    await p.evaluate(() =>
+      window.emit({
+        profileId: "q",
+        kind: "limits",
+        limits: { primary: { usedPercent: 100 } },
+      }),
+    );
+    await notice.getByText("Лимит исчерпан").waitFor();
+    if (process.env.NEXORA_LIMIT_PREVIEW)
+      await p.screenshot({ path: process.env.NEXORA_LIMIT_PREVIEW });
+    await p.keyboard.press("Control+b");
+    await p.locator("#sidebar").waitFor({ state: "detached" });
+    await notice.getByText("Лимит исчерпан").waitFor();
+    await p.keyboard.press("Control+b");
+    await p.locator("#sidebar").waitFor();
     for (const format of ["txt", "json"]) {
       await p.getByLabel("Скачать чат").click();
       await p
@@ -543,6 +568,23 @@ const assert = require("node:assert/strict");
     await expectBottom();
     await reply("q", "completed");
     await p.locator(".addition-receipt").waitFor();
+    await draft.fill("Проверка лимита");
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.request.text === "Проверка лимита");
+    await reply("q", "delta", "Начало ответа");
+    await p.evaluate(() =>
+      window.reply.q("failed", "", {
+        code: "limit",
+        message: "Лимит запросов исчерпан. Дождитесь его обновления.",
+      }),
+    );
+    await p
+      .locator(".limit-error")
+      .getByText(/Лимит запросов исчерпан/)
+      .waitFor();
+    await p.getByText("Начало ответа", { exact: true }).waitFor();
+    assert.equal(await draft.inputValue(), "Проверка лимита");
+    await expectBottom();
     await click("Выйти из профиля");
     await click("Войти через ChatGPT");
     await draft.waitFor();

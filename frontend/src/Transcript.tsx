@@ -5,7 +5,7 @@ import { CopyMessage } from "./CopyMessage";
 import { DocumentButton } from "./DocumentViewer";
 import { Action } from "./Action";
 import { Activity } from "./Activity";
-import { CheckCheck, ChevronDown, ListChecks, Terminal } from "lucide-react";
+import { CheckCheck, ChevronDown, ListChecks, Terminal, TimerReset } from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -206,6 +206,12 @@ export const Bubble = memo(function Bubble({
         ) : activity ? (
           <Activity {...activity} approval={!!approval} />
         ) : null}
+        {message.limitError && (
+          <div className="limit-error" role="alert">
+            <TimerReset aria-hidden />
+            <strong>{message.limitError}</strong>
+          </div>
+        )}
         {!streaming && (message.text || message.duration) && (
           <div className="message-meta caption">
             {message.text && (

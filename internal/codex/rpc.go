@@ -31,14 +31,17 @@ var (
 	ErrLogin   = errors.New("Необходимо войти в профиль.")
 	ErrModel   = errors.New("Модель недоступна. Проверьте выбор модели.")
 	ErrLimit   = errors.New("Лимит запросов исчерпан. Дождитесь его обновления.")
+	errRate    = errors.New("Слишком много запросов. Повторите попытку позже.")
 	ErrRequest = errors.New("Codex не смог выполнить запрос.")
 )
 
 func classify(message string) error {
 	m := strings.ToLower(message)
 	switch {
-	case strings.Contains(m, "limit"), strings.Contains(m, "quota"), strings.Contains(m, "429"):
+	case strings.Contains(m, "usage limit"), strings.Contains(m, "usage_limit"), strings.Contains(m, "quota"):
 		return ErrLimit
+	case strings.Contains(m, "rate limit"), strings.Contains(m, "rate_limit"), strings.Contains(m, "429"):
+		return errRate
 	case strings.Contains(m, "unauthorized"), strings.Contains(m, "401"), strings.Contains(m, "login"), strings.Contains(m, "authentication"):
 		return ErrLogin
 	case strings.Contains(m, "model"):

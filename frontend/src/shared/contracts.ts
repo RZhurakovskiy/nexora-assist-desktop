@@ -18,6 +18,7 @@ export type Question = {
 };
 export type DocumentRef = { id: string; name: string; path: string };
 export type Message = {
+  limitError?: string;
   documents?: DocumentRef[];
   questions?: Question[];
   requiresAnswer?: boolean;
@@ -44,6 +45,6 @@ export type Permission = {
   decision: "pending" | "allowOnce" | "deny";
 };
 export type ChatError = {
-  code: "invalid_input" | "disconnected" | "unavailable";
+  code: "invalid_input" | "disconnected" | "unavailable" | "limit";
   message: string;
 };

@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import { connectProfile, ready, signedOut, useSessions } from "./sessions";
 import { Profiles } from "./Profiles";
+import { QuotaNotice, useQuotaClock } from "./Quota";
 import { Network } from "./Network";
 import { SystemSettings } from "./SystemSettings";
 import { Welcome } from "./Welcome";
@@ -82,6 +83,7 @@ export function App({
   } = useChat();
   const thread = all.find((t) => t.id === active)!;
   const owner = thread.profileId;
+  const now = useQuotaClock();
   let lastUser = thread.messages.length - 1;
   while (lastUser >= 0 && thread.messages[lastUser].role !== "user") lastUser--;
   const threads = profiles.length
@@ -386,6 +388,7 @@ export function App({
   if (!thread.model)
     return (
       <SignIn
+        now={now}
         owner={owner}
         profiles={profiles}
         switchProfile={pickProfile}
@@ -422,6 +425,7 @@ export function App({
             </div>
             {!!profiles.length && (
               <Profiles
+                now={now}
                 profiles={profiles}
                 owner={owner}
                 disabled={pending || toolsBusy}
@@ -851,6 +855,7 @@ export function App({
                 )}
               </div>
               <footer className="content py-4">
+                <QuotaNotice key={owner} owner={owner} now={now} />
                 {accounts && (thread.mode === "project" || thread.approval) && (
                   <ProjectTools
                     openSite={(url) => {
