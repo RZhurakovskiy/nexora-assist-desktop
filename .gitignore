@@ -1,5 +1,6 @@
 /.tools/
 /build/bin/
+/build/windows-x64/
 /build/windows/*.syso
 /frontend/node_modules/
 /frontend/dist/*

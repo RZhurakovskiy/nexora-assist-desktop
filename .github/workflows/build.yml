@@ -103,7 +103,30 @@ jobs:
               exit 1
             fi
           done
+      - name: Сборка Portable и установщика
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows/package.ps1
+      - name: Проверка Portable и установщика
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows/check.ps1
+      - name: Windows Portable
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: build/windows-x64/Nexora-Portable-x64.exe
+          archive: false
+          if-no-files-found: error
+      - name: Windows Setup
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: build/windows-x64/Nexora-Setup-x64.exe
+          archive: false
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: runner.os == 'Linux'
         with:
           name: nexora-assist-desktop-${{ matrix.target }}
           path: build/bin/
