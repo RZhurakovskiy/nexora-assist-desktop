@@ -28,7 +28,7 @@ func Start(s *Startup) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	s.active = session.Active()
+	s.active = session.index.activeChat()
 	s.appearance = Appearance{
 		HideEmoji: session.index.data["hide_emoji"].(bool),
 		Theme:     session.index.data["appearance"].(string),

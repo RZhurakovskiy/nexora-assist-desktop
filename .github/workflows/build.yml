@@ -77,6 +77,9 @@ jobs:
       - run: go mod verify
       - run: go vet ${{ matrix.tags }} ./...
       - run: go test ${{ matrix.tags }} ./...
+      - name: Сборка приложения
+        run: wails build -clean -s ${{ matrix.tags }}
+      # Wails с флагом -clean удаляет build/bin вместе с движком.
       - name: Установка проверенной версии Codex
         run: go run ./scripts/engine
       - name: Проверка App Server с локальными ответами
@@ -84,8 +87,22 @@ jobs:
         env:
           NEXORA_ENGINE: ${{ github.workspace }}/build/bin/engine
         run: go test -count=1 -timeout 120s ./internal/codex
-      - name: Сборка приложения
-        run: wails build -clean -s ${{ matrix.tags }}
+      - name: Проверка комплекта перед публикацией
+        shell: bash
+        working-directory: build/bin
+        run: |
+          ext=""
+          resources=(engine/codex-resources/bwrap)
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            ext=".exe"
+            resources=(engine/codex-resources/codex-command-runner.exe engine/codex-resources/codex-windows-sandbox-setup.exe)
+          fi
+          for file in "nexora-assist-desktop$ext" "engine/bin/codex$ext" "engine/codex-path/rg$ext" engine/codex-package.json "${resources[@]}"; do
+            if [[ ! -f "$file" || ! -s "$file" ]]; then
+              echo "::error::Отсутствует или пуст файл $file"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: nexora-assist-desktop-${{ matrix.target }}

@@ -83,7 +83,9 @@ go test -tags webkit2_41 ./...
 wails build -clean -s -tags webkit2_41
 ```
 
-Флаг `-s` использует собранный интерфейс. После правок в React повторите `npm --prefix frontend run build` или уберите `-s`. Готовый файл находится в `build/bin/`. В Linux при распаковке артефакта GitHub Actions может потребоваться `chmod +x nexora-assist-desktop`.
+Флаг `-s` использует собранный интерфейс. После правок в React повторите `npm --prefix frontend run build` или уберите `-s`. После сборки с `-clean` выполните `go run ./scripts/engine` из корня проекта. Готовый комплект находится в `build/bin/`.
+
+Архив GitHub Actions распакуйте целиком. Оставьте папку `engine` рядом с приложением. В Linux после распаковки ZIP восстановите права запуска командой `chmod +x nexora-assist-desktop engine/bin/* engine/codex-path/rg engine/codex-resources/bwrap`.
 
 ## Структура
 

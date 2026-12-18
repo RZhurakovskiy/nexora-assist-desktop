@@ -35,6 +35,37 @@ func chatProfile(s *Session) (ChatProfile, error) {
 	return profileByID(s, s.Active())
 }
 
+// Старый клиент оставлял в индексе пустую запись для следующего входа.
+// Не меняем сам индекс и позиции записей, которые использует Save.
+func (i *Index) placeholder(n int) bool {
+	raw := i.data["profiles"].([]any)[n].(object)
+	if raw["owner"] != "" || raw["email"] != "" || i.Profiles[n].Name != "Новый аккаунт" {
+		return false
+	}
+	for _, mode := range raw["modes"].([]any) {
+		if mode.(object)["thread"] != "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (i *Index) activeChat() string {
+	first := ""
+	for n, item := range i.Profiles {
+		if i.placeholder(n) {
+			continue
+		}
+		if item.ID == i.Active {
+			return item.ID
+		}
+		if first == "" {
+			first = item.ID
+		}
+	}
+	return first
+}
+
 // Chats возвращает только профили из проверенного индекса.
 func Chats(start *Startup) ([]ChatProfile, error) {
 	<-start.ready
@@ -45,7 +76,10 @@ func Chats(start *Startup) ([]ChatProfile, error) {
 	s.chatMu.Lock()
 	defer s.chatMu.Unlock()
 	var list []ChatProfile
-	for _, item := range s.index.Profiles {
+	for n, item := range s.index.Profiles {
+		if s.index.placeholder(n) {
+			continue
+		}
 		p, err := profileByID(s, item.ID)
 		if err != nil {
 			return nil, err
