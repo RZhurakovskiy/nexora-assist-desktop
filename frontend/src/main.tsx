@@ -15,6 +15,7 @@ const levels: Record<string, string> = {
   persistent: "Длительный",
 };
 import { Bubble, useReadingPosition } from "./Transcript";
+import { IntegrationSettings, Integrations } from "./Integrations";
 import { DocumentButton } from "./DocumentViewer";
 import { ProjectTools } from "./ProjectTools";
 import { QuestionCard } from "./QuestionCard";
@@ -110,6 +111,7 @@ export function App({
 
   const [target, setTarget] = useState<{ url: string }>();
   const [browsing, browse] = useState(false);
+  const [integrations, setIntegrations] = useState(false);
   const [covered, cover] = useState(false);
   const [library, setLibrary] = useState<LibraryPanel>();
   function showLibrary(panel?: LibraryPanel) {
@@ -658,6 +660,15 @@ export function App({
                       <ChevronRight className="ml-auto" aria-hidden />
                     </button>
                   )}
+                  {!browsing && accounts?.Integrations && (
+                    <IntegrationSettings
+                      onClick={() => {
+                        setLibrary(undefined);
+                        setIntegrations(true);
+                        cover(true);
+                      }}
+                    />
+                  )}
                   <SystemSettings />
                   <h3 className="mt-4 mb-2 font-semibold">Тема</h3>
                   <div className="themes">
@@ -769,6 +780,14 @@ export function App({
             )}
             {!browsing && (
               <div className="ml-auto flex items-center gap-2">
+                <Integrations
+                  owner={owner}
+                  open={integrations}
+                  cover={(open) => {
+                    setIntegrations(open);
+                    cover(open);
+                  }}
+                />
                 {thread.mode === "chat" && accounts?.PickDocument && (
                   <DocumentButton key={owner} owner={owner} />
                 )}

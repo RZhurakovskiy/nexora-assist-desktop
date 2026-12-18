@@ -360,7 +360,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 			}
 		case r := <-box.requests:
 			allow := b != nil && b.approve(ctx, c.done, r, id, turn, emit)
-			if err := c.send(context.Background(), decision(r.ID, allow)); err != nil {
+			if err := c.send(context.Background(), approvalResult(r, allow)); err != nil {
 				return err
 			}
 		case e := <-box.events:

@@ -1,0 +1,166 @@
+﻿.modal.integrations {
+  width: min(720px, 94vw);
+  max-height: 90dvh;
+  overflow-wrap: anywhere;
+  z-index: 10;
+}
+.mc-line,
+.mc-search,
+.mc-action,
+.mc-form .mc-consent,
+.mc-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mc-line {
+  flex-wrap: wrap;
+}
+.integrations svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.integrations .caption {
+  margin: 4px 0 16px;
+}
+.integrations p[role],
+.mc-details p {
+  margin-block: 12px;
+}
+.integrations [role="alert"],
+.integrations [data-state="error"] {
+  color: var(--danger, #d95060);
+}
+.mc-bar {
+  margin: 20px 0 14px;
+}
+.mc-search,
+.mc-form :is(input:not([type="checkbox"]), textarea, select) {
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 10px 12px;
+  width: 100%;
+  color: var(--text);
+  min-width: 0;
+}
+.mc-search {
+  flex: 1 1 190px;
+  color: var(--muted);
+}
+.mc-search input {
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+}
+.mc-form label {
+  display: grid;
+  gap: 5px;
+  font-weight: 500;
+}
+.mc-form {
+  display: grid;
+  gap: 14px;
+}
+.mc-form .caption {
+  margin: 0;
+}
+.mc-form input,
+.mc-form textarea,
+.mc-form select {
+  font-weight: 400;
+}
+.mc-form input[type="checkbox"] {
+  flex: none;
+  accent-color: var(--accent);
+}
+.integrations .mc-action,
+.mc-details button,
+.mc-tabs button {
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 550;
+  justify-content: center;
+}
+.mc-details button {
+  background: var(--side);
+}
+.integrations .mc-action {
+  background: var(--accent);
+  color: var(--surface);
+}
+.integrations .mc-action:enabled:hover {
+  background: color-mix(in srgb, var(--accent) 86%, var(--text));
+}
+.mc-tabs {
+  gap: 4px;
+}
+.mc-tabs button {
+  color: var(--muted);
+  padding: 7px 12px;
+}
+.mc-tabs button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.mc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+.mc-grid .mc-card {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 18px 14px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--side) 60%, transparent);
+}
+.mc-grid .mc-card:enabled:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.mc-card span {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  color: white;
+}
+.mc-card span svg {
+  width: 22px;
+  height: 22px;
+}
+.mc-card small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+  font-size: var(--size-small);
+}
+.mc-card > svg {
+  color: var(--muted);
+}
+.integrations [data-state="ready"] {
+  color: var(--accent);
+}
+.mc-details details {
+  margin-top: 20px;
+}
+.mc-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.mc-details code {
+  display: inline-block;
+  background: var(--side);
+  padding: 5px 9px;
+  border-radius: 8px;
+  margin: 6px 6px 0 0;
+  max-width: 100%;
+}

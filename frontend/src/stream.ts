@@ -165,6 +165,7 @@ declare global {
       codex?: {
         Bridge?: Live;
         Accounts?: {
+          Integrations?: import("./Integrations").IntegrationAPI;
           PickDocument(owner: string): Promise<DocumentRef | null>;
           ReadDocument(owner: string, id: string): Promise<string>;
           OpenDocumentWith(owner: string, id: string): Promise<void>;

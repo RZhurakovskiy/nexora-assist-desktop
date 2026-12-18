@@ -52,6 +52,7 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
+	logins         map[string]chan bool
 	home           string
 	onLimits       func(Limits)
 	routes         map[string]*turnInbox
@@ -112,6 +113,21 @@ func (c *Client) deliver(msg envelope, raw []byte) bool {
 	var box *turnInbox
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if msg.Method == "mcpServer/oauthLogin/completed" && len(msg.ID) == 0 {
+		var login struct {
+			LoginID string
+			Success bool
+		}
+		if json.Unmarshal(msg.Params, &login) == nil {
+			if ch := c.logins[login.LoginID]; ch != nil {
+				select {
+				case ch <- login.Success:
+				default:
+				}
+			}
+		}
+		return true
+	}
 	if c.routes != nil {
 		if msg.Method == "account/updated" && len(msg.ID) == 0 {
 			for _, target := range c.routes {
@@ -148,7 +164,7 @@ func (c *Client) deliver(msg envelope, raw []byte) bool {
 		default:
 			return false
 		}
-	case msg.Method == commandApproval || msg.Method == fileApproval:
+	case msg.Method == mcpApproval || msg.Method == commandApproval || msg.Method == fileApproval:
 		if box != nil {
 			select {
 			case box.requests <- msg:
@@ -157,7 +173,7 @@ func (c *Client) deliver(msg envelope, raw []byte) bool {
 			}
 		}
 		select {
-		case c.outgoing <- decision(msg.ID, false):
+		case c.outgoing <- approvalResult(msg, false):
 			return true
 		default:
 			return false

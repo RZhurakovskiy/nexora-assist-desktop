@@ -9,6 +9,19 @@ import (
 	"time"
 )
 
+const mcpApproval = "mcpServer/elicitation/request"
+
+func approvalResult(r envelope, allow bool) params {
+	if r.Method != mcpApproval {
+		return decision(r.ID, allow)
+	}
+	action := "decline"
+	if allow {
+		action = "accept"
+	}
+	return params{"id": r.ID, "result": params{"action": action, "content": params{}}}
+}
+
 const commandApproval = "item/commandExecution/requestApproval"
 const fileApproval = "item/fileChange/requestApproval"
 
@@ -43,12 +56,29 @@ func (a *Accounts) Decide(owner, task, token string, allow bool) error {
 	return nil
 }
 func (b *activeTurn) approve(ctx context.Context, done <-chan struct{}, r envelope, id, turn string, emit func(Update)) bool {
-	var p struct{ ThreadID, TurnID, Command, Cwd, Reason, GrantRoot string }
+	var p struct {
+		ThreadID, TurnID, Command, Cwd, Reason, GrantRoot, ServerName, Message, Mode string
+		Meta                                                                         struct {
+			Kind string          `json:"codex_approval_kind"`
+			Tool string          `json:"tool_name"`
+			Args json.RawMessage `json:"tool_params"`
+		} `json:"_meta"`
+		RequestedSchema struct{ Required []string }
+	}
 	if id == "" || turn == "" || b.dir == "" || json.Unmarshal(r.Params, &p) != nil || p.ThreadID != id || p.TurnID != turn || ctx.Err() != nil {
 		return false
 	}
 	var label string
 	switch r.Method {
+	case mcpApproval:
+		if p.ServerName == "" || p.Message == "" || p.Mode != "form" || len(p.RequestedSchema.Required) > 0 {
+			return false
+		}
+		label = "MCP · " + p.ServerName + "\n" + p.Message
+		if p.Meta.Kind == "mcp_tool_call" && p.Meta.Tool != "" {
+			label = "MCP · " + p.ServerName + " · " + p.Meta.Tool
+			p.Reason = string(p.Meta.Args)
+		}
 	case commandApproval:
 		if strings.TrimSpace(p.Command) == "" || p.Cwd == "" {
 			return false
