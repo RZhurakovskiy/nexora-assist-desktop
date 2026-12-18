@@ -31,7 +31,8 @@ const Body = memo(function Body({
       {hide ? withoutEmoji(text) : text}
     </p>
   );
-  if (!/[#*~_\[<>|\n\x60]/.test(text)) return plain;
+  if (!/[#*~_\[<>|\n\x60]/.test(text) && !/screenshots[\\/]/i.test(text))
+    return plain;
   return (
     <Suspense fallback={plain}>
       <RichText profile={profile} text={text} streaming={streaming} />

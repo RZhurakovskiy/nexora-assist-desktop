@@ -6,10 +6,14 @@ export function ImagePreview({
   url,
   label,
   filename,
+  caption,
+  onError,
 }: {
   url: string;
   label: string;
   filename?: string;
+  caption?: boolean;
+  onError?: () => void;
 }) {
   const [zoom, setZoom] = useState(false);
   return (
@@ -18,7 +22,13 @@ export function ImagePreview({
         className="image-preview"
         aria-label={"Открыть · " + label}
       >
-        <img loading="lazy" src={url} alt={label} />
+        <img loading="lazy" src={url} alt={label} onError={onError} />
+        {caption && (
+          <span className="image-caption">
+            <span className="truncate">{label}</span>
+            <ZoomIn aria-hidden />
+          </span>
+        )}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="image-veil" />

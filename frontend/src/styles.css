@@ -604,6 +604,51 @@ textarea {
   max-height: 320px;
   object-fit: contain;
 }
+.reply-screenshot {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0;
+}
+.reply-screenshot .image-preview {
+  border-radius: var(--radius-window);
+  text-align: left;
+}
+.reply-screenshot .image-preview img {
+  width: auto;
+  max-width: 100%;
+  max-height: min(440px, 52vh);
+  margin-inline: auto;
+}
+.image-caption,
+.image-loading,
+.image-retry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 13px;
+  font-size: var(--size-small);
+  color: var(--muted);
+}
+.image-caption {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+.image-caption svg,
+.image-retry svg {
+  color: var(--accent);
+}
+.image-loading,
+.image-retry {
+  text-align: left;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.image-retry strong {
+  display: block;
+  color: var(--text);
+}
 .attachment .image-preview {
   width: 78px;
   height: 56px;

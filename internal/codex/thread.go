@@ -76,7 +76,7 @@ func (c *Client) thread(ctx context.Context, dir, id, model string, project bool
 }
 func threadParams(dir, id, model string, project bool) (string, params) {
 	method := "thread/start"
-	p := params{"sandbox": "workspace-write", "approvalPolicy": "on-request", "cwd": sandboxPath(dir)}
+	p := params{"sandbox": "workspace-write", "approvalPolicy": "on-request", "cwd": sandboxPath(dir), "developerInstructions": screenshotInstructions}
 	if id != "" {
 		method = "thread/resume"
 		p["threadId"] = id

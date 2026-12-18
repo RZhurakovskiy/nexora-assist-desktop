@@ -30,6 +30,10 @@ func offlineWithTool(t *testing.T, gate <-chan struct{}, tool func(*http.Request
 }
 func offlineSequence(t *testing.T, gate <-chan struct{}, tools ...func(*http.Request) params) *fixture {
 	t.Helper()
+	return offlineReply(t, gate, nil, tools...)
+}
+func offlineReply(t *testing.T, gate <-chan struct{}, reply func(*http.Request) string, tools ...func(*http.Request) params) *fixture {
+	t.Helper()
 	f := &fixture{Config: config(t)}
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -85,8 +89,12 @@ func offlineSequence(t *testing.T, gate <-chan struct{}, tools ...func(*http.Req
 				return
 			}
 		}
-		event(params{"type": "response.output_text.delta", "delta": "answer"})
-		item["content"] = []params{{"type": "output_text", "text": "local answer"}}
+		tail := "answer"
+		if reply != nil {
+			tail = reply(r)
+		}
+		event(params{"type": "response.output_text.delta", "delta": tail})
+		item["content"] = []params{{"type": "output_text", "text": "local " + tail}}
 		event(params{"type": "response.output_item.done", "item": item})
 		event(params{"type": "response.completed", "response": params{"id": "resp", "status": "completed"}})
 	}))
