@@ -50,7 +50,7 @@
       await wait(() => reports.has(new URL(url).pathname), "page report");
     }
   };
-  const modal = async () => {
+  const checkSettings = async () => {
     emit(
       "screen " +
         window.screenX +
@@ -68,9 +68,10 @@
       .find((el) => el.textContent.includes("Настройки"))
       .click();
     await wait(
-      async () => q("[role=dialog]") && !(await command("status")).visible,
-      "overlay",
+      async () => q(".settings-page") && !(await command("status")).visible,
+      "settings",
     );
+    button("Оформление").click();
     const options = Array.from(document.querySelectorAll(".theme-option"));
     const initial = options.find(
       (option) => option.getAttribute("aria-pressed") === "true",
@@ -97,22 +98,19 @@
       initial.click();
       if (saved === null) localStorage.removeItem("theme");
     }
-    const target = button("Закрыть");
+    const target = q(".settings-back");
     const box = target.getBoundingClientRect();
     document
       .elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
       .closest("button")
       .click();
-    if (compact) {
-      await wait(() => !q("[role=dialog]"), "dialog closed");
-      button("Скрыть панель").click();
-    }
+    await wait(() => !q(".settings-page"), "settings closed");
     await wait(
       async () =>
         !q("[role=dialog]") &&
         (await command("status")).visible &&
         (document.activeElement === field() ||
-          document.activeElement.matches('aside [aria-haspopup="dialog"]')),
+          document.activeElement.matches("aside button")),
       "focus",
     );
   };
@@ -133,8 +131,8 @@
     });
     await wait(() => q("main .new"), "retry");
     q("main .new").click();
-    await wait(() => q("textarea"), "composer");
-    const composer = q("textarea");
+    await wait(() => q(".composer textarea"), "composer");
+    const composer = q(".composer textarea");
     const appearance = await window.go.profiles.Startup.Appearance();
     const preference = localStorage.getItem("theme") ?? appearance.theme;
     if (
@@ -143,20 +141,19 @@
         document.documentElement.dataset.palette !== preference)
     )
       throw Error("profile appearance");
-    Object.getOwnPropertyDescriptor(
-      HTMLTextAreaElement.prototype,
-      "value",
-    ).set.call(composer, "draft check");
-    composer.dispatchEvent(new Event("input", { bubbles: true }));
-    await pause(100);
-    if (composer.value !== "draft check") throw Error("lost draft");
+    composer.focus();
+    document.execCommand("insertText", false, "draft check");
+    await wait(
+      () => composer.value === "draft check" && !q(".send").disabled,
+      "draft input",
+    );
     q(".browser-launch").click();
     await pause(300);
     await open("BASE/one");
-    await modal();
+    await checkSettings();
     emit("move");
     await pause(800);
-    await modal();
+    await checkSettings();
     await open("BASE/two");
     button("Назад").click();
     await wait(
@@ -191,7 +188,7 @@
     await command("close", "Demo");
     button("Закрыть браузер").click();
     await wait(() => q(".browser-launch"), "close");
-    if (q("textarea").value !== "draft check") throw Error("draft");
+    await wait(() => q(".composer textarea")?.value === "draft check", "draft");
     emit("done");
   } catch (e) {
     emit(String(e));

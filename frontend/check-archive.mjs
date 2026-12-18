@@ -155,7 +155,8 @@ try {
     await tab("Чат").press("Home");
     assert.equal(await entries.count(), 5);
     await click("К настройкам");
-    await click("Закрыть");
+    await click("Назад");
+    if (width < 960) await click("Боковая панель");
     await click("История бесед");
     const profiles = p.getByLabel("Профиль истории");
     await profiles.click();

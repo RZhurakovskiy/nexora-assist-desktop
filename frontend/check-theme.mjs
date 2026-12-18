@@ -31,27 +31,30 @@ try {
   await page.goto(app.resolvedUrls.local[0]);
   await palette("light");
   await click("Настройки");
+  await click("Оформление");
   await page.emulateMedia({ colorScheme: "dark" });
   await palette("dark");
   assert.equal(
     await page
-      .locator(".modal")
+      .locator(".settings-page")
       .evaluate((el) => getComputedStyle(el).backgroundColor),
-    "rgb(39, 39, 39)",
+    "rgb(25, 25, 25)",
   );
   await click("Светлая");
   await palette("light");
   await page.reload();
   await palette("light");
   await click("Настройки");
+  await click("Оформление");
   await click("Тёмная");
   await page.emulateMedia({ colorScheme: "light" });
   await palette("dark");
-  await click("Закрыть");
+  await click("Назад");
   await click("Настройки");
+  await click("Оформление");
   await click("Системная");
   await palette("light");
-  await click("Закрыть");
+  await click("Назад");
   await click("Открыть сайт");
   await page.emulateMedia({ colorScheme: "dark" });
   await palette("dark");

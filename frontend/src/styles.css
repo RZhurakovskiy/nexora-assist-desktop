@@ -1912,3 +1912,208 @@ footer.content {
   background: white;
   transform: translateX(16px);
 }
+
+.shell[hidden],
+.settings-section[hidden] {
+  display: none;
+}
+.settings-page {
+  display: grid;
+  grid-template-columns: clamp(210px, 22vw, 272px) minmax(0, 1fr);
+  height: calc(100dvh - var(--bar-height));
+  background: var(--bg);
+}
+.settings-page nav {
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  padding: 18px 14px;
+  overflow: auto;
+}
+.settings-page nav h1 {
+  font-size: var(--size-brand);
+  font-weight: 600;
+  margin: 24px 12px 14px;
+}
+.settings-page nav .row {
+  border: 0;
+  background: transparent;
+  padding: 10px 12px;
+  margin: 0 0 3px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.settings-page nav .row svg {
+  color: var(--muted);
+}
+.settings-page nav .row:hover:enabled {
+  background: var(--hover);
+}
+.settings-page nav .row[aria-current] {
+  background: var(--active);
+  font-weight: 600;
+}
+.settings-page nav .row[aria-current] svg {
+  color: var(--accent);
+}
+.settings-page nav hr {
+  border-color: var(--line);
+  margin: 16px 10px;
+}
+.settings-page main {
+  min-height: 0;
+  min-width: 0;
+}
+.settings-section {
+  height: 100%;
+  overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.settings-body {
+  max-width: 880px;
+  margin: auto;
+  padding: clamp(24px, 5vh, 58px) clamp(20px, 4vw, 56px) 48px;
+}
+.settings-body h2 {
+  font-size: calc(1.25 * var(--size-title));
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin-bottom: 26px;
+}
+.settings-body h3 {
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+.settings-body .language-settings {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 16px;
+}
+.settings-body .language-settings h3 {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.settings-body .language-settings h3 svg {
+  display: none;
+}
+.settings-body .language-settings > span {
+  margin: 0;
+}
+.settings-body .language-settings small {
+  grid-column: 1/-1;
+  margin-top: -10px;
+}
+.settings-body .language-picker {
+  justify-self: end;
+}
+.settings-body .language-picker button {
+  padding: 6px 15px;
+}
+.settings-body .system-settings,
+.settings-body .extra {
+  margin-top: 24px;
+  padding-top: 24px;
+}
+.settings-body .emoji-switch {
+  background: transparent;
+  padding: 0;
+  gap: 24px;
+}
+.settings-body .emoji-switch small {
+  margin-top: 5px;
+  max-width: 58ch;
+}
+.settings-body .emoji-switch input:not(:checked) {
+  background: color-mix(in srgb, var(--muted) 55%, var(--side));
+}
+.settings-body .emoji-switch input:before {
+  background: white;
+}
+.settings-body .system-settings h3 {
+  border-top: 1px solid var(--line);
+  margin: 14px 0 4px;
+  padding-top: 24px;
+}
+.settings-body .shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--size-control);
+}
+.settings-body kbd {
+  font-size: var(--size-small);
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--side);
+  color: var(--text);
+}
+.settings-body .personal,
+.settings-body h2 + .system-settings {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.settings-body .personal input {
+  margin-top: 8px;
+}
+.settings-body .display-options {
+  gap: 20px;
+  margin-top: 16px;
+}
+.settings-body .themes {
+  gap: 12px;
+}
+.settings-body .swatch {
+  height: clamp(78px, 10vw, 112px);
+}
+.settings-body .memory {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+  margin-top: 24px;
+}
+@media (max-width: 970px) {
+  .settings-body .language-settings {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .settings-body .language-picker {
+    justify-self: stretch;
+  }
+  .settings-body .language-settings small {
+    margin: 0;
+  }
+}
+@media (max-width: 710px) {
+  .settings-page {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .settings-page nav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .settings-page nav .row {
+    white-space: nowrap;
+    margin: 0;
+    width: auto;
+  }
+  .settings-page nav h1,
+  .settings-page nav hr {
+    display: none;
+  }
+  .settings-body .themes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .settings-body .display-options {
+    grid-template-columns: 1fr;
+  }
+  .settings-body .language-picker button {
+    padding-inline: 6px;
+  }
+}

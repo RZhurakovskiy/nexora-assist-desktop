@@ -1,6 +1,6 @@
-import { LanguageSettings } from "./LanguageSettings";
+import { SettingsPage } from "./SettingsPage";
 import { tr, useLanguage, locale } from "./i18n";
-import { About, ProfileName, profileName } from "./Appearance";
+import { ProfileName, profileName } from "./Appearance";
 import { ExportChat } from "./ExportChat";
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
@@ -35,11 +35,10 @@ const levels: Record<string, string> = {
   },
 };
 import { Bubble, useReadingPosition } from "./Transcript";
-import { IntegrationSettings, Integrations } from "./Integrations";
+import { Integrations } from "./Integrations";
 import { DocumentButton } from "./DocumentViewer";
 import { ProjectTools } from "./ProjectTools";
 import { QuestionCard } from "./QuestionCard";
-import { Notes } from "./Notes";
 import { ThreadActions } from "./ThreadActions";
 import { History, type LibraryPanel } from "./History";
 import { SignIn } from "./SignIn";
@@ -50,8 +49,6 @@ const Review = lazy(() => import("./review/Review"));
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   GitCompareArrows,
-  Archive,
-  ChevronRight,
   ImagePlus,
   WandSparkles,
   ArrowUp,
@@ -60,23 +57,18 @@ import {
   LoaderCircle,
   LogOut,
   Globe,
-  Laptop,
   MessageSquare,
-  Moon,
   PanelLeft,
   Pencil,
   Settings2,
   Square,
   SquarePen,
   UserPlus,
-  Sun,
   X,
 } from "lucide-react";
 import { connectProfile, ready, signedOut, useSessions } from "./sessions";
 import { Profiles } from "./Profiles";
 import { QuotaNotice, useQuotaClock } from "./Quota";
-import { Network } from "./Network";
-import { SystemSettings } from "./SystemSettings";
 import { Welcome } from "./Welcome";
 import { addFollowUp, send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
@@ -136,6 +128,16 @@ export function App({
   const [integrations, setIntegrations] = useState(false);
   const [covered, cover] = useState(false);
   const [library, setLibrary] = useState<LibraryPanel>();
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const settings = library === "settings" || library === "settingsArchive";
+  function closeSettings() {
+    showLibrary();
+    if (compact) collapse(true);
+    if (!browsing)
+      requestAnimationFrame(() =>
+        (settingsButton.current ?? input.current)?.focus(),
+      );
+  }
   function showLibrary(panel?: LibraryPanel) {
     setLibrary(panel);
     cover(!!panel);
@@ -149,9 +151,22 @@ export function App({
     const query = matchMedia("(width < 960px)");
     function resize() {
       setCompact(query.matches);
-      collapse(query.matches);
+      if (!settings) collapse(query.matches);
     }
     function key(e: KeyboardEvent) {
+      if (settings) {
+        if (
+          e.key === "Escape" &&
+          !e.defaultPrevented &&
+          !e.repeat &&
+          !e.isComposing &&
+          !document.querySelector('[role="dialog"], [role="listbox"]')
+        ) {
+          e.preventDefault();
+          closeSettings();
+        }
+        return;
+      }
       if (
         covered ||
         e.defaultPrevented ||
@@ -185,7 +200,16 @@ export function App({
       query.removeEventListener("change", resize);
       window.removeEventListener("keydown", key);
     };
-  }, [covered, thread.model, pending, toolsBusy, createThread]);
+  }, [
+    settings,
+    compact,
+    browsing,
+    covered,
+    thread.model,
+    pending,
+    toolsBusy,
+    createThread,
+  ]);
   const codex = forProfile(owner);
 
   const [refreshing, setRefreshing] = useState(false);
@@ -433,7 +457,29 @@ export function App({
     );
   return (
     <>
-      <div className="shell flex h-dvh">
+      {settings && (
+        <SettingsPage
+          theme={theme}
+          choose={choose}
+          close={closeSettings}
+          owner={owner}
+          name={currentName}
+          rename={rename}
+          memory={!!accounts}
+          archive={
+            codex?.BrowseHistory
+              ? () => showLibrary("settingsArchive")
+              : undefined
+          }
+          pending={pending}
+          integrations={
+            !browsing && accounts?.Integrations
+              ? () => setIntegrations(true)
+              : undefined
+          }
+        />
+      )}
+      <div className="shell flex h-dvh" hidden={settings}>
         {drawer && (
           <button
             className="scrim fixed inset-0"
@@ -665,109 +711,14 @@ export function App({
                 if (compact) collapse(true);
               }}
             />
-            <Dialog.Root
-              open={library === "settings"}
-              onOpenChange={(open) =>
-                showLibrary(open ? "settings" : undefined)
-              }
+            <button
+              className="row"
+              ref={settingsButton}
+              onClick={() => showLibrary("settings")}
             >
-              <Dialog.Trigger className="row">
-                <Settings2 />
-                {tr("Настройки")}
-              </Dialog.Trigger>
-              <Dialog.Portal>
-                <Dialog.Overlay className="scrim fixed inset-0" />
-                <Dialog.Content className="modal">
-                  <Dialog.Title className="text-xl font-semibold">
-                    {tr("Настройки")}
-                  </Dialog.Title>
-                  <Dialog.Description className="caption mt-1 mb-5">
-                    {tr("Беседы, оформление и уведомления")}
-                  </Dialog.Description>
-                  {codex?.BrowseHistory && (
-                    <button
-                      className="row archive-settings"
-                      disabled={pending}
-                      onClick={() => showLibrary("settingsArchive")}
-                    >
-                      <Archive aria-hidden />
-                      {tr("Архив бесед")}
-                      <ChevronRight className="ml-auto" aria-hidden />
-                    </button>
-                  )}
-                  {!browsing && accounts?.Integrations && (
-                    <IntegrationSettings
-                      onClick={() => {
-                        setLibrary(undefined);
-                        setIntegrations(true);
-                        cover(true);
-                      }}
-                    />
-                  )}
-                  <LanguageSettings />
-                  <SystemSettings />
-                  <h3 className="mt-4 mb-2 font-semibold">{tr("Тема")}</h3>
-                  <div className="themes">
-                    {(
-                      [
-                        ["system", tr("Системная"), Laptop],
-                        ["light", tr("Светлая"), Sun],
-                        ["dark", tr("Тёмная"), Moon],
-                        ["graphite", "Graphite", Moon],
-                        ["midnight", "Midnight", Moon],
-                        ["oled", "OLED", Moon],
-                      ] as const
-                    ).map(([value, label, Icon]) => (
-                      <button
-                        key={value}
-                        className="theme-option"
-                        aria-pressed={theme === value}
-                        onClick={() => choose(value)}
-                      >
-                        <span className="swatch" aria-hidden="true">
-                          {(value === "system"
-                            ? ["light", "dark"]
-                            : [value]
-                          ).map((palette) => (
-                            <span
-                              key={palette}
-                              data-palette={palette}
-                              className="mini-chat"
-                            >
-                              <i />
-                              <i />
-                              <i />
-                            </span>
-                          ))}
-                          {theme === value && <Check />}
-                        </span>
-                        <span className="theme-name">
-                          <Icon />
-                          {label}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-
-                  <ProfileName
-                    key={owner}
-                    id={owner}
-                    name={currentName}
-                    rename={rename}
-                  />
-
-                  <Network />
-                  {remote && accounts && <Notes />}
-                  <About />
-                  <Dialog.Close
-                    className="icon absolute top-4 right-4"
-                    aria-label={tr("Закрыть")}
-                  >
-                    <X />
-                  </Dialog.Close>
-                </Dialog.Content>
-              </Dialog.Portal>
-            </Dialog.Root>
+              <Settings2 />
+              {tr("Настройки")}
+            </button>
           </aside>
         )}
         <main inert={drawer} className="flex min-w-0 flex-1 flex-col">
@@ -821,7 +772,7 @@ export function App({
                   open={integrations}
                   cover={(open) => {
                     setIntegrations(open);
-                    cover(open);
+                    cover(open || settings);
                   }}
                 />
                 {thread.mode === "chat" && accounts?.PickDocument && (
