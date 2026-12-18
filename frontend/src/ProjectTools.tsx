@@ -9,6 +9,8 @@ import {
   FolderOpen,
   PackagePlus,
   Play,
+  ShieldCheck,
+  ShieldAlert,
   Puzzle,
   X,
 } from "lucide-react";
@@ -28,11 +30,13 @@ function projectLocation(path: string, profileId: string, compact = false) {
 }
 
 export function ProjectTools({
+  profileName,
   openSite,
   thread,
   disabled,
   lock,
 }: {
+  profileName: string;
   openSite: (url: string) => void;
   thread: Thread;
   disabled: boolean;
@@ -46,7 +50,22 @@ export function ProjectTools({
   );
   const [error, warn] = useState("");
   const [loading, set] = useState(false);
-  const { update, createThread } = useChat();
+  const { update, createThread, access, setAccess } = useChat();
+  async function changeAccess(enabled: boolean) {
+    if (disabled || loading) return;
+    lock(true);
+    set(true);
+    warn("");
+    try {
+      await accounts.SetFullAccess(profileId, enabled);
+      setAccess(profileId, enabled);
+    } catch {
+      warn("Не удалось сохранить режим доступа. Выбор остался прежним.");
+    } finally {
+      lock(false);
+      set(false);
+    }
+  }
   async function run(action: string) {
     if (disabled || loading || !accounts.Project) return;
     lock(true);
@@ -198,39 +217,43 @@ export function ProjectTools({
           aria-label="Инструменты проекта"
           disabled={disabled || loading}
         >
-          {thread.fullAccess ? (
+          {access[profileId] ? (
             <button
               className="access"
               aria-pressed="true"
-              title="Вернуть подтверждения"
-              onClick={() => update(id, (t) => ({ ...t, fullAccess: false }))}
+              title="Вернуть подтверждения для этого профиля"
+              onClick={() => void changeAccess(false)}
             >
+              <ShieldAlert aria-hidden />
               Полный доступ
             </button>
           ) : (
             <Dialog.Root>
               <Dialog.Trigger className="access" title="Настроить доступ Codex">
-                С подтверждением
+                <ShieldCheck aria-hidden />С подтверждением
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Overlay className="scrim fixed inset-0" />
-                <Dialog.Content className="modal">
-                  <Dialog.Title className="text-xl font-semibold">
+                <Dialog.Content className="modal access-confirm">
+                  <Dialog.Title className="flex items-center gap-3 text-xl font-semibold">
+                    <ShieldAlert aria-hidden />
                     Дать полный доступ к ПК?
                   </Dialog.Title>
                   <Dialog.Description className="my-4">
-                    В этой беседе Codex сможет выполнять команды, менять и
-                    удалять файлы вне проекта и обращаться к сети без
-                    подтверждения. Режим отключится при перезапуске приложения.
-                    Вы можете вернуть подтверждения между запросами.
+                    В профиле <strong>«{profileName}»</strong> Codex сможет без
+                    подтверждения выполнять команды, обращаться к сети, менять и
+                    удалять файлы даже за пределами проекта.
+                    <span>
+                      Выбор действует во всех проектах этого профиля и
+                      сохранится после перезапуска. Нажмите «Полный доступ»,
+                      чтобы вернуть подтверждения.
+                    </span>
                   </Dialog.Description>
                   <div className="options">
                     <Dialog.Close>Отмена</Dialog.Close>
                     <Dialog.Close
                       disabled={disabled || loading}
-                      onClick={() =>
-                        update(id, (t) => ({ ...t, fullAccess: true }))
-                      }
+                      onClick={() => void changeAccess(true)}
                     >
                       Дать полный доступ
                     </Dialog.Close>

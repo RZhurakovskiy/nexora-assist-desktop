@@ -79,6 +79,23 @@ func TestReconnect(t *testing.T) {
 	}
 }
 
+func TestAccountDisplayName(t *testing.T) {
+	for raw, name := range map[string]string{
+		`{"type":"chatgpt","displayName":" Анна  Р. ","workspaceName":"Группа"}`: "Анна Р.",
+		`{"type":"chatgpt","workspaceName":"Мой отдел"}`:                         "Мой отдел",
+		`{"type":"chatgpt","workspaceName":"Personal"}`:                          "",
+	} {
+		a := Account{UserID: "one"}
+		if err := json.Unmarshal([]byte(raw), &a.Account); err != nil {
+			t.Fatal(err)
+		}
+		got, err := a.verify(Identity{Owner: "one"})
+		if err != nil || got.Name != name {
+			t.Fatal(got, err)
+		}
+	}
+}
+
 func TestCatalog(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

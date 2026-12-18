@@ -81,9 +81,16 @@ const assert = require("node:assert/strict");
             CancelAddProfile: async () =>
               window.failAddProfile("context canceled"),
             List: async () => [
-              { id: "p", name: "Работа" },
+              {
+                id: "p",
+                name: localStorage.getItem("test-name-p") || "Работа",
+              },
               { id: "q", name: "Личный" },
             ],
+            RenameProfile: async (id, name) =>
+              localStorage.setItem("test-name-" + id, name),
+            SetFullAccess: async (id, enabled) =>
+              localStorage.setItem("test-access-" + id, String(enabled)),
             Project: async () => ({
               folder: "profile/projects",
               defaultFolder: true,
@@ -101,6 +108,8 @@ const assert = require("node:assert/strict");
               }
               return {
                 profileId: id,
+                fullAccess:
+                  localStorage.getItem("test-access-" + id) === "true",
                 model: "test",
                 project: true,
                 folder: "profile/projects",

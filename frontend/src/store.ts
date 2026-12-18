@@ -11,7 +11,6 @@ export type Thread = Conversation & {
   waiting?: string;
   lastDiff?: string;
   detected?: ProjectSelection;
-  fullAccess?: boolean;
   folder?: string;
   defaultFolder?: boolean;
   skills?: string[];
@@ -42,6 +41,8 @@ const empty = (id: number): Thread => ({
 });
 
 type State = {
+  access: Record<string, boolean>;
+  setAccess: (owner: string, enabled: boolean) => void;
   threads: Thread[];
   last: Record<string, number>;
   switchProfile: (profile: string) => void;
@@ -56,6 +57,9 @@ type State = {
 };
 
 export const useChat = create<State>((set, get) => ({
+  access: {},
+  setAccess: (owner, enabled) =>
+    set(({ access }) => ({ access: { ...access, [owner]: enabled } })),
   threads: [empty(1)],
   active: 1,
   last: {},
@@ -373,7 +377,9 @@ export async function send(
         taskId: task.id,
         text,
         skill: keepDraft ? undefined : t.skill,
-        fullAccess: t.mode === "project" && !!t.fullAccess,
+        fullAccess:
+          t.mode === "project" &&
+          useChat.getState().access[t.profileId] === true,
         project: t.mode === "project",
         model: t.model,
         effort: t.effort,

@@ -57,7 +57,7 @@ func TestAddProfile(t *testing.T) {
 				a.CancelAddProfile()
 				return Identity{}, context.Canceled
 			}
-			return Identity{owner, owner + "@example.org"}, nil
+			return Identity{Owner: owner, Email: owner + "@example.org", Name: "Алексей"}, nil
 		}
 		return a.addProfile(2, b, stop)
 	}
@@ -74,6 +74,21 @@ func TestAddProfile(t *testing.T) {
 	if err != nil || a.sessions[first.ID] != original || a.sessions[second.ProfileID] == nil {
 		t.Fatal("подключение второго профиля", err)
 	}
+	if second.ProfileName != "Алексей" || second.FullAccess {
+		t.Fatal("неверные настройки нового профиля")
+	}
+	if err := a.SetFullAccess(second.ProfileID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RenameProfile(second.ProfileID, "  Мой профиль  "); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.RenameProfile(second.ProfileID, "  "); err != ErrRequest {
+		t.Fatal(err)
+	}
+	if err := a.SetFullAccess("unknown", true); err != ErrOwner {
+		t.Fatal(err)
+	}
 	first.Last = "thread-first"
 	if err := first.Save(); err != nil {
 		t.Fatal(err)
@@ -83,7 +98,7 @@ func TestAddProfile(t *testing.T) {
 	reopened, closeSession := open()
 	defer closeSession()
 	list, err := profiles.Chats(reopened)
-	if err != nil || len(list) != 2 || list[0].Last != first.Last || list[1].ID != second.ProfileID || list[1].Last != "" || list[1].Name != "second@example.org" {
+	if err != nil || len(list) != 2 || list[0].Last != first.Last || list[1].ID != second.ProfileID || list[1].Last != "" || list[1].Name != "Мой профиль" || list[0].FullAccess || !list[1].FullAccess {
 		t.Fatal("восстановление двух профилей", err)
 	}
 }

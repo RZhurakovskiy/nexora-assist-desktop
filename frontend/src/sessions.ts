@@ -13,6 +13,7 @@ type Phase =
 export type Snapshot = RateWindow & { received: number; stale?: boolean };
 export type Quota = Partial<Record<"primary" | "secondary", Snapshot>>;
 type Session = {
+  profileName?: string;
   phase: Phase;
   quota?: Quota;
   limitsRequest?: symbol;
@@ -59,15 +60,18 @@ function receive(id: string, data?: Limits, partial = false) {
 }
 export function ready(session: Connection) {
   const id = session.profileId;
+  useChat.getState().setAccess(id, session.fullAccess === true);
   useSessions.setState({
     [id]: {
       phase: "ready",
+      profileName: session.profileName,
       quota: mergeLimits(sessions()[id]?.quota, session.limits),
     },
   });
   if (!session.limits) void refresh(id);
 }
 export function signedOut(id: string) {
+  useChat.getState().setAccess(id, false);
   useSessions.setState({ [id]: { phase: "login" } });
 }
 export async function refresh(id: string) {

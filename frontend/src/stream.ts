@@ -19,6 +19,8 @@ export type RateWindow = {
 };
 export type Limits = { primary?: RateWindow; secondary?: RateWindow };
 export type Connection = {
+  profileName?: string;
+  fullAccess?: boolean;
   folder?: string;
   defaultFolder?: boolean;
   project?: boolean;
@@ -209,6 +211,8 @@ declare global {
             effort: string,
             study: string,
           ): Promise<void>;
+          RenameProfile(owner: string, name: string): Promise<void>;
+          SetFullAccess(owner: string, enabled: boolean): Promise<void>;
           Limits(owner: string): Promise<Limits>;
           List(): Promise<Profile[]>;
           AddProfile(local: number): Promise<Connection>;

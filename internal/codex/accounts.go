@@ -1,7 +1,9 @@
 package codex
 
 import (
+	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
@@ -161,6 +163,40 @@ func (a *Accounts) Connect(owner string, local int, login bool) (State, error) {
 	}
 	return b.Connect(local, login)
 }
+
+func (a *Accounts) RenameProfile(owner, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || len([]rune(name)) > 48 || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return ErrRequest
+	}
+	return a.updateProfile(owner, func(p *profiles.ChatProfile) { p.Label = name })
+}
+
+func (a *Accounts) SetFullAccess(owner string, enabled bool) error {
+	return a.updateProfile(owner, func(p *profiles.ChatProfile) { p.FullAccess = enabled })
+}
+
+func (a *Accounts) updateProfile(owner string, change func(*profiles.ChatProfile)) error {
+	b, err := a.session(owner)
+	if err != nil {
+		return err
+	}
+	if _, err = b.control(true); err != nil {
+		return err
+	}
+	defer b.release()
+	if b.client == nil || b.profile.ID != owner {
+		return ErrLogin
+	}
+	next := b.profile
+	change(&next)
+	if err = b.persist(next); err != nil {
+		return errSave
+	}
+	b.profile.Label, b.profile.FullAccess = next.Label, next.FullAccess
+	return nil
+}
+
 func (a *Accounts) Logout(owner string) error {
 	b, err := a.session(owner)
 	if err != nil {

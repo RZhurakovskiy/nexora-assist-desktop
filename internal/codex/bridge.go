@@ -17,6 +17,8 @@ var errBusy = errors.New("Дождитесь завершения текущей
 var errSave = errors.New("Не удалось сохранить профиль и последнюю беседу.")
 
 type State struct {
+	ProfileName    string        `json:"profileName,omitempty"`
+	FullAccess     bool          `json:"fullAccess"`
 	Folder         string        `json:"folder,omitempty"`
 	DefaultFolder  bool          `json:"defaultFolder,omitempty"`
 	Project        bool          `json:"project"`
@@ -178,7 +180,7 @@ func (b *Bridge) disconnect() {
 		b.client = nil
 	}
 }
-func (b *Bridge) identity() Identity { return Identity{b.profile.Owner, b.profile.Email} }
+func (b *Bridge) identity() Identity { return Identity{Owner: b.profile.Owner, Email: b.profile.Email} }
 
 type pendingSession struct {
 	cancel context.CancelFunc
@@ -261,6 +263,17 @@ func (b *Bridge) Connect(local int, login bool) (State, error) {
 	}
 	profile := b.profile
 	profile.Owner, profile.Email = session.identity.Owner, session.identity.Email
+	if session.identity.Name != "" {
+		profile.AccountName = session.identity.Name
+	}
+	state.ProfileName = profile.Label
+	if state.ProfileName == "" {
+		state.ProfileName = profile.AccountName
+	}
+	if state.ProfileName == "" {
+		state.ProfileName, _, _ = strings.Cut(profile.Email, "@")
+	}
+	state.FullAccess = profile.FullAccess
 	if err = b.persist(profile); err != nil {
 		defer c.Close()
 		if errors.Is(err, profiles.ErrDuplicateAccount) {
@@ -281,7 +294,7 @@ func (b *Bridge) openSession(ctx context.Context, profile profiles.ChatProfile, 
 	if err != nil {
 		return openedSession{err: err}
 	}
-	want := Identity{profile.Owner, profile.Email}
+	want := Identity{Owner: profile.Owner, Email: profile.Email}
 	id, err := b.authorize(ctx, c, want)
 	if login && errors.Is(err, ErrLogin) {
 		authCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
@@ -505,7 +518,7 @@ func (b *Bridge) Start(req app.Request) error {
 	if b.client == nil {
 		return fail(ErrLogin)
 	}
-	if req.Project != b.profile.ProjectMode {
+	if req.Project != b.profile.ProjectMode || req.FullAccess && !b.profile.FullAccess {
 		return fail(ErrRequest)
 	}
 	for _, current := range b.turns {

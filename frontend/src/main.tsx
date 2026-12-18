@@ -42,6 +42,7 @@ import {
   MessageSquare,
   Moon,
   PanelLeft,
+  Pencil,
   Settings2,
   Square,
   SquarePen,
@@ -68,9 +69,10 @@ export function App({
   profiles: Profile[];
 }) {
   const [rawProfiles, setProfiles] = useState(initialProfiles);
+  const sessions = useSessions();
   const profiles = rawProfiles.map((p, i) => ({
     ...p,
-    name: profileName(p, i),
+    name: profileName({ ...p, name: sessions[p.id]?.profileName || p.name }, i),
   }));
   const [adding, setAdding] = useState(false);
   const {
@@ -83,6 +85,16 @@ export function App({
   } = useChat();
   const thread = all.find((t) => t.id === active)!;
   const owner = thread.profileId;
+  const [editingName, editName] = useState(false);
+  const currentName = profiles.find((p) => p.id === owner)?.name || "Профиль";
+  function rename(name: string) {
+    setProfiles((current) =>
+      current.map((p) => (p.id === owner ? { ...p, name } : p)),
+    );
+    useSessions.setState((state) =>
+      state[owner] ? { [owner]: { ...state[owner], profileName: name } } : {},
+    );
+  }
   const now = useQuotaClock();
   let lastUser = thread.messages.length - 1;
   while (lastUser >= 0 && thread.messages[lastUser].role !== "user") lastUser--;
@@ -424,14 +436,65 @@ export function App({
               )}
             </div>
             {!!profiles.length && (
-              <Profiles
-                now={now}
-                profiles={profiles}
-                owner={owner}
-                disabled={pending || toolsBusy}
-                onChange={pickProfile}
-                wanted={wanted}
-              />
+              <div className="account-list">
+                <div className="account-list-top">
+                  <span>Аккаунты</span>
+                  <Dialog.Root
+                    key={owner}
+                    open={editingName}
+                    onOpenChange={(open) => {
+                      editName(open);
+                      cover(open);
+                    }}
+                  >
+                    <Dialog.Trigger
+                      className="profile-edit"
+                      disabled={
+                        pending ||
+                        toolsBusy ||
+                        sessions[owner]?.phase !== "ready"
+                      }
+                      title={"Переименовать профиль «" + currentName + "»"}
+                    >
+                      <Pencil aria-hidden /> Переименовать
+                    </Dialog.Trigger>
+                    <Dialog.Portal>
+                      <Dialog.Overlay className="scrim fixed inset-0" />
+                      <Dialog.Content className="modal profile-editor">
+                        <Dialog.Title className="text-xl font-semibold">
+                          Переименовать профиль
+                        </Dialog.Title>
+                        <Dialog.Description className="caption mt-2">
+                          Имя изменится только в Nexora на этом компьютере.
+                        </Dialog.Description>
+                        <ProfileName
+                          id={owner}
+                          name={currentName}
+                          rename={(value) => {
+                            rename(value);
+                            editName(false);
+                            cover(false);
+                          }}
+                        />
+                        <Dialog.Close
+                          className="icon absolute top-4 right-4"
+                          aria-label="Закрыть"
+                        >
+                          <X />
+                        </Dialog.Close>
+                      </Dialog.Content>
+                    </Dialog.Portal>
+                  </Dialog.Root>
+                </div>
+                <Profiles
+                  profiles={profiles}
+                  now={now}
+                  owner={owner}
+                  disabled={pending || toolsBusy}
+                  onChange={pickProfile}
+                  wanted={wanted}
+                />
+              </div>
             )}
             <button
               className="new row"
@@ -648,10 +711,8 @@ export function App({
                   <ProfileName
                     key={owner}
                     id={owner}
-                    name={
-                      profiles.find((p) => p.id === owner)?.name || "Профиль"
-                    }
-                    rename={() => setProfiles([...rawProfiles])}
+                    name={currentName}
+                    rename={rename}
                   />
 
                   <Network />
@@ -858,6 +919,7 @@ export function App({
                 <QuotaNotice key={owner} owner={owner} now={now} />
                 {accounts && (thread.mode === "project" || thread.approval) && (
                   <ProjectTools
+                    profileName={currentName}
                     openSite={(url) => {
                       setTarget({ url });
                       browse(true);

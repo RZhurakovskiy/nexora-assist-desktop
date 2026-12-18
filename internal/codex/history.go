@@ -77,7 +77,7 @@ func (b *Bridge) source(ctx context.Context, profile string) (*Client, historyFo
 		if err != nil {
 			return nil, historyFolders{}, nil, err
 		}
-		if _, err = c.Account(ctx, Identity{p.Owner, p.Email}); err != nil {
+		if _, err = c.Account(ctx, Identity{Owner: p.Owner, Email: p.Email}); err != nil {
 			c.Close()
 			return nil, historyFolders{}, nil, err
 		}

@@ -69,8 +69,17 @@ export function Profiles({
             onClick={() => onChange(id)}
           >
             <span className="profile-heading">
-              <span aria-hidden className="profile-number">
-                {i + 1}
+              <span aria-hidden className="profile-avatar">
+                {name === "Профиль " + (i + 1)
+                  ? i + 1
+                  : name
+                      .trim()
+                      .split(/[^\p{L}\p{N}]+/u)
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((s) => Array.from(s)[0])
+                      .join("")
+                      .toUpperCase() || i + 1}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{name}</span>

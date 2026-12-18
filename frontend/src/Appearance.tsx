@@ -1,9 +1,12 @@
 import { useState } from "react";
 export function profileName(p: { id: string; name: string }, index: number) {
-  return (
-    localStorage.getItem("profile.name." + p.id) ||
-    (p.name && !p.name.includes("@") ? p.name : "Профиль " + (index + 1))
-  );
+  const custom = localStorage.getItem("profile.name." + p.id);
+  if (custom) return custom;
+  const name = p.name?.trim();
+  if (!name || name === "Новый аккаунт") return "Профиль " + (index + 1);
+  return name.includes("@")
+    ? name.split("@")[0] || "Профиль " + (index + 1)
+    : name;
 }
 export function ProfileName({
   id,
@@ -15,28 +18,42 @@ export function ProfileName({
   rename: (value: string) => void;
 }) {
   const [value, set] = useState(name);
+  const [saving, save] = useState(false);
+  const [error, warn] = useState(false);
   return (
     <form
       className="personal"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (!value.trim()) return;
-        localStorage.setItem("profile.name." + id, value.trim());
-        rename(value.trim());
+        const label = value.trim();
+        if (!label || saving) return;
+        save(true);
+        warn(false);
+        try {
+          await window.go!.codex!.Accounts!.RenameProfile(id, label);
+          localStorage.removeItem("profile.name." + id);
+          rename(label);
+        } catch {
+          warn(true);
+        } finally {
+          save(false);
+        }
       }}
     >
       <label>
         Имя профиля
         <input
           maxLength={48}
+          disabled={saving}
           required
           value={value}
           onChange={(e) => set(e.target.value)}
         />
       </label>
-      <button disabled={!value.trim() || name === value.trim()}>
-        Сохранить
+      <button disabled={saving || !value.trim() || name === value.trim()}>
+        {saving ? "Сохраняем…" : "Сохранить"}
       </button>
+      {error && <span role="alert">Не удалось сохранить имя профиля.</span>}
     </form>
   );
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
@@ -13,10 +14,10 @@ import (
 var ErrOwner = errors.New("Аккаунт не совпадает с владельцем профиля.")
 var ErrBrowser = errors.New("Не удалось открыть безопасную страницу входа.")
 
-type Identity struct{ Owner, Email string }
+type Identity struct{ Owner, Email, Name string }
 type Account struct {
 	UserID  string
-	Account *struct{ Type, Email, PlanType, WorkspaceName string }
+	Account *struct{ Type, Email, PlanType, WorkspaceName, DisplayName, Name string }
 }
 type Model struct {
 	Efforts []struct {
@@ -47,9 +48,16 @@ func (a Account) verify(want Identity) (Identity, error) {
 	if a.Account == nil || a.Account.Type != "chatgpt" {
 		return Identity{}, ErrLogin
 	}
-	got := Identity{a.UserID, a.Account.Email}
+	got := Identity{Owner: a.UserID, Email: a.Account.Email}
 	if got == (Identity{}) || want.Owner != "" && want.Owner != got.Owner || want.Owner == "" && want.Email != "" && want.Email != got.Email {
 		return Identity{}, ErrOwner
+	}
+	for _, name := range []string{a.Account.DisplayName, a.Account.Name, a.Account.WorkspaceName} {
+		name = strings.Join(strings.Fields(name), " ")
+		if name != "" && !strings.Contains(name, "@") && !strings.EqualFold(name, "Personal") && !strings.EqualFold(name, "Личное") && len([]rune(name)) <= 128 {
+			got.Name = name
+			break
+		}
 	}
 	return got, nil
 }

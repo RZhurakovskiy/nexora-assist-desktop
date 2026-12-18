@@ -11,6 +11,8 @@ import (
 
 // ChatProfile используется только в Go. Путь и владелец не входят в контракт Wails.
 type ChatProfile struct {
+	Label, AccountName                                   string
+	FullAccess                                           bool
 	Project, DefaultProject, Effort, Study               string
 	ProjectMode                                          bool
 	OtherLast, OtherModel, OtherEffort                   string
@@ -91,6 +93,9 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 			raw := s.index.data["profiles"].([]any)[n].(object)
 			p.Owner = raw["owner"].(string)
 			p.Email = raw["email"].(string)
+			p.Label, _ = raw["label"].(string)
+			p.AccountName, _ = raw["nexoraAccountName"].(string)
+			p.FullAccess, _ = raw["nexoraFullAccess"].(bool)
 			p.Project = profile.Paths.Project
 			p.Study = raw["study"].(string)
 			p.ProjectMode = !raw["chat"].(bool)
@@ -160,9 +165,14 @@ func profileByID(s *Session, id string) (ChatProfile, error) {
 		}
 		mode := entry["modes"].([]any)[index].(object)
 		currentModel, _ := mode["model"].(string)
-		if value.Project == p.Project && entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last && entry["chat"] == !value.ProjectMode && entry["study"] == value.Study && currentModel == value.Model && mode["effort"] == value.Effort {
+		accountName, _ := entry["nexoraAccountName"].(string)
+		access, _ := entry["nexoraFullAccess"].(bool)
+		if value.Label == entry["label"] && value.AccountName == accountName && value.FullAccess == access && value.Project == p.Project && entry["owner"] == value.Owner && entry["email"] == value.Email && mode["thread"] == value.Last && entry["chat"] == !value.ProjectMode && entry["study"] == value.Study && currentModel == value.Model && mode["effort"] == value.Effort {
 			return nil
 		}
+		entry["label"] = value.Label
+		entry["nexoraAccountName"] = value.AccountName
+		entry["nexoraFullAccess"] = value.FullAccess
 		entry["owner"] = value.Owner
 		entry["email"] = value.Email
 		mode["thread"] = value.Last

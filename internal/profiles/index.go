@@ -128,9 +128,9 @@ func parse(root string, raw []byte) (*Index, error) {
 			idx.Active = id
 		}
 		name := "Новый аккаунт"
-		for _, key := range []string{"label", "email", "workspace"} {
-			if p[key] != "" {
-				name = p[key].(string)
+		for _, key := range []string{"label", "nexoraAccountName", "workspace", "email"} {
+			if value, ok := p[key].(string); ok && value != "" {
+				name = value
 				break
 			}
 		}
