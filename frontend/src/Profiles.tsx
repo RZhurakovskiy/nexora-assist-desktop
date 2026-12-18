@@ -1,3 +1,5 @@
+import { useClaude } from "./claude";
+import { Provider, Balance, SyncBalance } from "./ClaudePanel";
 import { tr } from "./i18n";
 import { useSessions } from "./sessions";
 import { Meters, RefreshLimits } from "./Quota";
@@ -23,6 +25,7 @@ export function Profiles({
 }) {
   const all = useChat((s) => s.threads);
   const sessions = useSessions();
+  const claudes = useClaude((s) => s.profiles);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     list.current
@@ -36,7 +39,8 @@ export function Profiles({
       aria-label={tr("Профили")}
       className="profile-cards"
     >
-      {profiles.map(({ id, name }, i) => {
+      {profiles.map(({ id, name }) => {
+        const profile = claudes.find((p) => p.id === id);
         const items = all.filter((t) => t.profileId === id);
         const session = sessions[id];
         const phase = session?.phase;
@@ -80,35 +84,32 @@ export function Profiles({
               onClick={() => onChange(id)}
             >
               <span className="profile-heading">
-                <span aria-hidden className="profile-avatar">
-                  {name === tr("Профиль") + " " + (i + 1)
-                    ? i + 1
-                    : name
-                        .trim()
-                        .split(/[^\p{L}\p{N}]+/u)
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((s) => Array.from(s)[0])
-                        .join("")
-                        .toUpperCase() || i + 1}
-                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{name}</span>
                   {status && (
                     <span className="profile-status block">{status}</span>
                   )}
                 </span>
+                <Provider id={id} />
               </span>
-              {phase === "ready" && (
-                <Meters
-                  quota={session.quota}
-                  now={now}
-                  loading={!!session.limitsRequest}
-                />
+              {profile ? (
+                <Balance usage={profile.usage} />
+              ) : (
+                phase === "ready" && (
+                  <Meters
+                    quota={session.quota}
+                    now={now}
+                    loading={!!session.limitsRequest}
+                  />
+                )
               )}
             </button>
-            {canRefresh && (
-              <RefreshLimits owner={id} loading={!!session.limitsRequest} />
+            {profile && owner === id ? (
+              <SyncBalance profile={profile} />
+            ) : (
+              canRefresh && (
+                <RefreshLimits owner={id} loading={!!session.limitsRequest} />
+              )
             )}
           </div>
         );

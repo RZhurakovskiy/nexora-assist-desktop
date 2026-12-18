@@ -1,3 +1,13 @@
+import {
+  claudeAPI,
+  isClaude,
+  modelLabel,
+  useClaude,
+  updateClaude,
+  type ClaudeProfile,
+} from "./claude";
+import { ClaudePanel, Provider, type Panel } from "./ClaudePanel";
+import { ChartNoAxesColumn, Settings } from "lucide-react";
 import { SettingsPage } from "./SettingsPage";
 import { tr, useLanguage, locale } from "./i18n";
 import { ProfileName, profileName } from "./Appearance";
@@ -77,17 +87,30 @@ import { useTheme } from "./theme";
 export function App({
   initialTheme,
   profiles: initialProfiles,
+  blank = "",
 }: {
   initialTheme: string;
+  blank?: string;
   profiles: Profile[];
 }) {
   useLanguage();
   const [rawProfiles, setProfiles] = useState(initialProfiles);
   const sessions = useSessions();
-  const profiles = rawProfiles.map((p, i) => ({
-    ...p,
-    name: profileName({ ...p, name: sessions[p.id]?.profileName || p.name }, i),
-  }));
+  const { profiles: claudes, error: claudeError } = useClaude();
+  const [panel, setPanel] = useState<Panel>();
+  const profiles = rawProfiles
+    .filter(
+      (p) =>
+        !claudes.length || p.id !== blank || sessions[p.id]?.phase === "ready",
+    )
+    .map((p, i) => ({
+      ...p,
+      name: profileName(
+        { ...p, name: sessions[p.id]?.profileName || p.name },
+        i,
+      ),
+    }))
+    .concat(claudes);
   const [adding, setAdding] = useState(false);
   const {
     active,
@@ -99,10 +122,17 @@ export function App({
   } = useChat();
   const thread = all.find((t) => t.id === active)!;
   const owner = thread.profileId;
+  const claude = claudes.find((p) => p.id === owner);
+  const usingClaude = isClaude(owner);
+  useEffect(() => {
+    if (owner && thread.model)
+      localStorage.setItem("nexora.activeProfile", owner);
+  }, [owner, thread.model]);
   const [editingName, editName] = useState(false);
   const currentName =
     profiles.find((p) => p.id === owner)?.name || tr("Профиль");
   function rename(name: string) {
+    if (claude) updateClaude({ ...claude, name });
     setProfiles((current) =>
       current.map((p) => (p.id === owner ? { ...p, name } : p)),
     );
@@ -288,7 +318,43 @@ export function App({
   }
   const working = toolsBusy || busy;
   const profileBusy = working || !!running;
+  function showPanel(mode?: Panel) {
+    setPanel(mode);
+    cover(!!mode);
+    want("");
+  }
+  function savedClaude(p: ClaudeProfile) {
+    const changed =
+      claude && claude.id === p.id && claude.address !== p.address;
+    showPanel();
+    updateClaude(p);
+    if (panel === "edit") {
+      for (const t of threads)
+        update(t.id, (item) => ({ ...item, model: p.model }));
+      if (changed) createThread();
+      if (compact) collapse(true);
+    } else {
+      switchProfile(p.id);
+      const state = useChat.getState();
+      const session = {
+        profileId: p.id,
+        model: p.model,
+        profileName: p.name,
+        messages: [],
+        nextCursor: "",
+        conversationId: "",
+      };
+      state.connected(state.active, session);
+      ready(session);
+      activate(p.id);
+    }
+  }
   async function addProfile() {
+    if (blank && useSessions.getState()[blank]?.phase === "login") {
+      activate(blank);
+      void connectProfile(blank, true);
+      return;
+    }
     if (!accounts || pending || toolsBusy) return;
     setPending(true);
     want("");
@@ -319,12 +385,12 @@ export function App({
     setNotice("");
     try {
       if (action === "logout") {
-        await codex.Logout();
+        await codex.Logout?.();
         want("");
         signedOut(owner);
         useChat.getState().logout();
       } else if (action === "older") {
-        const page = await codex.Older(active, thread.cursor!);
+        const page = await codex.Older!(active, thread.cursor!);
         update(active, (t) => ({
           ...t,
           messages: [...page.messages, ...t.messages],
@@ -435,7 +501,7 @@ export function App({
   const submit = () => {
     if (thread.waiting || steering || !hasInput) return;
     if (busy) {
-      if (thread.model) void steer();
+      if (thread.model && !usingClaude) void steer();
       return;
     }
     if (pending || (thread.model && working)) return;
@@ -445,18 +511,33 @@ export function App({
     if (!browsing) input.current?.focus();
   }, [active, browsing, !!thread.model]);
 
+  const dialog = panel && (
+    <ClaudePanel
+      mode={panel}
+      profile={panel === "edit" || panel === "usage" ? claude : undefined}
+      close={() => showPanel()}
+      save={savedClaude}
+      chatGPT={() => void addProfile()}
+    />
+  );
   if (!thread.model)
     return (
-      <SignIn
-        now={now}
-        owner={owner}
-        profiles={profiles}
-        switchProfile={pickProfile}
-        wanted={wanted}
-      />
+      <>
+        {dialog}
+        <SignIn
+          addClaude={claudeAPI() ? () => showPanel("first") : undefined}
+          storageError={claudeError}
+          now={now}
+          owner={owner}
+          profiles={profiles}
+          switchProfile={pickProfile}
+          wanted={wanted}
+        />
+      </>
     );
   return (
     <>
+      {dialog}
       {settings && (
         <SettingsPage
           theme={theme}
@@ -465,7 +546,7 @@ export function App({
           owner={owner}
           name={currentName}
           rename={rename}
-          memory={!!accounts}
+          memory={!!accounts && !usingClaude}
           archive={
             codex?.BrowseHistory
               ? () => showLibrary("settingsArchive")
@@ -473,7 +554,7 @@ export function App({
           }
           pending={pending}
           integrations={
-            !browsing && accounts?.Integrations
+            !usingClaude && !browsing && accounts?.Integrations
               ? () => setIntegrations(true)
               : undefined
           }
@@ -556,6 +637,11 @@ export function App({
                     </Dialog.Portal>
                   </Dialog.Root>
                 </div>
+                {claudeError && (
+                  <p role="alert">
+                    {tr("Не удалось прочитать или сохранить данные Claude.")}
+                  </p>
+                )}
                 <Profiles
                   profiles={profiles}
                   now={now}
@@ -663,38 +749,65 @@ export function App({
                       <button
                         className="row"
                         disabled={toolsBusy}
-                        onClick={() => void addProfile()}
+                        onClick={() =>
+                          claudeAPI() ? showPanel("add") : void addProfile()
+                        }
                       >
                         <UserPlus />
                         {tr("Добавить профиль")}
                       </button>
                     )}
-                    <button
-                      className="row"
-                      disabled={profileBusy}
-                      onClick={() => void account("connect")}
-                    >
-                      {refreshed === owner && owner ? (
-                        <>
-                          <Check />
-                          <span role="status">{tr("Сессия обновлена")}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Plug />
-                          {tr("Обновить сессию")}
-                        </>
-                      )}
-                    </button>
-                    {remote && (
-                      <button
-                        className="row"
-                        disabled={profileBusy}
-                        onClick={() => void account("logout")}
-                      >
-                        <LogOut />
-                        {tr("Выйти из профиля")}
-                      </button>
+                    {usingClaude ? (
+                      <>
+                        <button
+                          className="row"
+                          disabled={profileBusy}
+                          onClick={() => showPanel("usage")}
+                        >
+                          <ChartNoAxesColumn />
+                          {tr("Расход токенов")}
+                        </button>
+                        <button
+                          className="row"
+                          disabled={profileBusy}
+                          onClick={() => showPanel("edit")}
+                        >
+                          <Settings />
+                          {tr("Настроить подключение")}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          className="row"
+                          disabled={profileBusy}
+                          onClick={() => void account("connect")}
+                        >
+                          {refreshed === owner && owner ? (
+                            <>
+                              <Check />
+                              <span role="status">
+                                {tr("Сессия обновлена")}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <Plug />
+                              {tr("Обновить сессию")}
+                            </>
+                          )}
+                        </button>
+                        {remote && (
+                          <button
+                            className="row"
+                            disabled={profileBusy}
+                            onClick={() => void account("logout")}
+                          >
+                            <LogOut />
+                            {tr("Выйти из профиля")}
+                          </button>
+                        )}
+                      </>
                     )}
                   </>
                 )}
@@ -732,14 +845,6 @@ export function App({
             >
               <PanelLeft />
             </button>
-            {collapsed && profiles.length > 0 && (
-              <span
-                className="current-profile truncate"
-                title={profiles.find((p) => p.id === owner)?.name}
-              >
-                {profiles.find((p) => p.id === owner)?.name || tr("Профиль")}
-              </span>
-            )}
             {thread.model && remote && accounts && !browsing && (
               <div
                 className="mode-switch"
@@ -753,7 +858,11 @@ export function App({
                     <button
                       key={mode}
                       aria-pressed={thread.mode === mode}
-                      disabled={pending || toolsBusy}
+                      disabled={
+                        pending ||
+                        toolsBusy ||
+                        (usingClaude && mode === "project")
+                      }
                       onClick={() => {
                         if (mode !== thread.mode) void changeMode();
                       }}
@@ -765,19 +874,29 @@ export function App({
                 })}
               </div>
             )}
+            {!!profiles.length && (
+              <span className="header-provider" title={currentName}>
+                <Provider id={owner} />
+                <span className="truncate">· {currentName}</span>
+              </span>
+            )}
             {!browsing && (
               <div className="ml-auto flex items-center gap-2">
-                <Integrations
-                  owner={owner}
-                  open={integrations}
-                  cover={(open) => {
-                    setIntegrations(open);
-                    cover(open || settings);
-                  }}
-                />
-                {thread.mode === "chat" && accounts?.PickDocument && (
-                  <DocumentButton key={owner} owner={owner} />
+                {!usingClaude && (
+                  <Integrations
+                    owner={owner}
+                    open={integrations}
+                    cover={(open) => {
+                      setIntegrations(open);
+                      cover(open || settings);
+                    }}
+                  />
                 )}
+                {!usingClaude &&
+                  thread.mode === "chat" &&
+                  accounts?.PickDocument && (
+                    <DocumentButton key={owner} owner={owner} />
+                  )}
                 {thread.mode === "project" && accounts && (
                   <Dialog.Root key={"review-" + active} onOpenChange={cover}>
                     <Dialog.Trigger
@@ -996,7 +1115,9 @@ export function App({
                           )
                         : thread.generateImage
                           ? tr("Опишите изображение, которое хотите создать…")
-                          : tr("Напишите сообщение…")
+                          : usingClaude
+                            ? tr("Сообщение для Claude…")
+                            : tr("Сообщение для ChatGPT…")
                     }
                     rows={2}
                     maxLength={4000}
@@ -1032,94 +1153,116 @@ export function App({
                         }}
                       />
                     </label>
-                    <button
-                      type="button"
-                      className="generate-toggle"
-                      aria-pressed={!!thread.generateImage}
-                      disabled={working || pending}
-                      title={tr("Создать изображение")}
-                      aria-label={tr("Создать изображение")}
-                      onClick={() => {
-                        update(active, (t) => ({
-                          ...t,
-                          generateImage: !t.generateImage,
-                        }));
-                        input.current?.focus();
-                      }}
-                    >
-                      <WandSparkles size={18} />
-                      {thread.generateImage && <span>{tr("Изображение")}</span>}
-                    </button>
-                    {thread.model && (
-                      <div className="options chat-settings">
-                        <Picker
-                          label={tr("Модель")}
-                          icon={Cpu}
-                          disabled={working || pending}
-                          value={thread.model}
-                          options={(
-                            thread.models ?? [{ model: thread.model }]
-                          ).map((m) => ({ value: m.model, label: m.model }))}
-                          onChange={(model) =>
-                            void preferences(model, "", thread.study || "off")
-                          }
-                        />
-                        <Picker
-                          label={tr("Уровень рассуждения")}
-                          icon={Brain}
-                          disabled={working || pending}
-                          value={thread.effort ?? ""}
-                          options={[
-                            { value: "", label: tr("По умолчанию") },
-                            ...(
-                              thread.models?.find(
-                                (m) => m.model === thread.model,
-                              )?.supportedReasoningEfforts ?? []
-                            ).map(({ reasoningEffort: value }) => ({
-                              value,
-                              label: levels[value] ?? value,
-                            })),
-                          ]}
-                          onChange={(effort) =>
-                            void preferences(
-                              thread.model!,
-                              effort,
-                              thread.study || "off",
-                            )
-                          }
-                        />
-                        {thread.mode === "chat" && accounts && (
+                    {!usingClaude && (
+                      <button
+                        type="button"
+                        className="generate-toggle"
+                        aria-pressed={!!thread.generateImage}
+                        disabled={working || pending}
+                        title={tr("Создать изображение")}
+                        aria-label={tr("Создать изображение")}
+                        onClick={() => {
+                          update(active, (t) => ({
+                            ...t,
+                            generateImage: !t.generateImage,
+                          }));
+                          input.current?.focus();
+                        }}
+                      >
+                        <WandSparkles size={18} />
+                        {thread.generateImage && (
+                          <span>{tr("Изображение")}</span>
+                        )}
+                      </button>
+                    )}
+                    {usingClaude ? (
+                      <button
+                        type="button"
+                        className="picker claude-model"
+                        title={tr("Настроить подключение")}
+                        disabled={pending || profileBusy}
+                        onClick={() => showPanel("edit")}
+                      >
+                        <Cpu />
+                        <span className="truncate">
+                          {modelLabel(thread.model)}
+                        </span>
+                      </button>
+                    ) : (
+                      thread.model && (
+                        <div className="options chat-settings">
                           <Picker
-                            label={tr("Обучение")}
-                            icon={GraduationCap}
-                            value={thread.study || "off"}
+                            label={tr("Модель")}
+                            icon={Cpu}
                             disabled={working || pending}
-                            onChange={(study) =>
+                            value={thread.model}
+                            options={(
+                              thread.models ?? [{ model: thread.model }]
+                            ).map((m) => ({ value: m.model, label: m.model }))}
+                            onChange={(model) =>
+                              void preferences(model, "", thread.study || "off")
+                            }
+                          />
+                          <Picker
+                            label={tr("Уровень рассуждения")}
+                            icon={Brain}
+                            disabled={working || pending}
+                            value={thread.effort ?? ""}
+                            options={[
+                              { value: "", label: tr("По умолчанию") },
+                              ...(
+                                thread.models?.find(
+                                  (m) => m.model === thread.model,
+                                )?.supportedReasoningEfforts ?? []
+                              ).map(({ reasoningEffort: value }) => ({
+                                value,
+                                label: levels[value] ?? value,
+                              })),
+                            ]}
+                            onChange={(effort) =>
                               void preferences(
                                 thread.model!,
-                                thread.effort || "",
-                                study,
+                                effort,
+                                thread.study || "off",
                               )
                             }
-                            options={[
-                              { value: "off", label: tr("Без обучения") },
-                              {
-                                value: "socratic",
-                                label: tr("Сократовский диалог"),
-                              },
-                              {
-                                value: "recall",
-                                label: tr("Активное вспоминание"),
-                              },
-                              { value: "explain", label: tr("Метод Фейнмана") },
-                              {
-                                value: "practice",
-                                label: tr("Практика по шагам"),
-                              },
-                            ]}
                           />
-                        )}
-                      </div>
+                          {thread.mode === "chat" && accounts && (
+                            <Picker
+                              label={tr("Обучение")}
+                              icon={GraduationCap}
+                              value={thread.study || "off"}
+                              disabled={working || pending}
+                              onChange={(study) =>
+                                void preferences(
+                                  thread.model!,
+                                  thread.effort || "",
+                                  study,
+                                )
+                              }
+                              options={[
+                                { value: "off", label: tr("Без обучения") },
+                                {
+                                  value: "socratic",
+                                  label: tr("Сократовский диалог"),
+                                },
+                                {
+                                  value: "recall",
+                                  label: tr("Активное вспоминание"),
+                                },
+                                {
+                                  value: "explain",
+                                  label: tr("Метод Фейнмана"),
+                                },
+                                {
+                                  value: "practice",
+                                  label: tr("Практика по шагам"),
+                                },
+                              ]}
+                            />
+                          )}
+                        </div>
+                      )
                     )}
                     {busy && (
                       <button
@@ -1136,12 +1279,15 @@ export function App({
                         thread.waiting
                           ? tr("Ответьте в карточке вопроса")
                           : busy
-                            ? tr("Дополнить текущую задачу · Enter")
+                            ? usingClaude
+                              ? tr("Ответ в процессе")
+                              : tr("Дополнить текущую задачу · Enter")
                             : tr("Отправить · Enter")
                       }
                       disabled={
                         busy
-                          ? !!thread.waiting ||
+                          ? usingClaude ||
+                            !!thread.waiting ||
                             steering ||
                             !thread.model ||
                             !hasInput
@@ -1152,7 +1298,9 @@ export function App({
                       }
                       aria-label={
                         busy
-                          ? tr("Дополнить текущую задачу")
+                          ? usingClaude
+                            ? tr("Ответ в процессе")
+                            : tr("Дополнить текущую задачу")
                           : thread.task?.status === "failed"
                             ? tr("Повторить")
                             : tr("Отправить")

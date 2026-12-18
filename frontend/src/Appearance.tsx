@@ -1,4 +1,5 @@
 import { tr } from "./i18n";
+import { claudeAPI, isClaude } from "./claude";
 import { useState } from "react";
 export function profileName(p: { id: string; name: string }, index: number) {
   const custom = localStorage.getItem("profile.name." + p.id);
@@ -32,7 +33,8 @@ export function ProfileName({
         save(true);
         warn(false);
         try {
-          await window.go!.codex!.Accounts!.RenameProfile(id, label);
+          if (isClaude(id)) await claudeAPI()!.RenameProfile(id, label);
+          else await window.go!.codex!.Accounts!.RenameProfile(id, label);
           localStorage.removeItem("profile.name." + id);
           rename(label);
         } catch {

@@ -12,8 +12,12 @@ export function SignIn({
   profiles,
   switchProfile,
   wanted,
+  addClaude,
+  storageError,
 }: {
   now: number;
+  addClaude?: () => void;
+  storageError: boolean;
   owner: string;
   profiles: Profile[];
   switchProfile: (id: string) => void;
@@ -48,7 +52,7 @@ export function SignIn({
                   ? tr("Не удалось подключить профиль.")
                   : tr("Подключаем профили…")}
         </p>
-        {profiles.length > 1 && (
+        {(profiles.length > 1 || profiles.some((p) => p.id !== owner)) && (
           <Profiles
             now={now}
             profiles={profiles}
@@ -80,6 +84,16 @@ export function SignIn({
               {tr("Отменить")}
             </button>
           ))}
+        {storageError && (
+          <p role="alert">
+            {tr("Не удалось прочитать или сохранить данные Claude.")}
+          </p>
+        )}
+        {addClaude && (login || retry) && (
+          <button className="row justify-center mt-2" onClick={addClaude}>
+            {tr("Подключить Claude")}
+          </button>
+        )}
         <LanguageSettings compact />
       </section>
     </main>

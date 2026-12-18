@@ -9,6 +9,7 @@ import (
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/claude"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/codex"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
@@ -55,6 +56,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			}
 		}
 	}
+	provider, closeClaude := claude.New(emit)
 	bridge, closeBridge := codex.NewAccounts(startup, func(url string) error {
 		<-ready
 		runtime.BrowserOpenURL(runtimeCtx, url)
@@ -77,6 +79,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		codex.PrepareActive(bridge)
 	}
 	closeData := sync.OnceFunc(func() {
+		closeClaude()
 		closeBridge()
 		if release != nil {
 			release()
@@ -105,7 +108,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			close(ready)
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
-			return preventClose(bridge.HasActiveTask(), func() (string, error) {
+			return preventClose(bridge.HasActiveTask() || provider.HasActiveTask(), func() (string, error) {
 				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assistant", Message: locales.Text("Запущенная задача прервётся. Закрыть Nexora Assistant?"), DefaultButton: "No", CancelButton: "No"})
 			})
 		},
@@ -119,7 +122,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{panel, startup, bridge, files},
+		Bind:             []interface{}{panel, startup, bridge, files, provider},
 	})
 	closeData()
 	if err != nil {

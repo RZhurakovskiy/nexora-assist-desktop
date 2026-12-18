@@ -1,7 +1,8 @@
 import { tr, replyChoice } from "./i18n";
+import { claudeAPI, isClaude, type ClaudeAPI } from "./claude";
 import type { ChatError, DocumentRef, Message } from "./shared/contracts";
 
-type Request = {
+export type Request = {
   replyLanguage?: string;
   generateImage?: boolean;
   fullAccess?: boolean;
@@ -135,12 +136,25 @@ type Live = {
     token: string,
     answers: string[][],
   ): Promise<void>;
-  Logout(): Promise<void>;
-  Older(local: number, cursor: string): Promise<Connection>;
+  Logout?(): Promise<void>;
+  Older?(local: number, cursor: string): Promise<Connection>;
   Start(request: Request): Promise<void>;
   Cancel(taskId: string): Promise<void>;
 };
 export function forProfile(owner: string): Live | undefined {
+  if (isClaude(owner)) {
+    const api = claudeAPI();
+    if (!api) return;
+    return {
+      Connect: (local) => api.Read(owner, "", local),
+      Start: (req) => api.Start(owner, req),
+      Cancel: (task) => api.Cancel(owner, task),
+      BrowseHistory: (_, archive) => api.Browse(owner, archive),
+      ReadHistory: (_, id, _cursor, local) => api.Read(owner, id, local),
+      ChangeHistory: (_, id, action, confirmed) =>
+        api.Change(owner, id, 0, action, confirmed),
+    };
+  }
   const codex = window.go?.codex;
   const a = codex?.Accounts;
   if (!a) return codex?.Bridge;
@@ -161,6 +175,7 @@ export function forProfile(owner: string): Live | undefined {
 declare global {
   interface Window {
     go?: {
+      claude?: { Service: ClaudeAPI };
       main?: {
         ChatFiles: { Save(format: string, data: string): Promise<boolean> };
       };

@@ -62,7 +62,7 @@
   --mark: 64px;
   --orbit: 280px;
   --preview: 74px;
-  --sidebar: clamp(222px, 23vw, 280px);
+  --sidebar: clamp(260px, 25vw, 292px);
   --measure: min(760px, 92%);
   --dialog: min(476px, 92%);
   --shadow-dialog: 0 5px 20px var(--shadow);

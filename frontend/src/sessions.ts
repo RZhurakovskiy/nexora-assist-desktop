@@ -1,4 +1,5 @@
 import { tr } from "./i18n";
+import { isClaude, loadClaude } from "./claude";
 import { create } from "zustand";
 import {
   forProfile,
@@ -69,13 +70,14 @@ export function ready(session: Connection) {
       quota: mergeLimits(sessions()[id]?.quota, session.limits),
     },
   });
-  if (!session.limits) void refresh(id);
+  if (!session.limits && !isClaude(id)) void refresh(id);
 }
 export function signedOut(id: string) {
   useChat.getState().setAccess(id, false);
   useSessions.setState({ [id]: { phase: "login" } });
 }
 export async function refresh(id: string) {
+  if (isClaude(id)) return;
   const accounts = window.go?.codex?.Accounts;
   const before = sessions()[id];
   if (before?.phase !== "ready" || before.limitsRequest || !accounts?.Limits)
@@ -100,8 +102,10 @@ export function watchLimits() {
     const id = event.profileId;
     if (!id) return;
     if (event.kind === "limits") receive(id, event.limits, true);
-    if (["completed", "cancelled", "failed"].includes(event.kind))
-      void refresh(id);
+    if (["completed", "cancelled", "failed"].includes(event.kind)) {
+      if (isClaude(id)) void loadClaude();
+      else void refresh(id);
+    }
   });
 }
 export async function connectProfile(id: string, login = false) {

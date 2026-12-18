@@ -4,6 +4,7 @@ import { Archive, Ellipsis, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useChat, type Thread } from "./store";
 import { codexError } from "./stream";
+import { claudeAPI, isClaude } from "./claude";
 
 export function ThreadActions({
   thread,
@@ -30,12 +31,20 @@ export function ThreadActions({
     wait(true);
     try {
       const accounts = window.go!.codex!.Accounts!;
-      const ids = await accounts.ChangeOpenThread(
-        thread.profileId,
-        thread.id,
-        action,
-        confirm,
-      );
+      const ids = isClaude(thread.profileId)
+        ? await claudeAPI()!.Change(
+            thread.profileId,
+            "",
+            thread.id,
+            action,
+            confirm,
+          )
+        : await accounts.ChangeOpenThread(
+            thread.profileId,
+            thread.id,
+            action,
+            confirm,
+          );
       change(false);
       useChat.getState().remove(ids);
     } catch (e) {

@@ -1,4 +1,5 @@
 import { tr, syncLanguage } from "./i18n";
+import { loadClaude } from "./claude";
 import { restoreProfiles, signedOut, watchLimits } from "./sessions";
 import { loadDisplay } from "./display";
 import { createRoot } from "react-dom/client";
@@ -14,14 +15,20 @@ createRoot(bar).render(<TitleBar />);
 
 async function mount() {
   const startup = window.go?.profiles?.Startup;
-  const [profileId, appearance, profiles = []] = await Promise.all([
+  const [profileId, appearance, profiles = [], claude] = await Promise.all([
     startup?.Active(),
     startup?.Appearance(),
     window.go?.codex?.Accounts?.List(),
+    loadClaude(),
   ]);
   loadDisplay(appearance);
   const state = useChat.getState();
+  const saved = localStorage.getItem("nexora.activeProfile");
+  const blank = !profileId && profiles.length === 1 ? profiles[0].id : "";
+  const available = [...profiles.filter((p) => p.id !== blank), ...claude];
   const owner =
+    (claude.length && available.find((p) => p.id === saved)?.id) ||
+    (!profileId && claude[0]?.id) ||
     profiles.find((p) => p.id === profileId)?.id ||
     profiles[0]?.id ||
     profileId;
@@ -29,15 +36,20 @@ async function mount() {
   const off = watchLimits();
   if (import.meta.hot) import.meta.hot.dispose(() => off?.());
   if (owner) {
-    if (profileId || profiles.length > 1)
+    if (blank) signedOut(blank);
+    if (profileId || available.length)
       void restoreProfiles([
         owner,
-        ...profiles.map((p) => p.id).filter((id) => id !== owner),
+        ...available.map((p) => p.id).filter((id) => id !== owner),
       ]);
     else signedOut(owner);
   }
   createRoot(document.getElementById("root")!).render(
-    <App profiles={profiles} initialTheme={appearance?.theme ?? "system"} />,
+    <App
+      profiles={profiles}
+      blank={blank}
+      initialTheme={appearance?.theme ?? "system"}
+    />,
   );
 }
 
