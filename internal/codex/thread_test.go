@@ -147,6 +147,43 @@ func TestTurnLimitErrors(t *testing.T) {
 	}
 }
 
+func TestHistoryFileChanges(t *testing.T) {
+	var page Page
+	if err := json.Unmarshal([]byte(`{"data":[{"id":"second","items":[
+	{"id":"f2","type":"fileChange","status":"failed","changes":[{"path":"ignored.txt","diff":"bad"}]},
+	{"id":"f3","type":"fileChange","status":"completed","changes":[{"path":"main.go","diff":"@@ -0,0 +1 @@\n+package main"},{"path":"doc.txt","diff":"@@ -0,0 +1 @@\n+ok"}]},
+	{"id":"m2","type":"agentMessage","text":"Готово"}]},
+	{"id":"first","items":[{"id":"m1","type":"agentMessage","text":"План"}]}]}`), &page); err != nil {
+		t.Fatal(err)
+	}
+	got := messages(page)
+	if len(got) != 2 || len(got[0].Actions) != 0 || len(got[1].Actions) != 2 || got[1].Actions[0] != "main.go\n@@ -0,0 +1 @@\n+package main\n" {
+		t.Fatal(got)
+	}
+	if len(pageMessages(page, false)[1].Actions) != 0 {
+		t.Fatal("патч в предпросмотре истории")
+	}
+}
+
+func TestLiveFileChanges(t *testing.T) {
+	c, push := followUpStream()
+	push("item/completed", params{"item": params{"type": "fileChange", "id": "e", "status": "completed", "changes": []params{
+		{"path": "new.txt", "kind": params{"type": "add"}, "diff": "one\ntwo\n"},
+		{"path": "old.txt", "kind": params{"type": "delete"}, "diff": "old"},
+	}}})
+	push("item/completed", params{"item": params{"type": "fileChange", "id": "bad", "status": "declined", "changes": []params{{"path": "ignored.txt", "diff": "bad"}}}})
+	push("turn/completed", params{"turn": params{"id": "t", "status": "completed"}})
+	var edits []string
+	err := c.Stream(t.Context(), "a", "t", func(u Update) {
+		if u.Kind == "action" {
+			edits = append(edits, u.Text)
+		}
+	})
+	if err != nil || !slices.Equal(edits, []string{"new.txt\n@@ -0,0 +1,2 @@\n+one\n+two\n", "old.txt\n@@ -1,1 +0,0 @@\n-old\n"}) {
+		t.Fatal(edits, err)
+	}
+}
+
 func TestReasons(t *testing.T) {
 	for message, want := range map[string]error{"401 Unauthorized": ErrLogin, "usage limit exceeded": ErrLimit, "model not found": ErrModel, "internal": ErrRequest} {
 		if classify(message) != want {

@@ -887,6 +887,7 @@ export function App({
                           reply &&
                           thread.waiting &&
                           !message.text &&
+                          !message.diff &&
                           !message.actions?.length
                         )
                           return null;
@@ -894,6 +895,7 @@ export function App({
                           <Bubble
                             key={active + ":" + message.id}
                             profile={owner}
+                            folder={thread.folder}
                             message={message}
                             activity={reply ? thread.activity : undefined}
                             approval={reply && !!thread.approval}

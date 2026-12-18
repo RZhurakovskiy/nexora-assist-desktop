@@ -48,11 +48,11 @@ export function fromAnswer(
     });
   }
   if (diff) {
-    for (const chunk of diff.split(/^diff --git /m).filter(Boolean)) {
+    for (const chunk of diff.split(/^(?=diff --git )/m).filter(Boolean)) {
       const name =
         chunk.match(/^\+\+\+ b\/([^\t\n]+)/m)?.[1] ??
         chunk.match(/^--- a\/([^\t\n]+)/m)?.[1] ??
-        chunk.match(/^a\/.* b\/(.*)/)?.[1];
+        chunk.match(/^diff --git a\/.* b\/(.*)/)?.[1];
       if (name) add(name, chunk);
     }
   }

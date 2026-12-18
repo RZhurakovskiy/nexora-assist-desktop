@@ -24,7 +24,7 @@ func TestDocumentCards(t *testing.T) {
 	}
 	write(desk, "old.md", "existing")
 	w := watchDocuments(chat, desk)
-	w.observe(Item{Type: "fileChange", Status: "declined", Changes: []struct{ Path, Diff string }{{filepath.Join(desk, "old.md"), ""}}})
+	w.observe(Item{Type: "fileChange", Status: "declined", Changes: []fileUpdate{{Path: filepath.Join(desk, "old.md")}}})
 	name := "Rust Junior.md"
 	path := write(desk, name, "# Урок\n- [x] Cargo")
 	write(desk, "other.md", "unrelated")
@@ -34,7 +34,7 @@ func TestDocumentCards(t *testing.T) {
 	}
 	txt := write(chat, "notes/notes.txt", "hello")
 	w.observe(Item{Type: "commandExecution", Command: "echo ... > 'Rust Junior.md'; cat old.md; echo bad > program.exe"})
-	w.observe(Item{Type: "fileChange", Changes: []struct{ Path, Diff string }{{"notes/notes.txt", ""}, {filepath.Join(t.TempDir(), "outside.md"), ""}}})
+	w.observe(Item{Type: "fileChange", Changes: []fileUpdate{{Path: "notes/notes.txt"}, {Path: filepath.Join(t.TempDir(), "outside.md")}}})
 	b := &Bridge{}
 	api := &Accounts{sessions: map[string]*Bridge{"p": b, "q": {}}}
 	docs := map[string]Document{}

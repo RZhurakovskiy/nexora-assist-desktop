@@ -3,6 +3,7 @@ package codex
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"github.com/google/uuid"
 	"strings"
 	"time"
@@ -77,23 +78,47 @@ func (b *activeTurn) approve(ctx context.Context, done <-chan struct{}, r envelo
 	}
 	return false
 }
-func actionText(i Item) string {
-	var text strings.Builder
-	switch i.Type {
-	case "commandExecution":
-		text.WriteString("Команда · " + i.Command + "\n" + i.AggregatedOutput)
-	case "fileChange":
-		for _, change := range i.Changes {
-			text.WriteString(change.Path + "\n" + change.Diff + "\n")
+func (i Item) eachEdit(emit func(string)) {
+	if i.Type != "fileChange" || (i.Status != "" && i.Status != "completed") {
+		return
+	}
+	for _, change := range i.Changes {
+		if change.Path == "" || strings.ContainsAny(change.Path, "\r\n") {
+			continue
 		}
-	default:
+		emit(shortAction(change.Path + "\n" + change.patch() + "\n"))
+	}
+}
+
+// Для нового или удалённого файла движок может вернуть само содержимое.
+func (f fileUpdate) patch() string {
+	if f.Diff == "" || (f.Kind.Type != "add" && f.Kind.Type != "delete") || strings.HasPrefix(f.Diff, "@@ ") || strings.HasPrefix(f.Diff, "diff --git ") || strings.Contains(f.Diff, "\n@@ ") {
+		return f.Diff
+	}
+	body := strings.TrimSuffix(f.Diff, "\n")
+	n := 1 + strings.Count(body, "\n")
+	header, sign := fmt.Sprintf("@@ -0,0 +1,%d @@\n", n), "+"
+	if f.Kind.Type == "delete" {
+		header, sign = fmt.Sprintf("@@ -1,%d +0,0 @@\n", n), "-"
+	}
+	return header + sign + strings.ReplaceAll(body, "\n", "\n"+sign)
+}
+
+func actionText(i Item) string {
+	if i.Type != "commandExecution" {
 		return ""
 	}
-	runes := []rune(text.String())
+	return shortAction("Команда · " + i.Command + "\n" + i.AggregatedOutput)
+}
+func shortAction(text string) string {
+	if len(text) <= 32000 {
+		return text
+	}
+	runes := []rune(text)
 	if len(runes) > 32000 {
 		return string(runes[:32000]) + "…"
 	}
-	return text.String()
+	return text
 }
 
 type projectOptions struct {

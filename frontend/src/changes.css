@@ -1,0 +1,111 @@
+.answer-changes {
+  margin-block: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--surface) 56%, var(--bg));
+  overflow: hidden;
+  font-size: var(--size-control);
+  line-height: 1.45;
+}
+.change-heading,
+.answer-changes .patch summary {
+  width: 100%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 10px 14px;
+  margin: 0;
+  list-style: none;
+  min-width: 0;
+}
+.change-heading {
+  background: var(--surface);
+}
+.answer-changes .patch summary::-webkit-details-marker {
+  display: none;
+}
+.answer-changes .patch summary:hover {
+  background: var(--hover);
+}
+.answer-changes :is(button, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.answer-changes svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--muted);
+}
+.change-heading svg:first-child {
+  color: var(--accent);
+}
+.change-heading strong {
+  flex: 1;
+  font-weight: 600;
+}
+.change-heading[aria-expanded="true"] svg:last-child,
+.patch[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.change-files {
+  max-height: 55dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.answer-changes .patch {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.change-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  font-size: var(--size-small);
+}
+.change-path span {
+  color: var(--muted);
+  font-weight: 400;
+  min-width: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.change-path b {
+  font-weight: 550;
+  flex-shrink: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.change-stats {
+  display: flex;
+  gap: 9px;
+  font-size: var(--size-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.change-stats .added {
+  color: #116545;
+}
+.change-stats .removed {
+  color: #ac343c;
+}
+[data-palette="dark"] .change-stats .added {
+  color: #85e6bc;
+}
+[data-palette="dark"] .change-stats .removed {
+  color: #ffa7ac;
+}
+.answer-changes .patch > :is(button, p) {
+  margin: 0 12px 8px;
+}
+.answer-changes .patch-scroll {
+  margin: 0;
+  background: var(--bg);
+  padding: 6px 0;
+}

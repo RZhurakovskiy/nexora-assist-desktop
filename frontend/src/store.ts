@@ -9,7 +9,6 @@ export type Thread = Conversation & {
   followUpError?: string;
   steering?: boolean;
   waiting?: string;
-  lastDiff?: string;
   detected?: ProjectSelection;
   folder?: string;
   defaultFolder?: boolean;
@@ -105,10 +104,6 @@ export const useChat = create<State>((set, get) => ({
         messages: session.messages,
         detected:
           previous?.folder === session.folder ? previous?.detected : undefined,
-        lastDiff:
-          previous?.messages === session.messages
-            ? previous.lastDiff
-            : undefined,
         draft: previous?.draft ?? "",
       };
       return {
@@ -337,7 +332,6 @@ export async function send(
     followUpError: undefined,
     draft: keepDraft ? item.draft : "",
     images: keepDraft ? item.images : undefined,
-    lastDiff: undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
     activity: { since, label: "Готовлю ответ" },
@@ -363,6 +357,7 @@ export async function send(
       !shown &&
       !answer.documents?.length &&
       !actions.length &&
+      !answer.diff &&
       list.at(-2)?.questions &&
       list.at(-1)?.id === answer.id
     )
@@ -469,11 +464,8 @@ export async function send(
           projectSelected(id, JSON.parse(chunk));
           return;
         }
-        if (action === "diff") {
-          update(id, (item) => ({ ...item, lastDiff: chunk }));
-          return;
-        }
-        if (action === "activity") label = chunk;
+        if (action === "diff") answer.diff = chunk;
+        else if (action === "activity") label = chunk;
         else if (action) actions = [...actions, chunk];
         else {
           label = "Пишу ответ";

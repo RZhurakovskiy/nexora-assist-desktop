@@ -386,10 +386,23 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 	list := []app.Message{}
 	// Ограничиваем объём картинок на страницу размером одного полного набора вложений.
 	remaining := 4 * (4<<20 + 64)
+	patchBudget := maxReview
 	for n := len(page.Data) - 1; n >= 0; n-- {
+		first := len(list)
+		var edits []string
 		for _, i := range page.Data[n].Items {
 			msg := app.Message{ID: i.ID, Attachments: []app.Attachment{}}
 			switch i.Type {
+			case "fileChange":
+				if includeImages && patchBudget > 0 {
+					i.eachEdit(func(text string) {
+						if len(text) <= patchBudget {
+							edits = append(edits, text)
+							patchBudget -= len(text)
+						}
+					})
+				}
+				continue
 			case "userMessage":
 				msg.Role = "user"
 				hasImage := false
@@ -430,6 +443,12 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 			if msg.Text != "" || len(msg.Images) > 0 || len(msg.Questions) > 0 {
 				list = append(list, msg)
 			}
+		}
+		if len(edits) > 0 {
+			if len(list) == first || list[len(list)-1].Role != "assistant" || len(list[len(list)-1].Questions) > 0 {
+				list = append(list, app.Message{ID: page.Data[n].ID + "-edits", Role: "assistant", Attachments: []app.Attachment{}})
+			}
+			list[len(list)-1].Actions = edits
 		}
 	}
 	return list

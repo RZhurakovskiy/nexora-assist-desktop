@@ -1,11 +1,11 @@
 import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CopyMessage } from "./CopyMessage";
 import { DocumentButton } from "./DocumentViewer";
-import { Action } from "./Action";
+import { ChangeList } from "./Action";
 import { Activity } from "./Activity";
-import { CheckCheck, ChevronDown, ListChecks, Terminal, TimerReset } from "lucide-react";
+import { CheckCheck, ChevronDown, Terminal, TimerReset } from "lucide-react";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -106,47 +106,27 @@ function LiveBody({
   );
 }
 
-const ActionSummary = memo(function ActionSummary({
-  actions,
-}: {
-  actions: string[];
-}) {
-  const commands = actions.filter((action) =>
-    action.startsWith("Команда · "),
-  ).length;
-  const edits = actions.length - commands;
-  const Icon = edits ? ListChecks : Terminal;
-  const label = (name: string, count: number) =>
-    count > 1 ? `${name} (${count})` : name;
-  return (
-    <span className="action-count">
-      <Icon aria-hidden />
-      {[
-        edits && label("Правки файлов", edits),
-        commands && label("Команды", commands),
-      ]
-        .filter(Boolean)
-        .join(" · ")}
-      <ChevronDown aria-hidden />
-    </span>
-  );
-});
-
 export const Bubble = memo(function Bubble({
   message,
   profile,
+  folder,
   streaming,
   activity,
   approval,
 }: {
   message: Message;
   profile: string;
+  folder?: string;
   streaming?: boolean;
   activity?: Thread["activity"];
   approval?: boolean;
 }) {
   const hide = useDisplay((s) => s.hideEmoji);
   const [actionsOpen, setActionsOpen] = useState(false);
+  const commands = useMemo(
+    () => message.actions?.filter((a) => a.startsWith("Команда · ")),
+    [message.actions],
+  );
   if (message.role === "user") {
     const count = message.acceptedAdditions;
     const text = hide ? withoutEmoji(message.text) : message.text;
@@ -189,23 +169,39 @@ export const Bubble = memo(function Bubble({
         {message.documents?.map((doc) => (
           <DocumentButton key={doc.id} owner={profile} file={doc} />
         ))}
-        {!!message.actions?.length ? (
+        {!!commands?.length ? (
           <details
             className="actions"
             onToggle={(event) => setActionsOpen(event.currentTarget.open)}
           >
             <summary>
               {activity && <Activity {...activity} approval={!!approval} />}
-              <ActionSummary actions={message.actions} />
+              <span className="action-count">
+                <Terminal aria-hidden />
+                Команды{commands.length > 1 ? " (" + commands.length + ")" : ""}
+                <ChevronDown aria-hidden />
+              </span>
             </summary>
             {actionsOpen &&
-              message.actions.map((a, i) => (
-                <Action key={i} text={a} initiallyOpen={i < 4} />
+              commands.map((a, i) => (
+                <pre
+                  key={i}
+                  className="max-h-72 overflow-auto whitespace-pre-wrap"
+                >
+                  {a}
+                </pre>
               ))}
           </details>
         ) : activity ? (
           <Activity {...activity} approval={!!approval} />
         ) : null}
+        {(!!message.diff || !!message.actions?.length) && (
+          <ChangeList
+            diff={message.diff}
+            actions={message.actions}
+            folder={folder}
+          />
+        )}
         {message.limitError && (
           <div className="limit-error" role="alert">
             <TimerReset aria-hidden />

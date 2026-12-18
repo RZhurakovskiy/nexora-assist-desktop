@@ -126,13 +126,13 @@ export default function Review({
   const [notice, notify] = useState("");
   const scroll = useRef<HTMLDivElement>(null);
   const target = useRef<number | null>(null);
-  const actions = thread.messages.at(-1)?.actions;
+  const { diff, actions } = thread.messages.at(-1) ?? {};
   const folder = thread.detected?.pending
     ? thread.detected.folder
     : thread.folder;
   const last = useMemo(
-    () => fromAnswer(thread.lastDiff, actions ?? [], folder),
-    [thread.lastDiff, actions, folder],
+    () => fromAnswer(diff, actions ?? [], folder),
+    [diff, actions, folder],
   );
   const fresh =
     thread.detected?.task === thread.task?.id &&

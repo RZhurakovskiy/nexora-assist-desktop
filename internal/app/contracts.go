@@ -26,6 +26,7 @@ type Question struct {
 }
 
 type Message struct {
+	Actions     []string     `json:"actions,omitempty"`
 	Questions   []Question   `json:"questions,omitempty"`
 	Images      []string     `json:"images,omitempty"`
 	ID          string       `json:"id"`

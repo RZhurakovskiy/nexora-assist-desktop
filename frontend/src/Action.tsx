@@ -1,39 +1,106 @@
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
+import { ChevronRight, FileCode2, FileDiff, Files } from "lucide-react";
+import { fromAnswer, type Change } from "./review/patch";
+import "./changes.css";
 
-export const Action = memo(function Action({
-  text,
-  initiallyOpen,
+const forms = new Intl.PluralRules("ru");
+
+function Stats({ plus, minus }: { plus: number; minus: number }) {
+  if (!plus && !minus) return null;
+  return (
+    <span className="change-stats">
+      {plus > 0 && <span className="added">+{plus}</span>}
+      {minus > 0 && <span className="removed">−{minus}</span>}
+    </span>
+  );
+}
+
+export const ChangeList = memo(function ChangeList({
+  diff,
+  actions,
+  folder,
 }: {
-  text: string;
-  initiallyOpen: boolean;
+  diff?: string;
+  actions?: string[];
+  folder?: string;
 }) {
-  const [open, setOpen] = useState(initiallyOpen);
-  if (text.startsWith("Команда · "))
-    return (
-      <pre className="max-h-72 overflow-auto whitespace-pre-wrap">{text}</pre>
-    );
-  const [file, ...lines] = text.trimEnd().split("\n");
-  const count = (sign: string) =>
-    lines.filter(
-      (line) => line.startsWith(sign) && !line.startsWith(sign.repeat(3) + " "),
-    ).length;
+  const files = useMemo(
+    () => fromAnswer(diff, actions ?? [], folder),
+    [diff, actions, folder],
+  );
+  const [expanded, expand] = useState(true);
+  if (!files.length) return null;
+  const form = forms.select(files.length);
+  const title =
+    form === "one"
+      ? "Изменён " + files.length + " файл"
+      : form === "few"
+        ? "Изменено " + files.length + " файла"
+        : "Изменено " + files.length + " файлов";
+  const total = files.reduce(
+    (s, f) => ({ plus: s.plus + f.plus, minus: s.minus + f.minus }),
+    { plus: 0, minus: 0 },
+  );
+  return (
+    <div className="answer-changes">
+      <button
+        className="change-heading"
+        aria-expanded={expanded}
+        onClick={() => expand(!expanded)}
+      >
+        <Files aria-hidden />
+        <strong>{title}</strong>
+        <Stats {...total} />
+        <ChevronRight aria-hidden />
+      </button>
+      {expanded && (
+        <div className="change-files">
+          {files.map((f) => (
+            <FilePatch key={f.path} file={f} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
+function FilePatch({ file }: { file: Change }) {
+  const [open, setOpen] = useState(false);
+  const i = file.path.lastIndexOf("/") + 1;
+  const Icon = /\.(?:[cm]?[jt]sx?|rs|go|css|html|py)$/i.test(file.path)
+    ? FileCode2
+    : FileDiff;
   return (
     <details
       className="patch"
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary>
-        {file} <b className="plus">+{count("+")}</b>{" "}
-        <b className="minus">−{count("-")}</b>
+      <summary title={file.path}>
+        <Icon aria-hidden />
+        <span className="change-path">
+          {i > 0 && <span>{file.path.slice(0, i)}</span>}
+          <b>{file.path.slice(i)}</b>
+        </span>
+        <Stats {...file} />
+        <ChevronRight aria-hidden />
       </summary>
-      {open && <Patch lines={lines} />}
+      {open &&
+        (file.patch.trim() ? (
+          <Patch text={file.patch} />
+        ) : (
+          <p className="caption">Нет построчных данных.</p>
+        ))}
     </details>
   );
-});
+}
 
 const pageSize = 400;
-function Patch({ lines }: { lines: string[] }) {
+function Patch({ text }: { text: string }) {
+  const lines = useMemo(() => {
+    const start = text.search(/^@@ /m);
+    return text.slice(Math.max(start, 0)).trimEnd().split("\n");
+  }, [text]);
   const [wrap, setWrap] = useState(false);
   const [limit, setLimit] = useState(pageSize);
   let left = 1,
@@ -51,7 +118,11 @@ function Patch({ lines }: { lines: string[] }) {
               left = Number(header[1]);
               right = Number(header[2]);
             }
-            const meta = header || /^(--- |\+\+\+ |diff |index |\\)/.test(line);
+            const meta =
+              header ||
+              /^(--- |\+\+\+ |diff |index |(?:new|deleted) file mode |rename (?:from|to) |\\)/.test(
+                line,
+              );
             const kind = meta
               ? "meta"
               : line.startsWith("+")

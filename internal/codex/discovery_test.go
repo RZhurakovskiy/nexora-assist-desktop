@@ -151,7 +151,7 @@ func TestDiscoverSiteFromCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(base, "second/src/app.js")
-	w.observe(Item{Type: "fileChange", Changes: []struct{ Path, Diff string }{{Path: "second/src/app.js"}}})
+	w.observe(Item{Type: "fileChange", Changes: []fileUpdate{{Path: "second/src/app.js"}}})
 	w.refresh(t.Context(), b, func(u Update) { json.Unmarshal([]byte(u.Text), &selection) })
 	if !selection.Default || len(selection.Options) != 2 || b.reviewDir != base {
 		t.Fatal(selection)

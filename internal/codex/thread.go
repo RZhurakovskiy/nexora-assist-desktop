@@ -22,12 +22,16 @@ type ThreadPage struct {
 	Data       []Thread `json:"data"`
 	NextCursor string   `json:"nextCursor"`
 }
+type fileUpdate struct {
+	Path, Diff string
+	Kind       struct{ Type string }
+}
 type Item struct {
 	Cwd              string
 	Command          string
 	Status           string
 	AggregatedOutput string
-	Changes          []struct{ Path, Diff string }
+	Changes          []fileUpdate
 
 	ID        string                             `json:"id"`
 	Type      string                             `json:"type"`
@@ -465,11 +469,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 				}
 				delete(running, p.Item.ID)
 				if p.Item.Type == "fileChange" {
-					for _, change := range p.Item.Changes {
-						one := p.Item
-						one.Changes = []struct{ Path, Diff string }{change}
-						emit(Update{"action", actionText(one)})
-					}
+					p.Item.eachEdit(func(text string) { emit(Update{"action", text}) })
 				} else if text := actionText(p.Item); text != "" {
 					emit(Update{"action", text})
 				}

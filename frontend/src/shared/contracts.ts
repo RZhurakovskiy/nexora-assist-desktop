@@ -18,6 +18,7 @@ export type Question = {
 };
 export type DocumentRef = { id: string; name: string; path: string };
 export type Message = {
+  diff?: string;
   limitError?: string;
   documents?: DocumentRef[];
   questions?: Question[];
