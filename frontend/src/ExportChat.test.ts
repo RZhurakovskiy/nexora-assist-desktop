@@ -30,7 +30,7 @@ it("saves only the open conversation in chronological order", async () => {
     };
   });
   expect(serialize(entries, "txt")).toBe(
-    "Вы\nпервая\n\nВы\nвторая\n\nNexora Assist\nЗдравствуйте\n[Изображений: 1]\n",
+    "Вы\nпервая\n\nВы\nвторая\n\nNexora Assistant\nЗдравствуйте\n[Изображений: 1]\n",
   );
   expect(JSON.parse(serialize(entries, "json")).messages).toEqual([
     { role: "user", text: "первая" },

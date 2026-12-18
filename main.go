@@ -87,7 +87,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			<-ready
 			if startupErr != nil {
 				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
-					Type: runtime.ErrorDialog, Title: "Nexora Assist",
+					Type: runtime.ErrorDialog, Title: "Nexora Assistant",
 					Message: startupMessage(startupErr),
 				})
 				runtime.Quit(ctx)
@@ -105,7 +105,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			return preventClose(bridge.HasActiveTask(), func() (string, error) {
-				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assist", Message: "Запущенная задача прервётся. Закрыть Nexora Assist?", DefaultButton: "No", CancelButton: "No"})
+				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assistant", Message: "Запущенная задача прервётся. Закрыть Nexora Assistant?", DefaultButton: "No", CancelButton: "No"})
 			})
 		},
 		OnShutdown: func(context.Context) {
@@ -113,7 +113,8 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			closeData()
 			runtime.CleanupNotifications(runtimeCtx)
 		},
-		Title: "Nexora Assist", Width: 1120, Height: 760,
+		Frameless: true,
+		Title: "Nexora Assistant Desktop", Width: 1120, Height: 760,
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
@@ -140,7 +141,7 @@ func notification(event app.Event, name func(string) string) (runtime.Notificati
 	if body == "" || event.ProfileID == "" {
 		return runtime.NotificationOptions{}, false
 	}
-	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assist", Body: body + " · " + name(event.ProfileID)}, true
+	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assistant", Body: body + " · " + name(event.ProfileID)}, true
 }
 
 func preventClose(active bool, ask func() (string, error)) bool {

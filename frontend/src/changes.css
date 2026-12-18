@@ -52,7 +52,6 @@
 .change-files {
   max-height: 55dvh;
   overflow: auto;
-  scrollbar-width: thin;
 }
 .answer-changes .patch {
   margin: 0;

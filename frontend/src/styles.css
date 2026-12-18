@@ -148,8 +148,116 @@ aside {
   color: var(--accent);
   font-weight: inherit;
 }
-.brand img {
-  width: var(--logo);
+:root {
+  --bar-height: 48px;
+}
+.titlebar {
+  height: var(--bar-height);
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 18px;
+  user-select: none;
+  background: linear-gradient(
+    105deg,
+    color-mix(in srgb, var(--accent) 7%, var(--side)),
+    var(--side) 45%
+  );
+  border-bottom: 1px solid var(--line);
+}
+.window-brand {
+  --wails-draggable: drag;
+  display: flex;
+  height: 100%;
+  flex: 1;
+  gap: 10px;
+  align-items: center;
+  font: 650 16px/1.05 var(--font-ui);
+  letter-spacing: -0.035em;
+}
+.window-brand img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex: none;
+}
+.window-brand b {
+  color: var(--accent);
+}
+.window-brand small {
+  display: block;
+  margin-top: 4px;
+  font: 600 9px/1 var(--font-ui);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.titlebar button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--text);
+}
+.titlebar button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.65;
+}
+.titlebar .window-close:enabled:hover {
+  background: #c52842;
+  color: white;
+}
+#root > .shell {
+  height: calc(100dvh - var(--bar-height));
+}
+#root > main {
+  min-height: calc(100dvh - var(--bar-height));
+}
+@media (height < 400px) {
+  :root {
+    --bar-height: 36px;
+  }
+  .window-brand {
+    font-size: 14px;
+  }
+  .window-brand small {
+    margin-top: 2px;
+  }
+}
+@media (forced-colors: none) {
+  @supports selector(::-webkit-scrollbar) {
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+      background: transparent;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      min-height: 28px;
+      min-width: 28px;
+      border: 3px solid transparent;
+      border-radius: 99px;
+      background: color-mix(in srgb, var(--muted) 48%, transparent) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      border-width: 2px;
+      background-color: var(--muted);
+    }
+    ::-webkit-scrollbar-thumb:active {
+      background-color: var(--accent);
+    }
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--muted) transparent;
+    }
+  }
 }
 button {
   cursor: pointer;
@@ -534,7 +642,7 @@ textarea {
 @media (width < 960px) {
   aside {
     position: fixed;
-    inset: 0 auto 0 0;
+    inset: var(--bar-height) auto 0 0;
     z-index: 2;
     max-width: 90vw;
     overflow: auto;
@@ -832,8 +940,6 @@ summary {
   padding: 4px;
   overflow: auto;
   max-height: min(39dvh, 320px);
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
   min-height: 60px;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -1587,15 +1693,10 @@ footer.content {
     calc(var(--radix-select-content-available-height) - 12px)
   );
   overscroll-behavior: contain;
-  scrollbar-width: thin !important;
+  scrollbar-width: auto !important;
 }
 .picker-menu [data-radix-select-viewport]::-webkit-scrollbar {
   display: block !important;
-  width: 6px;
-}
-.picker-menu [data-radix-select-viewport]::-webkit-scrollbar-thumb {
-  background: var(--line);
-  border-radius: 4px;
 }
 
 .connection-mark {

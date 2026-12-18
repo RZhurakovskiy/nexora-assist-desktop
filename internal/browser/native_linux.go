@@ -72,7 +72,7 @@ static gboolean attach(void) {
     GtkWidget *host = NULL;
     for (GList *p = windows; p; p = p->next) {
       if (!g_strcmp0(gtk_window_get_title(GTK_WINDOW(p->data)),
-                     "Nexora Assist")) {
+                     "Nexora Assistant Desktop")) {
         host = p->data;
         break;
       }

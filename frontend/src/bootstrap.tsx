@@ -3,7 +3,12 @@ import { loadDisplay } from "./display";
 import { createRoot } from "react-dom/client";
 import { App } from "./main";
 import { useChat } from "./store";
+import { TitleBar } from "./TitleBar";
 import "./styles.css";
+
+const bar = document.createElement("div");
+document.body.prepend(bar);
+createRoot(bar).render(<TitleBar />);
 
 async function mount() {
   const startup = window.go?.profiles?.Startup;

@@ -116,7 +116,7 @@ var findHost = windows.NewCallback(func(h windows.Handle, parent *windows.Handle
 	if pid == uint32(os.Getpid()) {
 		var name [100]uint16
 		user32.NewProc("GetWindowTextW").Call(uintptr(h), uintptr(unsafe.Pointer(&name[0])), 100)
-		if windows.UTF16ToString(name[:]) == "Nexora Assist" {
+		if windows.UTF16ToString(name[:]) == "Nexora Assistant Desktop" {
 			*parent = h
 			return 0
 		}

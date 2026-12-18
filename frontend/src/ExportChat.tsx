@@ -39,7 +39,7 @@ export function serialize(messages: Message[], format: Format) {
     entries
       .map(({ role, text, imageCount }) =>
         [
-          role === "user" ? "Вы" : "Nexora Assist",
+          role === "user" ? "Вы" : "Nexora Assistant",
           text,
           imageCount ? "[Изображений: " + imageCount + "]" : "",
         ]

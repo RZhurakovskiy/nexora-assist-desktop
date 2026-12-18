@@ -112,7 +112,6 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   padding: 4px 12px 12px;
 }
 .history-entry {

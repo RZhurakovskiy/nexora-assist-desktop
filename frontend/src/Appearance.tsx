@@ -61,7 +61,7 @@ export function About() {
   return (
     <details className="extra">
       <summary>О приложении</summary>
-      <strong>Nexora Assist Desktop · 0.1.0</strong>
+      <strong>Nexora Assistant Desktop · 0.1.0</strong>
       <p>
         Беседы с ChatGPT, работа над проектами с Nexora Code и просмотр сайтов
         во встроенном браузере.

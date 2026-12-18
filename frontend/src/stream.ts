@@ -248,6 +248,10 @@ declare global {
       browser?: { Service: import("./browser/Browser").BrowserBridge };
     };
     runtime?: {
+      WindowMinimise?(): void;
+      WindowToggleMaximise?(): void;
+      WindowIsMaximised?(): Promise<boolean>;
+      Quit?(): void;
       ClipboardSetText?(text: string): Promise<boolean>;
       EventsOn(name: string, receive: (event: StreamEvent) => void): () => void;
     };

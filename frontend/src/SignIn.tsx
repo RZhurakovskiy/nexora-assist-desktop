@@ -33,7 +33,7 @@ export function SignIn({
           <img src={ribbon} alt="" width="76" height="76" />
         </div>
         <h1 className="brand mt-4">
-          Nexora <b>Assist</b>
+          Nexora <b>Assistant</b>
         </h1>
         <p className="caption mt-2 mb-6" role="status">
           {!api

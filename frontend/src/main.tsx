@@ -60,7 +60,6 @@ import { Welcome } from "./Welcome";
 import { addFollowUp, send, stop, useChat } from "./store";
 import { codexError, stream, forProfile, type Profile } from "./stream";
 import { useTheme } from "./theme";
-import ribbon from "./ribbon.svg";
 
 export function App({
   initialTheme,
@@ -420,22 +419,16 @@ export function App({
         )}
         {!collapsed && (
           <aside id="sidebar" className="flex flex-col gap-4 p-4">
-            <div className="brand flex items-center gap-2 px-2 py-1">
-              <img src={ribbon} alt="" />
-              <span>
-                Nexora <b>Assist</b>
-              </span>
-              {compact && (
-                <button
-                  className="icon ml-auto"
-                  autoFocus
-                  aria-label="Скрыть панель"
-                  onClick={() => collapse(true)}
-                >
-                  <X />
-                </button>
-              )}
-            </div>
+            {compact && (
+              <button
+                className="icon ml-auto"
+                autoFocus
+                aria-label="Скрыть панель"
+                onClick={() => collapse(true)}
+              >
+                <X />
+              </button>
+            )}
             {!!profiles.length && (
               <div className="account-list">
                 <div className="account-list-top">

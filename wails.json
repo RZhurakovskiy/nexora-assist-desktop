@@ -7,7 +7,7 @@
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
   "info": {
-    "productName": "Nexora Assist",
+    "productName": "Nexora Assistant Desktop",
     "productVersion": "0.1.0"
   }
 }
