@@ -26,11 +26,25 @@ type HistoryList struct {
 	Next    string          `json:"next"`
 }
 
+// Codex может вернуть расширенный путь Windows для той же папки профиля.
+func historyPath(path string) string {
+	if runtime.GOOS == "windows" {
+		if rest, ok := strings.CutPrefix(path, `\\?\`); ok {
+			if len(rest) >= 4 && strings.EqualFold(rest[:4], `UNC\`) {
+				path = `\\` + rest[4:]
+			} else if filepath.IsAbs(rest) && len(filepath.VolumeName(rest)) == 2 {
+				path = rest
+			}
+		}
+	}
+	return filepath.Clean(path)
+}
+
 func sameHistoryFolder(path, root string) bool {
 	if path == "" || root == "" {
 		return false
 	}
-	path, root = filepath.Clean(path), filepath.Clean(root)
+	path, root = historyPath(path), historyPath(root)
 	if runtime.GOOS == "windows" {
 		return strings.EqualFold(path, root)
 	}

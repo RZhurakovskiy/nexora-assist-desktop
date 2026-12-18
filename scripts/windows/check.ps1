@@ -25,18 +25,33 @@ if ($Variant -ne 'Setup') {
     $limit = (Get-Date).AddSeconds(90)
     do {
         Start-Sleep -Milliseconds 500
-        if ($wrapper.HasExited -or (Get-Date) -gt $limit) { throw 'Portable did not start' }
+        if ($wrapper.HasExited) { throw "Portable exited during startup (exit $($wrapper.ExitCode))" }
         $app = Get-Process -Name 'nexora-assist-desktop' -ErrorAction SilentlyContinue |
-            Where-Object { $_.Path -like "$qa\*\Nexora\nexora-assist-desktop.exe" -and $_.MainWindowHandle } |
+            Where-Object { $_.Path -like "$qa\*\Nexora\nexora-assist-desktop.exe" } |
             Select-Object -First 1
-    } until ($app)
+        if ((Get-Date) -gt $limit) { throw "Portable window not ready (title '$($app.MainWindowTitle)')" }
+    } until ($app -and $app.MainWindowHandle -and $app.MainWindowTitle -eq 'Nexora Assistant Desktop')
     $dir = Split-Path $app.Path
     try {
         Test-NexoraFiles $dir
         if (!(Test-Path -LiteralPath "$qa\data\nexora-code\instance.lock")) { throw 'Unexpected profile directory' }
     } finally {
-        $null = $app.CloseMainWindow()
-        if (!$wrapper.WaitForExit(30000) -or $wrapper.ExitCode -or (Test-Path -LiteralPath $dir)) { throw 'Portable cleanup failed' }
+        # Refresh the cached window handle after hashing the package. A startup
+        # dialog may have been replaced, or the window may be temporarily disabled.
+        $limit = (Get-Date).AddSeconds(30)
+        do {
+            $app.Refresh()
+            if ($app.HasExited) { break }
+            if ($app.MainWindowTitle -eq 'Nexora Assistant Desktop' -and $app.CloseMainWindow()) {
+                if ($app.WaitForExit(3000)) { break }
+            } else {
+                Start-Sleep -Milliseconds 500
+            }
+        } while ((Get-Date) -lt $limit)
+        if (!$app.HasExited) { throw "Portable app did not close (title '$($app.MainWindowTitle)', responding $($app.Responding))" }
+        if (!$wrapper.WaitForExit(30000)) { throw 'Portable wrapper did not exit after the app closed' }
+        if ($wrapper.ExitCode) { throw "Portable exited with code $($wrapper.ExitCode)" }
+        if (Test-Path -LiteralPath $dir) { throw "Portable left its temporary folder: $dir" }
     }
     Write-Output 'Portable launch and cleanup OK'
 }

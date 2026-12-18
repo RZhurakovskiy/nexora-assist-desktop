@@ -6,11 +6,61 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
+
+func TestOfflineNewChatKeepsHistory(t *testing.T) {
+	for _, project := range []bool{false, true} {
+		f := offline(t)
+		events := make(chan app.Event, 64)
+		b, closeBridge := NewBridge(nil, nil, func(e app.Event) { events <- e })
+		stop := sync.OnceFunc(closeBridge)
+		defer stop()
+		b.cfg = f.Config
+		b.profile = profiles.ChatProfile{ID: "owner", Owner: "owner", Directory: f.Directory, ProjectMode: project, Project: t.TempDir()}
+		b.authorize = func(context.Context, *Client, Identity) (Identity, error) { return Identity{Owner: "owner"}, nil }
+		b.persist = func(profiles.ChatProfile) error { return nil }
+		if _, err := b.Connect(1, false); err != nil {
+			t.Fatal(err)
+		}
+		for i, text := range []string{"first", "second"} {
+			if err := b.Start(app.Request{ThreadID: i + 1, TaskID: text, Text: text, Project: project}); err != nil {
+				t.Fatal(err)
+			}
+			b.wg.Wait()
+			for len(events) > 0 {
+				if e := <-events; e.Error != nil {
+					t.Fatal(e.Error)
+				}
+			}
+		}
+		first, second := b.threads[1], b.threads[2]
+		if first == "" || first == second || b.profile.Last != second {
+			t.Fatal("Новая беседа не получила отдельный ID")
+		}
+		stop()
+		next, closeNext := NewBridge(nil, nil, nil)
+		defer closeNext()
+		next.cfg, next.profile, next.authorize, next.persist = f.Config, b.profile, b.authorize, b.persist
+		state, err := next.Connect(1, false)
+		if err != nil || state.ConversationID != second {
+			t.Fatal("Последняя беседа после перезапуска", err)
+		}
+		list, err := next.BrowseHistory("owner", false, "")
+		if err != nil || len(list.Threads) != 2 {
+			t.Fatal("История после перезапуска", project, list, err)
+		}
+		old, err := next.ReadHistory("owner", first, "", 2)
+		if err != nil || len(old.Messages) != 2 || old.Messages[0].Text != "first" || old.Messages[1].Text != "local answer" || f.hits.Load() != 2 {
+			t.Fatal("Возврат к первой беседе без повторной отправки", project, err)
+		}
+	}
+}
 
 func TestHistoryProjectLabels(t *testing.T) {
 	root := t.TempDir()

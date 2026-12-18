@@ -50,7 +50,7 @@ import { DocumentButton } from "./DocumentViewer";
 import { ProjectTools } from "./ProjectTools";
 import { QuestionCard } from "./QuestionCard";
 import { ThreadActions } from "./ThreadActions";
-import { History, type LibraryPanel } from "./History";
+import { History, RecentThreads, type LibraryPanel } from "./History";
 import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -708,6 +708,22 @@ export function App({
                     )}
                   </div>
                 ))}
+              {!library &&
+                !refreshing &&
+                !usingClaude &&
+                accounts?.BrowseHistory && (
+                  <RecentThreads
+                    key={JSON.stringify([owner, remote.mode, remote.folder])}
+                    owner={owner}
+                    disabled={pending || profileBusy}
+                    pending={setPending}
+                    onError={setNotice}
+                    onSelect={() => {
+                      browse(false);
+                      if (compact) collapse(true);
+                    }}
+                  />
+                )}
             </nav>
             {codex && (
               <div className="account flex flex-col gap-1">

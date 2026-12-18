@@ -7,6 +7,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
+  conversationId?: string;
   followUpError?: string;
   generateImage?: boolean;
   steering?: boolean;
@@ -99,6 +100,7 @@ export const useChat = create<State>((set, get) => ({
         study: session.study,
         effort: session.effort,
         profileId: session.profileId,
+        conversationId: session.conversationId,
         model: session.model,
         models: session.models,
         images: previous?.images,
@@ -535,6 +537,7 @@ export async function send(
         }, 16);
       },
       controller.signal,
+      (conversationId) => update(id, (item) => ({ ...item, conversationId })),
     );
   } catch {
     result = {

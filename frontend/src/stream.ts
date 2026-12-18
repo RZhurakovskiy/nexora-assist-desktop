@@ -86,6 +86,7 @@ export type Source = (
     approval?: boolean,
   ) => void,
   signal: AbortSignal,
+  onConversation?: (id: string) => void,
 ) => Promise<Result>;
 
 export type ProjectSelection = {
@@ -298,7 +299,12 @@ const lost = (): Result => ({
   },
 });
 
-export const stream: Source = async (request, append, signal) => {
+export const stream: Source = async (
+  request,
+  append,
+  signal,
+  onConversation,
+) => {
   if (!request.profileId) return lost();
   const service = forProfile(request.profileId);
   const runtime = window.runtime;
@@ -355,7 +361,10 @@ export const stream: Source = async (request, append, signal) => {
         return;
       }
       next++;
-      conversationId ??= event.conversationId;
+      if (!conversationId && event.conversationId) {
+        conversationId = event.conversationId;
+        onConversation?.(conversationId);
+      }
       turnId ??= event.turnId;
       if (
         event.kind === "failed" ||

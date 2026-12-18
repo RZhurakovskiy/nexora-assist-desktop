@@ -107,6 +107,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./scripts/windows/package.ps1
+      - name: Подготовка WebView2 для проверки окна Portable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/windows/ci-webview2.ps1
       - name: Проверка Portable и установщика
         if: runner.os == 'Windows'
         shell: pwsh

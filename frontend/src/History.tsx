@@ -120,6 +120,88 @@ function modeLabel(row: Entry) {
   return row.projectName ? "Nexora Code · " + row.projectName : "Nexora Code";
 }
 
+async function openSaved(profile: string, id: string, background = false) {
+  const state = useChat.getState();
+  const local = Math.max(...state.threads.map((t) => t.id)) + 1;
+  const session = await forProfile(profile)?.ReadHistory?.(
+    profile,
+    id,
+    "",
+    local,
+  );
+  if (!session?.local || session.profileId !== profile)
+    throw Error(tr("Не удалось открыть беседу."));
+  state.connected(session.local, session, background);
+}
+
+// Загружаем только заголовки. Тексты и вложения запрашиваем при выборе.
+export function RecentThreads({
+  owner,
+  disabled,
+  pending,
+  onSelect,
+  onError,
+}: {
+  owner: string;
+  disabled: boolean;
+  pending: (value: boolean) => void;
+  onSelect: () => void;
+  onError: (message: string) => void;
+}) {
+  const [rows, setRows] = useState<Entry[]>([]);
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const data = await forProfile(owner)?.BrowseHistory?.(owner, false, "");
+        if (!active) return;
+        const open = new Set(
+          useChat
+            .getState()
+            .threads.filter((t) => t.profileId === owner)
+            .map((t) => t.conversationId),
+        );
+        setRows((data?.threads ?? []).filter((row) => !open.has(row.id)));
+      } catch (error) {
+        if (active) onError(codexError(error));
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [owner, onError]);
+  async function resume(id: string) {
+    pending(true);
+    onError("");
+    try {
+      await openSaved(owner, id);
+      setRows((old) => old.filter((row) => row.id !== id));
+      onSelect();
+    } catch (error) {
+      onError(codexError(error));
+    } finally {
+      pending(false);
+    }
+  }
+  return rows.map((row) => (
+    <div className="thread-item" key={row.id}>
+      <button
+        className="row"
+        disabled={disabled}
+        onClick={() => void resume(row.id)}
+        title={title(row)}
+      >
+        <MessageSquare />
+        <span className="truncate">
+          {row.project ? "Nexora Code · " : tr("Чат ·") + " "}
+          {title(row)}
+        </span>
+      </button>
+    </div>
+  ));
+}
+
 export function History(props: Props) {
   const { panel, navigate, disabled } = props;
   const open = !!panel && panel !== "settings";
@@ -141,8 +223,7 @@ export function History(props: Props) {
 }
 
 function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
-  const { select, update, connected, remove, createThread } =
-    useChat.getState();
+  const { select, update, remove, createThread } = useChat.getState();
   const owner = remote.profileId;
   const api = forProfile(owner);
   const archive = panel !== "history";
@@ -262,10 +343,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
     onSelect();
   }
   async function resume(row: Entry, background = false) {
-    const local = Math.max(...useChat.getState().threads.map((t) => t.id)) + 1;
-    const session = await api!.ReadHistory!(profile, row.id, "", local);
-    if (!session.local) throw Error(tr("Не удалось открыть беседу."));
-    connected(session.local, session, background);
+    await openSaved(profile, row.id, background);
     if (!background) finish();
   }
   async function change(row: Entry, action: "unarchive" | "delete") {
