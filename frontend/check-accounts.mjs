@@ -127,7 +127,7 @@ try {
     };
   });
   await page.goto(app.resolvedUrls.local[0]);
-  const cards = page.locator(".profile-cards button");
+  const cards = page.locator(".profile-cards .profile-select");
   const input = page.getByLabel("Сообщение", { exact: true });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();

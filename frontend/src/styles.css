@@ -944,7 +944,26 @@ summary {
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
 }
-.profile-cards button {
+.profile-card {
+  position: relative;
+  min-width: 0;
+}
+.profile-card:has(> .icon) .profile-heading {
+  padding-right: 30px;
+}
+.profile-card > .icon {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+}
+.profile-card > .icon svg {
+  width: 16px;
+  height: 16px;
+}
+.profile-select {
+  width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;
@@ -958,10 +977,10 @@ summary {
   border-radius: 12px;
   background: transparent;
 }
-.profile-cards button:hover {
+.profile-select:hover {
   background: var(--hover);
 }
-.profile-cards button[aria-pressed="true"] {
+.profile-select[aria-pressed="true"] {
   background: var(--active);
   border-color: color-mix(in srgb, var(--accent) 26%, transparent);
 }
@@ -1395,7 +1414,7 @@ footer.content {
   font-weight: 600;
   min-width: 0;
 }
-.profile-cards button[data-wanted="true"] {
+.profile-select[data-wanted="true"] {
   border-color: var(--accent);
 }
 .meters,

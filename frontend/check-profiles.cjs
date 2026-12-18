@@ -85,7 +85,7 @@ const assert = require("node:assert/strict");
           await draft.waitFor();
 
           const panel = p.getByRole("button", { name: "Боковая панель" });
-          const cards = p.locator("#sidebar .profile-cards button");
+          const cards = p.locator("#sidebar .profile-cards .profile-select");
           const show = async () => {
             if (width < 960) await panel.click();
             await cards.first().waitFor();

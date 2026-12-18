@@ -149,7 +149,7 @@ const assert = require("node:assert/strict");
     });
     await p.goto("http://127.0.0.1:5173/");
     const draft = p.getByLabel("Сообщение", { exact: true }),
-      cards = p.locator("#sidebar .profile-cards button"),
+      cards = p.locator("#sidebar .profile-cards .profile-select"),
       first = cards.first(),
       second = cards.last();
     const click = (name) => p.getByText(name, { exact: true }).click();
@@ -690,7 +690,7 @@ const assert = require("node:assert/strict");
     const notice = p.locator(".quota-notice");
     await notice.getByText("Лимит исчерпан").waitFor();
     await notice.getByText(/5 часов · Сброс через/).waitFor();
-    await p.getByLabel("Обновить лимиты").click();
+    await notice.getByLabel("Обновить лимиты").click();
     await notice.getByText("Осталось 10% лимита").waitFor();
     if (process.env.NEXORA_LOW_PREVIEW)
       await p.screenshot({ path: process.env.NEXORA_LOW_PREVIEW });

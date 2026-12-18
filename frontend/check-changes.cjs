@@ -150,7 +150,7 @@ const assert = require("node:assert/strict");
       await shot("access");
       await byName("Дать полный доступ").click();
     };
-    const cards = page.locator("#sidebar .profile-cards button");
+    const cards = page.locator("#sidebar .profile-cards .profile-select");
     const input = page.getByLabel("Сообщение", { exact: true });
     const send = async (text) => {
       await input.fill(text);

@@ -128,18 +128,7 @@ export function QuotaNotice({ owner, now }: { owner: string; now: number }) {
           <span key={i}>{line}</span>
         ))}
       </div>
-      <button
-        className="icon"
-        type="button"
-        disabled={loading}
-        title={tr("Обновить лимиты")}
-        aria-label={tr("Обновить лимиты")}
-        onClick={() => void refresh(owner)}
-      >
-        <RefreshCw
-          className={loading ? "motion-safe:animate-spin" : undefined}
-        />
-      </button>
+      <RefreshLimits owner={owner} loading={loading} />
       {!notice.expired && (
         <button
           className="icon"
@@ -152,6 +141,28 @@ export function QuotaNotice({ owner, now }: { owner: string; now: number }) {
         </button>
       )}
     </div>
+  );
+}
+
+export function RefreshLimits({
+  owner,
+  loading,
+}: {
+  owner: string;
+  loading: boolean;
+}) {
+  return (
+    <button
+      className="icon"
+      type="button"
+      disabled={loading}
+      aria-busy={loading}
+      title={tr("Обновить лимиты")}
+      aria-label={tr("Обновить лимиты")}
+      onClick={() => void refresh(owner)}
+    >
+      <RefreshCw className={loading ? "motion-safe:animate-spin" : undefined} />
+    </button>
   );
 }
 

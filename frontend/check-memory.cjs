@@ -90,8 +90,8 @@ const assert = require("node:assert/strict");
         };
         await click(".browser-launch");
         await click(".browser-tools > button:last-child");
-        await click("#sidebar .profile-cards button:last-child");
-        await click("#sidebar .profile-cards button:first-child");
+        await click("#sidebar .profile-card:last-child .profile-select");
+        await click("#sidebar .profile-card:first-child .profile-select");
         await click(".project-folder");
         if (
           document.querySelector(".project-folder span").textContent !==

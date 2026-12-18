@@ -1,7 +1,7 @@
 import { tr } from "./i18n";
 import { useSessions } from "./sessions";
-import { Meters } from "./Quota";
-import { Check } from "lucide-react";
+import { Meters, RefreshLimits } from "./Quota";
+
 import { useLayoutEffect, useRef } from "react";
 import { useChat } from "./store";
 import type { Profile } from "./stream";
@@ -64,45 +64,53 @@ export function Profiles({
           .filter(Boolean)
           .join(" · ");
 
+        const canRefresh =
+          owner === id &&
+          phase === "ready" &&
+          !!window.go?.codex?.Accounts?.Limits;
         return (
-          <button
-            key={id}
-            type="button"
-            disabled={disabled}
-            title={session?.error ? name + " · " + session.error : name}
-            data-wanted={wanted === id}
-            aria-pressed={owner === id}
-            onClick={() => onChange(id)}
-          >
-            <span className="profile-heading">
-              <span aria-hidden className="profile-avatar">
-                {name === tr("Профиль") + " " + (i + 1)
-                  ? i + 1
-                  : name
-                      .trim()
-                      .split(/[^\p{L}\p{N}]+/u)
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((s) => Array.from(s)[0])
-                      .join("")
-                      .toUpperCase() || i + 1}
+          <div className="profile-card" key={id}>
+            <button
+              className="profile-select"
+              type="button"
+              disabled={disabled}
+              title={session?.error ? name + " · " + session.error : name}
+              data-wanted={wanted === id}
+              aria-pressed={owner === id}
+              onClick={() => onChange(id)}
+            >
+              <span className="profile-heading">
+                <span aria-hidden className="profile-avatar">
+                  {name === tr("Профиль") + " " + (i + 1)
+                    ? i + 1
+                    : name
+                        .trim()
+                        .split(/[^\p{L}\p{N}]+/u)
+                        .filter(Boolean)
+                        .slice(0, 2)
+                        .map((s) => Array.from(s)[0])
+                        .join("")
+                        .toUpperCase() || i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{name}</span>
+                  {status && (
+                    <span className="profile-status block">{status}</span>
+                  )}
+                </span>
               </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{name}</span>
-                {status && (
-                  <span className="profile-status block">{status}</span>
-                )}
-              </span>
-              {owner === id && <Check aria-hidden />}
-            </span>
-            {phase === "ready" && (
-              <Meters
-                quota={session.quota}
-                now={now}
-                loading={!!session.limitsRequest}
-              />
+              {phase === "ready" && (
+                <Meters
+                  quota={session.quota}
+                  now={now}
+                  loading={!!session.limitsRequest}
+                />
+              )}
+            </button>
+            {canRefresh && (
+              <RefreshLimits owner={id} loading={!!session.limitsRequest} />
             )}
-          </button>
+          </div>
         );
       })}
     </div>
