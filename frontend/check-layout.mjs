@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { testProfile } from "./test-profile.mjs";
 
 const app = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({
@@ -20,14 +21,15 @@ try {
         deviceScaleFactor: scale,
       });
       page.setDefaultTimeout(3000);
+      await page.addInitScript(testProfile);
       await page.goto(app.resolvedUrls.local[0]);
       await page.waitForSelector("textarea");
       const fits = () =>
         page.evaluate(
           () =>
             document.documentElement.scrollWidth <= innerWidth &&
-            document.querySelector("textarea").getBoundingClientRect().bottom <=
-              innerHeight,
+            document.querySelector(".compose-controls").getBoundingClientRect()
+              .bottom <= innerHeight,
         );
       assert.ok(await fits(), [w, h, scale].join("/"));
       if (width < 960) await page.locator("header button").first().click();
@@ -47,6 +49,8 @@ try {
       assert.equal(await input.inputValue(), "Привет\nмир");
       await input.press("Enter");
       await page.waitForSelector(".user");
+      await page.getByText("Готово", { exact: true }).waitFor();
+      assert.ok(await fits(), "После ответа " + [w, h, scale].join("/"));
 
       await page.close();
     }

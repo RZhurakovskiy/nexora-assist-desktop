@@ -1190,6 +1190,44 @@ footer.content {
   height: 16px;
 }
 
+@media (width < 640px) {
+  .shell main > header {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .current-profile,
+  .browser-launch span,
+  .chat-settings .picker .truncate {
+    display: none;
+  }
+  .mode-switch {
+    grid-template-columns: auto auto;
+  }
+  .mode-switch::before {
+    display: none;
+  }
+  .mode-switch button {
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+  .mode-switch button[aria-pressed="true"] {
+    background: var(--active);
+  }
+  .chat-settings .picker {
+    padding-inline: 7px;
+    gap: 2px;
+  }
+}
+@media (height < 380px) {
+  .welcome .emblem {
+    display: none;
+  }
+  .welcome h1 {
+    margin-top: 0;
+    font-size: var(--size-body);
+  }
+}
+
 .system-settings {
   display: grid;
   gap: 10px;

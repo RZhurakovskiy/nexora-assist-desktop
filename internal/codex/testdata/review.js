@@ -232,13 +232,13 @@
     throw Error("В архиве снова предлагается архивация");
   await button("Восстановить");
   await wait(
-    () => text('.history [role="status"]')?.includes("Codex"),
-    "Уведомление о восстановлении в Codex",
+    () => text('.history [role="status"]')?.includes("Nexora Code"),
+    "Уведомление о восстановлении в Nexora Code",
   );
   if (!q('.mode-switch[data-mode="chat"]') || q(".thread-menu"))
-    throw Error("Беседа Codex появилась в режиме чата");
+    throw Error("Беседа Nexora Code появилась в режиме чата");
   await click('.history [aria-label="Закрыть"]');
-  await button("Codex");
+  await button("Nexora Code");
   await wait(
     () => !!q('.thread-menu[aria-label*="Создай дочернюю папку"]'),
     "Возврат беседы в боковую панель",

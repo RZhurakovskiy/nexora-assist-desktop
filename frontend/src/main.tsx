@@ -818,13 +818,15 @@ export function App({
                 )}
                 <button
                   className="browser-launch"
+                  title="Открыть сайт"
+                  aria-label="Открыть сайт"
                   onClick={() => {
                     setTarget(undefined);
                     browse(true);
                   }}
                 >
                   <Globe />
-                  Открыть сайт
+                  <span>Открыть сайт</span>
                 </button>
               </div>
             )}

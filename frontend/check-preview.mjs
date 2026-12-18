@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { testProfile } from "./test-profile.mjs";
 
 const servers = [];
 async function fixture(block = false) {
@@ -26,9 +27,16 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 840, height: 540 } });
   page.setDefaultTimeout(4000);
+  await page.addInitScript(testProfile);
   await page.goto(app.resolvedUrls.local[0]);
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
+  await page.waitForSelector("textarea");
+  // После входа проверяем веб-режим без моста Wails.
+  await page.evaluate(() => {
+    delete window.go;
+    delete window.runtime;
+  });
   await click("Открыть сайт");
   const field = page.getByLabel("Адрес сайта");
   const open = async (url) => {

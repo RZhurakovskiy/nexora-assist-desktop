@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -23,6 +24,28 @@ var scenario string
 
 func TestPanel(t *testing.T) {
 	preparePanel(t)
+	root, err := os.MkdirTemp("", "nexora-panel-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// WebView2 освобождает файлы метрик уже после закрытия окна.
+	t.Cleanup(func() {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			err := os.RemoveAll(root)
+			if err == nil {
+				return
+			}
+			if !errors.Is(err, os.ErrPermission) || time.Now().After(deadline) {
+				t.Error(err)
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	t.Setenv("LOCALAPPDATA", root)
+	t.Setenv("XDG_DATA_HOME", root)
+	t.Setenv("WEBVIEW2_USER_DATA_FOLDER", filepath.Join(root, "webview"))
 	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)

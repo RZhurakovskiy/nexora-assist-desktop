@@ -117,6 +117,23 @@
     );
   };
   try {
+    await wait(() => q("main .new"), "login");
+    if (MISSING_ENGINE) {
+      q("main .new").click();
+      await wait(
+        () => q("[role=alert]")?.textContent.includes("engine"),
+        "missing engine",
+      );
+    }
+    // В окне теста браузера доступ к реальному аккаунту не нужен.
+    window.go.codex.Accounts.Connect = async () => ({
+      profileId: owner,
+      model: "test",
+      messages: [],
+    });
+    await wait(() => q("main .new"), "retry");
+    q("main .new").click();
+    await wait(() => q("textarea"), "composer");
     const composer = q("textarea");
     const appearance = await window.go.profiles.Startup.Appearance();
     const preference = localStorage.getItem("theme") ?? appearance.theme;
@@ -132,16 +149,7 @@
     ).set.call(composer, "draft check");
     composer.dispatchEvent(new Event("input", { bubbles: true }));
     await pause(100);
-    if (MISSING_ENGINE) {
-      Array.from(document.querySelectorAll("aside button"))
-        .find((el) => el.textContent.includes("Войти через ChatGPT"))
-        .click();
-      await wait(
-        () => q("aside [role=alert]")?.textContent.includes("engine"),
-        "missing engine",
-      );
-      if (composer.value !== "draft check") throw Error("lost draft");
-    }
+    if (composer.value !== "draft check") throw Error("lost draft");
     q(".browser-launch").click();
     await pause(300);
     await open("BASE/one");

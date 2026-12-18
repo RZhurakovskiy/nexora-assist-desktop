@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
+import { testProfile } from "./test-profile.mjs";
 
 const app = await preview({ preview: { host: "127.0.0.1", port: 0 } });
 const browser = await chromium.launch({
@@ -25,6 +26,7 @@ try {
       bg,
     );
   }
+  await page.addInitScript(testProfile);
   await page.goto(app.resolvedUrls.local[0]);
   await palette("light");
   await click("Настройки");

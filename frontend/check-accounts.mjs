@@ -24,6 +24,7 @@ try {
     };
     const requests = new Map();
     window.logins = 0;
+    window.cancelled = [];
     window.complete = (id) => {
       const req = requests.get(id);
       if (!req || req.profileId !== id) throw Error("Неверный профиль");
@@ -113,6 +114,13 @@ try {
               receive({ ...req, seq: 3, kind: "completed" });
             }
           },
+          Cancel: async (id, task) => {
+            const req = requests.get(id);
+            if (req?.taskId !== task) throw Error("Неверная задача");
+            window.cancelled.push(id);
+            for (const receive of listeners)
+              receive({ ...req, seq: 1, kind: "cancelled" });
+          },
           Logout: async () => {},
         },
       },
@@ -135,7 +143,23 @@ try {
           "base64",
         ),
       });
-      await page.getByLabel("Убрать изображение").waitFor();
+      const remove = page.getByLabel("Убрать изображение");
+      await remove.waitFor();
+      await input.evaluate(async (el) => {
+        const png = await new Promise((resolve) =>
+          document.createElement("canvas").toBlob(resolve),
+        );
+        const clipboardData = new DataTransfer();
+        clipboardData.items.add(
+          new File([png], "paste.png", { type: png.type }),
+        );
+        el.dispatchEvent(
+          new ClipboardEvent("paste", { bubbles: true, clipboardData }),
+        );
+      });
+      await remove.nth(1).waitFor();
+      assert.equal(await remove.count(), 2);
+      await remove.nth(1).click();
     }
   }
   for (let i = 0; i < 10; i++) {
@@ -176,6 +200,25 @@ try {
   );
   await page.getByLabel("Обучение").click();
   await page.getByText("Практика по шагам").click();
+  const study = page.getByLabel("Обучение");
+  await cards.nth(1).click();
+  assert.equal(await study.innerText(), "Без обучения");
+  await cards.nth(0).click();
+  assert.equal(await study.innerText(), "Практика по шагам");
+  await study.click();
+  await page.getByText("Без обучения", { exact: true }).click();
+  assert.equal(await study.innerText(), "Без обучения");
+  for (const key of ["click", "Escape"]) {
+    await input.fill("Проверка остановки");
+    await input.press("Enter");
+    const stop = page.getByLabel("Остановить");
+    await stop.hover();
+    if (key === "click") await stop.click();
+    else await input.press("Escape");
+    await stop.waitFor({ state: "hidden" });
+  }
+  assert.deepEqual(await page.evaluate(() => window.cancelled), ["p0", "p0"]);
+  await input.fill("Черновик p0");
   const mode = page.getByLabel("Режим беседы");
   await mode.getByText("Nexora Code").click();
   await page.waitForFunction(
