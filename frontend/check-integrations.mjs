@@ -68,7 +68,7 @@ try {
       "https://mcp.figma.com/mcp",
     );
     await click("Назад");
-    await click("Свой сервер");
+    await click("Свой MCP-сервер");
     await p.locator("input[name=name]").fill("demo");
     await p.locator("input[name=url]").fill("http://127.0.0.1:8080/mcp");
     if (colorScheme === "dark") await shot("custom");
@@ -78,7 +78,7 @@ try {
     await click("Включить");
     await click("Удалить");
     await click("Да, удалить");
-    await click("Свой сервер");
+    await click("Свой MCP-сервер");
     await click("Локальный (stdio)");
     await p.locator("input[name=name]").fill("local");
     await p.locator("input[name=command]").fill("demo-server");

@@ -263,7 +263,7 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
               disabled={busy}
               onClick={() => show("+")}
             >
-              <Plus /> Свой сервер
+              <Plus /> Свой MCP-сервер
             </button>
           </div>
           <div className="mc-line mc-tabs">
