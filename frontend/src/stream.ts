@@ -1,6 +1,7 @@
 import type { ChatError, DocumentRef, Message } from "./shared/contracts";
 
 type Request = {
+  generateImage?: boolean;
   fullAccess?: boolean;
   skill?: string;
   project?: boolean;
@@ -50,6 +51,7 @@ type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
     | { kind: "replace"; text?: string }
     | {
         kind:
+          | "generation"
           | "delta"
           | "action"
           | "document"
@@ -70,6 +72,7 @@ export type Source = (
     replace?: boolean,
     action?:
       | boolean
+      | "generation"
       | "activity"
       | "document"
       | "diff"
@@ -282,6 +285,7 @@ export const stream: Source = async (request, append, signal) => {
     let conversationId: string | undefined, turnId: string | undefined;
     let finished = false;
     let waiting = false;
+    const generating = new Set<string>();
     let timer: ReturnType<typeof setTimeout>;
     function close() {
       finished = true;
@@ -305,7 +309,11 @@ export const stream: Source = async (request, append, signal) => {
     }
     function resetTimeout() {
       clearTimeout(timer);
-      if (!waiting && !finished) timer = setTimeout(disconnect, 180000);
+      if (!waiting && !finished)
+        timer = setTimeout(
+          disconnect,
+          generating.size && !signal.aborted ? 600000 : 180000,
+        );
     }
     const unsubscribe = runtime.EventsOn("chat:stream", (event) => {
       if (
@@ -335,6 +343,12 @@ export const stream: Source = async (request, append, signal) => {
       }
       if (event.kind === "input" && !signal.aborted) waiting = true;
       if (event.kind === "inputClosed") waiting = false;
+      if (event.kind === "generation" && !signal.aborted) {
+        const image = JSON.parse(event.text);
+        if (image.status === "running") generating.add(image.id);
+        else generating.delete(image.id);
+        append(event.text, false, "generation");
+      }
       resetTimeout();
       if (
         !signal.aborted &&

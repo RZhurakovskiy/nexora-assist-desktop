@@ -27,6 +27,8 @@ type fileUpdate struct {
 	Kind       struct{ Type string }
 }
 type Item struct {
+	Result           json.RawMessage `json:"result,omitempty"`
+	SavedPath        string          `json:"savedPath,omitempty"`
 	Cwd              string
 	Command          string
 	Status           string
@@ -63,6 +65,7 @@ type Turn struct {
 	} `json:"error"`
 }
 type Page struct {
+	home       string
 	Data       []Turn
 	NextCursor string
 }
@@ -117,6 +120,7 @@ func (c *Client) historyPage(ctx context.Context, id, cursor string, limit int) 
 	}
 	var page Page
 	err := c.call(ctx, "thread/turns/list", p, &page)
+	page.home = c.home
 	return page, err
 }
 func input(text string) []params {
@@ -215,6 +219,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 	async := make(map[string]bool)
 	var order []string
 	var hasText bool
+	generations := newGenerations(c.home, emit)
 	replace := func() {
 		var full strings.Builder
 		for _, key := range order {
@@ -400,6 +405,7 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 				switch p.Turn.Status {
 				case "completed":
 					for _, item := range p.Turn.Items {
+						generations.observe(item, true)
 						if b != nil {
 							b.documents.observe(item)
 						}
@@ -434,6 +440,10 @@ func (c *Client) stream(ctx context.Context, id, turn string, b *activeTurn, wat
 			case "item/agentMessage/delta":
 				message(p.ItemID, p.Delta, false)
 			case "item/started", "item/completed":
+				if p.Item.Type == "imageGeneration" {
+					generations.observe(p.Item, e.Method == "item/completed")
+					continue
+				}
 				if b != nil && e.Method == "item/completed" {
 					b.documents.observe(p.Item)
 				}

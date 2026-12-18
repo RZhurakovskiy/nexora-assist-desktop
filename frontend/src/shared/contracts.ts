@@ -17,7 +17,13 @@ export type Question = {
   descriptions?: string[];
 };
 export type DocumentRef = { id: string; name: string; path: string };
+export type GeneratedImage = {
+  id: string;
+  status: "running" | "ready" | "failed" | "unavailable";
+  url?: string;
+};
 export type Message = {
+  generated?: GeneratedImage[];
   diff?: string;
   limitError?: string;
   documents?: DocumentRef[];

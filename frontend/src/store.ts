@@ -7,6 +7,7 @@ import type { Conversation, Message, Task } from "./shared/contracts";
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   followUpError?: string;
+  generateImage?: boolean;
   steering?: boolean;
   waiting?: string;
   detected?: ProjectSelection;
@@ -306,6 +307,7 @@ export async function send(
   )
     return;
   const keepDraft = launch || !!choice;
+  const generateImage = !keepDraft && !!t.generateImage;
   const text = launch
     ? "Запусти локальный сайт текущего проекта. Проверь доступность и верни точный URL с localhost или 127.0.0.1 и портом. Системный браузер не открывай. Если запуск не удался, сообщи причину."
     : (choice?.text.trim() ?? t.draft.trim());
@@ -359,6 +361,7 @@ export async function send(
   update(id, (item) => ({
     ...item,
     followUpError: undefined,
+    generateImage: keepDraft && item.generateImage,
     draft: keepDraft ? item.draft : "",
     images: keepDraft ? item.images : undefined,
     preview: launch ? { launching: true } : item.preview,
@@ -383,6 +386,7 @@ export async function send(
     if (
       status === "completed" &&
       !shown &&
+      !answer.generated?.length &&
       !answer.documents?.length &&
       !actions.length &&
       !answer.diff &&
@@ -398,6 +402,7 @@ export async function send(
       {
         threadId: id,
         taskId: task.id,
+        generateImage,
         text,
         skill: keepDraft ? undefined : t.skill,
         fullAccess:
@@ -410,6 +415,15 @@ export async function send(
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace, action, approval) => {
+        if (action === "generation") {
+          const image = JSON.parse(chunk);
+          const list = answer.generated ?? [];
+          answer.generated = list.some((i) => i.id === image.id)
+            ? list.map((i) => (i.id === image.id ? image : i))
+            : [...list, image];
+          update(id, (item) => ({ ...item, messages: messages(item) }));
+          return;
+        }
         if (action === "inputClosed") {
           const result: { id: string; answers: string[][] | null } =
             JSON.parse(chunk);
@@ -463,6 +477,7 @@ export async function send(
                       id: answer.id + "-part-" + index,
                       text: shown,
                       actions,
+                      generated: undefined,
                     },
                   ]
                 : [];
@@ -529,6 +544,13 @@ export async function send(
       },
     };
   }
+  if (answer.generated) {
+    answer.generated = answer.generated.filter((i) => i.status !== "running");
+    if (!answer.generated.length && !shown && result.kind === "completed")
+      shown = "Движок завершил запрос без изображения.";
+  } else if (generateImage && !shown && result.kind === "completed")
+    shown =
+      "Модель не вернула изображение. Проверьте доступ к генерации для выбранной модели.";
   answer.duration = Math.max(1, Math.ceil((Date.now() - since) / 1000));
   clearTimeout(frame);
   requests.delete(id);

@@ -161,6 +161,94 @@ const assert = require("node:assert/strict");
     await p.getByText("local-test", { exact: true }).waitFor();
     assert.equal(await p.getByText("design", { exact: true }).count(), 0);
     await p.keyboard.press("Escape");
+    if (process.env.NEXORA_GENERATION_PREVIEW) {
+      await p.setViewportSize({ width: 1110, height: 840 });
+      await p.evaluate(() => window.release());
+      await second.getByText("22%").waitFor();
+      await p.getByRole("button", { name: "Создать изображение" }).click();
+      await draft.fill("Покажи закат в горах в стиле минималистичного постера");
+      const shot = async (name) =>
+        p.screenshot({
+          path: "screenshots/nexora-generation-" + name + ".png",
+        });
+      await shot("mode");
+      await draft.press("Enter");
+      await p.waitForFunction(() => window.request?.generateImage === true);
+      const generation = (status, url) =>
+        reply("p", "generation", JSON.stringify({ id: "art", status, url }));
+      await generation("running");
+      await p.getByText("Играть", { exact: true }).waitFor();
+      await shot("wait");
+      await click("Играть");
+      await p.waitForFunction(() =>
+        document.querySelector(".star-score")?.textContent.includes("1"),
+      );
+      await p.keyboard.down("ArrowLeft");
+      await p.waitForTimeout(280);
+      await p.keyboard.up("ArrowLeft");
+      await shot("play");
+      await p.keyboard.press("Escape");
+      await click("Продолжить");
+      // Контрольное изображение для теста перехода от игры к результату.
+      const url = await p.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 1280;
+        canvas.height = 600;
+        const c = canvas.getContext("2d");
+        const sky = c.createLinearGradient(0, 0, 0, 600);
+        for (const [at, color] of [
+          [0, "#533b91"],
+          [0.45, "#fa8179"],
+          [0.7, "#ffcf84"],
+          [1, "#e89490"],
+        ])
+          sky.addColorStop(at, color);
+        c.fillStyle = sky;
+        c.fillRect(0, 0, 1280, 600);
+        c.fillStyle = "#fff0b0";
+        c.beginPath();
+        c.arc(735, 260, 134, 0, Math.PI * 2);
+        c.fill();
+        for (const [j, color] of [
+          "#b45b80",
+          "#823f75",
+          "#532f62",
+          "#241f47",
+          "#151631",
+        ].entries()) {
+          c.fillStyle = color;
+          c.beginPath();
+          c.moveTo(0, 600);
+          for (let i = 0; i < 42; i++)
+            c.lineTo(
+              i * 32,
+              350 +
+                j * 62 -
+                Math.abs(22 - i) * 10 +
+                Math.sin(i * 0.68 + j * 2) * 33 +
+                Math.cos(i * 13.97) * 13,
+            );
+          c.lineTo(1280, 600);
+          c.fill();
+        }
+        return canvas.toDataURL();
+      });
+      await generation("ready", url);
+      await reply("p", "completed");
+      await p.getByText("Изображение готово").waitFor();
+      assert.equal(await p.locator(".starfield").count(), 0);
+      await p.locator(".generation img").evaluate((img) => img.decode());
+      await shot("ready");
+      await click("Скачать");
+      assert.equal(
+        await p.evaluate(() => window.saved.text),
+        url.split(",")[1],
+      );
+      await p.locator(".generation .image-preview").click();
+      await p.getByLabel("Закрыть просмотр").click();
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.NEXORA_FOLLOWUP_PREVIEW) {
       const request = "Проверь, как работает поиск по проекту";
       const before =

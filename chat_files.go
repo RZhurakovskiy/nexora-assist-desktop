@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,11 +15,22 @@ import (
 type ChatFiles struct{ ctx context.Context }
 
 func (c *ChatFiles) Save(format, data string) (bool, error) {
-	if format != "txt" && format != "json" {
+	title := "Скачать чат"
+	if format == "png" || format == "jpeg" || format == "webp" {
+		title = "Сохранить изображение"
+		if len(data) > 16<<20 {
+			return false, errors.New("слишком большой файл")
+		}
+		raw, err := base64.StdEncoding.DecodeString(data)
+		if err != nil || http.DetectContentType(raw) != "image/"+format {
+			return false, errors.New("неверный формат изображения")
+		}
+		data = string(raw)
+	} else if format != "txt" && format != "json" {
 		return false, errors.New("неизвестный формат")
 	}
 	path, err := runtime.SaveFileDialog(c.ctx, runtime.SaveDialogOptions{
-		Title: "Скачать чат", DefaultFilename: "Nexora-" + time.Now().Format("2006-01-02-150405") + "." + format,
+		Title: title, DefaultFilename: "Nexora-" + time.Now().Format("2006-01-02-150405") + "." + format,
 		Filters: []runtime.FileFilter{{DisplayName: strings.ToUpper(format), Pattern: "*." + format}},
 	})
 	if err != nil || path == "" {

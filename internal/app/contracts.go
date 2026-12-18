@@ -25,14 +25,21 @@ type Question struct {
 	Descriptions []string `json:"descriptions,omitempty"`
 }
 
+type GeneratedImage struct {
+	ID     string `json:"id"`
+	Status string `json:"status"`
+	URL    string `json:"url,omitempty"`
+}
+
 type Message struct {
-	Actions     []string     `json:"actions,omitempty"`
-	Questions   []Question   `json:"questions,omitempty"`
-	Images      []string     `json:"images,omitempty"`
-	ID          string       `json:"id"`
-	Role        string       `json:"role"`
-	Text        string       `json:"text"`
-	Attachments []Attachment `json:"attachments"`
+	Generated   []GeneratedImage `json:"generated,omitempty"`
+	Actions     []string         `json:"actions,omitempty"`
+	Questions   []Question       `json:"questions,omitempty"`
+	Images      []string         `json:"images,omitempty"`
+	ID          string           `json:"id"`
+	Role        string           `json:"role"`
+	Text        string           `json:"text"`
+	Attachments []Attachment     `json:"attachments"`
 }
 
 type Task struct {
@@ -55,15 +62,16 @@ type ChatError struct {
 }
 
 type Request struct {
-	FullAccess bool     `json:"fullAccess,omitempty"`
-	Skill      string   `json:"skill,omitempty"`
-	Project    bool     `json:"project,omitempty"`
-	Model      string   `json:"model,omitempty"`
-	Effort     string   `json:"effort,omitempty"`
-	Images     []string `json:"images,omitempty"`
-	ThreadID   int      `json:"threadId"`
-	TaskID     string   `json:"taskId"`
-	Text       string   `json:"text"`
+	GenerateImage bool     `json:"generateImage,omitempty"`
+	FullAccess    bool     `json:"fullAccess,omitempty"`
+	Skill         string   `json:"skill,omitempty"`
+	Project       bool     `json:"project,omitempty"`
+	Model         string   `json:"model,omitempty"`
+	Effort        string   `json:"effort,omitempty"`
+	Images        []string `json:"images,omitempty"`
+	ThreadID      int      `json:"threadId"`
+	TaskID        string   `json:"taskId"`
+	Text          string   `json:"text"`
 }
 
 type RateWindow struct {

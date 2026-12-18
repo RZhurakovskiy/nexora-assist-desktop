@@ -37,6 +37,10 @@ func offlineReply(t *testing.T, gate <-chan struct{}, reply func(*http.Request) 
 	f := &fixture{Config: config(t)}
 	t.Setenv("NO_PROXY", "127.0.0.1,localhost")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/images/generations" {
+			json.NewEncoder(w).Encode(params{"created": 1, "data": []params{{"b64_json": examplePNG}}})
+			return
+		}
 		if r.URL.Path != "/v1/responses" || r.Method != "POST" {
 			http.NotFound(w, r)
 			return
@@ -103,14 +107,15 @@ func offlineReply(t *testing.T, gate <-chan struct{}, reply func(*http.Request) 
 		t.Fatal(err)
 	}
 	// Фоновая загрузка плагинов может продолжаться во время удаления временного профиля.
-	settings := fmt.Sprintf(`model_provider="nexora_test"
+	settings := fmt.Sprintf(`chatgpt_base_url="%[1]s"
+model_provider="nexora_test"
 model="test"
 [features]
 plugins=false
 remote_plugin=false
 [model_providers.nexora_test]
 name="Nexora Test"
-base_url="%s/v1"
+base_url="%[1]s/v1"
 wire_api="responses"
 requires_openai_auth=false
 `, srv.URL)

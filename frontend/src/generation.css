@@ -1,0 +1,131 @@
+.generate-toggle,
+.generation header,
+.generation footer,
+.generation footer button,
+.star-menu button,
+.star-pause {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.generate-toggle {
+  padding: 7px;
+  border-radius: 9px;
+  color: inherit;
+  flex-shrink: 0;
+}
+.generate-toggle:enabled:hover,
+.generate-toggle[aria-pressed="true"] {
+  background: #8052e130;
+  color: #ae8aff;
+}
+.generate-toggle span {
+  font-size: 13px;
+}
+@media (max-width: 1020px) {
+  .generate-toggle span {
+    display: none;
+  }
+}
+.generation {
+  width: min(100%, 640px);
+  overflow: hidden;
+  border: 1px solid #9487be50;
+  border-radius: 16px;
+  margin: 10px 0;
+  background: #8871af09;
+}
+.generation header,
+.generation footer {
+  font-size: 13px;
+  padding: 10px 14px;
+}
+.generation header svg,
+.generation footer button {
+  color: #a884ff;
+}
+.generation footer {
+  justify-content: space-between;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+.generation header span,
+.generation footer span {
+  opacity: 0.72;
+}
+.starfield {
+  position: relative;
+  color: white;
+  background: #131436;
+}
+.starfield canvas {
+  width: 100%;
+  display: block;
+  touch-action: none;
+  outline-offset: -2px;
+  outline-color: #a884ff;
+}
+.starfield canvas[tabindex="0"] {
+  cursor: crosshair;
+}
+.star-menu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  background: linear-gradient(90deg, #090e260a, #0d0a29b0, #090e260a);
+  font-size: 14px;
+}
+.star-menu strong {
+  font-size: clamp(18px, 2.4vw, 27px);
+  letter-spacing: -0.03em;
+}
+.star-menu button {
+  margin-top: 7px;
+  background: #f1ebff;
+  color: #2d1f58;
+  padding: 8px 18px;
+  font-weight: 600;
+  border-radius: 30px;
+}
+.star-menu button:hover {
+  background: white;
+}
+.star-score,
+.star-pause {
+  position: absolute;
+  top: 12px;
+  background: #0d0b28aa;
+  border-radius: 20px;
+  padding: 7px 12px;
+}
+.star-score {
+  left: 12px;
+  color: #ffe580;
+  font: 600 15px system-ui;
+  pointer-events: none;
+}
+.star-score span {
+  color: #ff858e;
+  margin-left: 10px;
+  letter-spacing: 3px;
+}
+.star-pause {
+  right: 12px;
+  color: white;
+}
+.generation .image-preview {
+  display: block;
+  width: 100%;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+}
+.generation .image-preview img {
+  width: 100%;
+  max-width: none;
+  max-height: 420px;
+  object-fit: contain;
+}

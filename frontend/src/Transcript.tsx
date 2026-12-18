@@ -6,6 +6,7 @@ import { DocumentButton } from "./DocumentViewer";
 import { ChangeList } from "./Action";
 import { Activity } from "./Activity";
 import { CheckCheck, ChevronDown, Terminal, TimerReset } from "lucide-react";
+import { Generation } from "./Generation";
 import { Attachments } from "./Images";
 import type { Thread } from "./store";
 import type { Message } from "./shared/contracts";
@@ -166,6 +167,9 @@ export const Bubble = memo(function Bubble({
         ) : (
           <Body text={message.text} profile={profile} />
         )}
+        {message.generated?.map((image) => (
+          <Generation key={image.id} image={image} />
+        ))}
         {message.documents?.map((doc) => (
           <DocumentButton key={doc.id} owner={profile} file={doc} />
         ))}

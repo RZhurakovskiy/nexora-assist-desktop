@@ -20,6 +20,9 @@ func TestChatFile(t *testing.T) {
 	if err := writeChat(dir, "текст"); err == nil {
 		t.Fatal("ожидалась ошибка")
 	}
+	if ok, err := (&ChatFiles{}).Save("png", "bm90IGFuIGltYWdl"); ok || err == nil {
+		t.Fatal("файл не является изображением")
+	}
 	if ok, err := (&ChatFiles{}).Save("exe", ""); ok || err == nil {
 		t.Fatal("неверный формат")
 	}

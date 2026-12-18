@@ -52,6 +52,7 @@ func classify(message string) error {
 
 // Карта ожиданий и счётчик принадлежат только этому процессу.
 type Client struct {
+	home           string
 	onLimits       func(Limits)
 	routes         map[string]*turnInbox
 	acceptRequests atomic.Bool
@@ -177,6 +178,7 @@ func connect(cfg Config) (*Client, error) {
 		return nil, err
 	}
 	c := &Client{requests: make(chan envelope, 32), p: p, pending: make(map[uint64]chan envelope), outgoing: make(chan params, 32), events: make(chan notification, 1024), done: make(chan struct{})}
+	c.home = cfg.Home
 	c.wg.Add(3)
 	go func() { defer c.wg.Done(); defer c.stop(); c.read() }()
 	go func() { defer c.wg.Done(); defer c.stop(); c.write() }()

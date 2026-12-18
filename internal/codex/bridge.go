@@ -393,6 +393,13 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 		for _, i := range page.Data[n].Items {
 			msg := app.Message{ID: i.ID, Attachments: []app.Attachment{}}
 			switch i.Type {
+			case "imageGeneration":
+				if includeImages {
+					msg.Role = "assistant"
+					msg.Generated = []app.GeneratedImage{generatedImage(i, page.home, &remaining)}
+					list = append(list, msg)
+				}
+				continue
 			case "fileChange":
 				if includeImages && patchBudget > 0 {
 					i.eachEdit(func(text string) {
@@ -663,6 +670,9 @@ func (b *Bridge) run(ctx context.Context, c *Client, t *activeTurn, req app.Requ
 	if req.Project && dir == b.profile.DefaultProject {
 		watch = watchProjects(req.TaskID, dir, b.desktop())
 	}
+	if req.GenerateImage {
+		t.extra = append(t.extra, "Создай изображение по запросу пользователя с помощью встроенного инструмента image_gen. Если инструмент недоступен, сообщи об этом без запуска команд и внешних сервисов.")
+	}
 	e.TurnID, err = c.startTurn(b.life, id, req.Text, t.model, req.Effort, req.Images, t.extra, projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: t.skill})
 	if err == nil {
 		turn := e.TurnID
@@ -782,7 +792,13 @@ func (b *Bridge) recoverTurn(ctx context.Context, failed *Client, t *activeTurn,
 			continue
 		}
 		var parts []string
+		recovered := newGenerations(page.home, func(u Update) {
+			e.Kind, e.Text = u.Kind, u.Text
+			b.emit(*e)
+			e.Seq++
+		})
 		for _, i := range turn.Items {
+			recovered.observe(i, true)
 			if len(i.questions()) > 0 {
 				u := i.questionUpdate()
 				e.Kind, e.Text = u.Kind, u.Text

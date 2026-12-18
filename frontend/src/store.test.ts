@@ -103,6 +103,31 @@ test("пакет обновлений сохраняет ключ и после�
   expect(last().text).toBe("итог");
 });
 
+test("генерация меняет карточку на результат и снимает режим после отправки", async () => {
+  const state = useChat.getState();
+  state.createThread();
+  const id = useChat.getState().active;
+  const current = () => useChat.getState().threads.find((t) => t.id === id)!;
+  state.update(id, (t) => ({ ...t, generateImage: true, draft: "Пейзаж" }));
+  let requested = false;
+  await send(id, async (req, append) => {
+    requested = !!req.generateImage;
+    const image = (id: string, status: string) =>
+      append(JSON.stringify({ id, status }), false, "generation");
+    image("one", "running");
+    image("one", "ready");
+    image("one", "ready");
+    image("two", "running");
+    return { kind: "cancelled" };
+  });
+  expect(requested).toBe(true);
+  expect(current().generateImage).toBeFalsy();
+  expect(current().messages.at(-1)?.generated).toEqual([
+    { id: "one", status: "ready" },
+  ]);
+  expect(current().task?.status).toBe("cancelled");
+});
+
 test("дополнения разделяют ответ даже до отрисовки и при замене текста хода", async () => {
   const state = useChat.getState();
   state.createThread();

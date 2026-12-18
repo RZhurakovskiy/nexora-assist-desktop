@@ -32,6 +32,7 @@ import {
   Archive,
   ChevronRight,
   ImagePlus,
+  WandSparkles,
   ArrowUp,
   Check,
   Plug,
@@ -986,7 +987,9 @@ export function App({
                     placeholder={
                       thread.waiting
                         ? "Ответьте в карточке выше. Здесь можно оставить черновик…"
-                        : "Напишите сообщение…"
+                        : thread.generateImage
+                          ? "Опишите изображение, которое хотите создать…"
+                          : "Напишите сообщение…"
                     }
                     rows={2}
                     maxLength={4000}
@@ -1022,6 +1025,24 @@ export function App({
                         }}
                       />
                     </label>
+                    <button
+                      type="button"
+                      className="generate-toggle"
+                      aria-pressed={!!thread.generateImage}
+                      disabled={working || pending}
+                      title="Создать изображение"
+                      aria-label="Создать изображение"
+                      onClick={() => {
+                        update(active, (t) => ({
+                          ...t,
+                          generateImage: !t.generateImage,
+                        }));
+                        input.current?.focus();
+                      }}
+                    >
+                      <WandSparkles size={18} />
+                      {thread.generateImage && <span>Изображение</span>}
+                    </button>
                     {thread.model && (
                       <div className="options chat-settings">
                         <Picker
