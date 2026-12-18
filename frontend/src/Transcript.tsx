@@ -1,3 +1,4 @@
+import { tr, useLanguage, locale } from "./i18n";
 import { useWindowVisible } from "./visibility";
 import { useDisplay, withoutEmoji } from "./display";
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -69,7 +70,7 @@ function LiveBody({
       return;
     }
     if (frame.current || current.current === text) return;
-    const segments = new Intl.Segmenter("ru", { granularity: "grapheme" });
+    const segments = new Intl.Segmenter(locale(), { granularity: "grapheme" });
     let last = performance.now();
     function advance(now: number) {
       const full = target.current;
@@ -123,6 +124,7 @@ export const Bubble = memo(function Bubble({
   approval?: boolean;
 }) {
   const hide = useDisplay((s) => s.hideEmoji);
+  useLanguage();
   const [actionsOpen, setActionsOpen] = useState(false);
   const commands = useMemo(
     () => message.actions?.filter((a) => a.startsWith("Команда · ")),
@@ -143,11 +145,13 @@ export const Bubble = memo(function Bubble({
               <span className="addition-receipt" role="status">
                 <CheckCheck aria-hidden size={16} />
                 {count === 1
-                  ? "Дополнение принято"
-                  : "Все дополнения приняты · " + count}
+                  ? tr("Дополнение принято")
+                  : tr("Все дополнения приняты ·") + " " + count}
               </span>
             )}
-            {text && <CopyMessage text={text} label="Копировать сообщение" />}
+            {text && (
+              <CopyMessage text={text} label={tr("Копировать сообщение")} />
+            )}
           </div>
         )}
       </div>
@@ -182,7 +186,8 @@ export const Bubble = memo(function Bubble({
               {activity && <Activity {...activity} approval={!!approval} />}
               <span className="action-count">
                 <Terminal aria-hidden />
-                Команды{commands.length > 1 ? " (" + commands.length + ")" : ""}
+                {tr("Команды")}
+                {commands.length > 1 ? " (" + commands.length + ")" : ""}
                 <ChevronDown aria-hidden />
               </span>
             </summary>
@@ -192,7 +197,7 @@ export const Bubble = memo(function Bubble({
                   key={i}
                   className="max-h-72 overflow-auto whitespace-pre-wrap"
                 >
-                  {a}
+                  {a.replace(/^Команда ·/, tr("Команда ·"))}
                 </pre>
               ))}
           </details>
@@ -215,13 +220,14 @@ export const Bubble = memo(function Bubble({
         {!streaming && (message.text || message.duration) && (
           <div className="message-meta caption">
             {message.text && (
-              <CopyMessage text={message.text} label="Копировать ответ" />
+              <CopyMessage text={message.text} label={tr("Копировать ответ")} />
             )}
             {message.duration && (
               <span>
-                Время выполнения · {Math.floor(message.duration / 60) || ""}
-                {message.duration >= 60 ? " мин " : ""}
-                {message.duration % 60} сек
+                {tr("Время выполнения ·")}{" "}
+                {Math.floor(message.duration / 60) || ""}
+                {message.duration >= 60 ? " " + tr("мин") + " " : ""}
+                {message.duration % 60} {tr("сек")}
               </span>
             )}
           </div>

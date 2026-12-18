@@ -1,0 +1,45 @@
+﻿.language-settings {
+  margin-block: 16px;
+  border-block: 1px solid var(--line);
+  padding-block: 14px;
+  display: grid;
+  gap: 7px;
+}
+.language-settings h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 600;
+}
+.language-settings h3 svg {
+  color: var(--accent);
+}
+.language-settings > span {
+  margin-top: 5px;
+  font-size: var(--size-control);
+}
+.language-compact {
+  margin-top: 24px;
+  width: 100%;
+}
+.language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--side);
+}
+.language-picker button {
+  flex: 1 0 auto;
+  padding: 7px 6px;
+  border-radius: 8px;
+  font-size: var(--size-control);
+  color: var(--muted);
+}
+.language-picker [aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  font-weight: 600;
+}

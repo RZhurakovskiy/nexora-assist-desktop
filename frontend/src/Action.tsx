@@ -1,3 +1,4 @@
+import { tr, useLanguage, locale } from "./i18n";
 import { memo, useMemo, useState } from "react";
 import { ChevronRight, FileCode2, FileDiff, Files } from "lucide-react";
 import { fromAnswer, type Change } from "./review/patch";
@@ -24,6 +25,7 @@ export const ChangeList = memo(function ChangeList({
   actions?: string[];
   folder?: string;
 }) {
+  useLanguage();
   const files = useMemo(
     () => fromAnswer(diff, actions ?? [], folder),
     [diff, actions, folder],
@@ -32,11 +34,13 @@ export const ChangeList = memo(function ChangeList({
   if (!files.length) return null;
   const form = forms.select(files.length);
   const title =
-    form === "one"
-      ? "Изменён " + files.length + " файл"
-      : form === "few"
-        ? "Изменено " + files.length + " файла"
-        : "Изменено " + files.length + " файлов";
+    locale() !== "ru"
+      ? tr("Изменено файлов") + ": " + files.length
+      : form === "one"
+        ? tr("Изменён") + " " + files.length + (" " + tr("файл"))
+        : form === "few"
+          ? tr("Изменено") + " " + files.length + (" " + tr("файла"))
+          : tr("Изменено") + " " + files.length + (" " + tr("файлов"));
   const total = files.reduce(
     (s, f) => ({ plus: s.plus + f.plus, minus: s.minus + f.minus }),
     { plus: 0, minus: 0 },
@@ -89,7 +93,7 @@ function FilePatch({ file }: { file: Change }) {
         (file.patch.trim() ? (
           <Patch text={file.patch} />
         ) : (
-          <p className="caption">Нет построчных данных.</p>
+          <p className="caption">{tr("Нет построчных данных.")}</p>
         ))}
     </details>
   );
@@ -108,7 +112,7 @@ function Patch({ text }: { text: string }) {
   return (
     <>
       <button aria-pressed={wrap} onClick={() => setWrap(!wrap)}>
-        {wrap ? "В одну строку" : "Переносить строки"}
+        {wrap ? tr("В одну строку") : tr("Переносить строки")}
       </button>
       <div className="patch-scroll">
         <code style={{ whiteSpace: wrap ? "pre-wrap" : "pre" }}>
@@ -141,7 +145,7 @@ function Patch({ text }: { text: string }) {
         </code>
         {limit < lines.length && (
           <button onClick={() => setLimit(limit + pageSize)}>
-            Показать ещё · {limit} из {lines.length}
+            {tr("Показать ещё ·")} {limit} {tr("из")} {lines.length}
           </button>
         )}
       </div>

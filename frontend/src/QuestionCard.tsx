@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -65,7 +66,8 @@ export function QuestionCard({
       <details className="question-past" data-message={message.id}>
         <summary>
           {required
-            ? (state === "sent" ? "Ответ отправлен" : "Вопрос закрыт") + " · "
+            ? (state === "sent" ? tr("Ответ отправлен") : tr("Вопрос закрыт")) +
+              " · "
             : ""}
           {questions[0].title}
         </summary>
@@ -87,13 +89,13 @@ export function QuestionCard({
           <MessageCircleQuestion aria-hidden />
         )}
         {required
-          ? "Жду вашего ответа"
+          ? tr("Жду вашего ответа")
           : collapsed
             ? question.title
-            : "Вопрос к вам"}
+            : tr("Вопрос к вам")}
         {multiple && (
           <span>
-            {index + 1} из {questions.length}
+            {index + 1} {tr("из")} {questions.length}
           </span>
         )}
         <ChevronDown aria-hidden />
@@ -126,38 +128,42 @@ export function QuestionCard({
             maxLength={4000}
             value={reply.note}
             aria-label={
-              reply.option === undefined ? "Свой ответ" : "Комментарий к выбору"
+              reply.option === undefined
+                ? tr("Свой ответ")
+                : tr("Комментарий к выбору")
             }
             placeholder={
               reply.option === undefined
-                ? "Свой ответ…"
-                : "Добавить комментарий (необязательно)…"
+                ? tr("Свой ответ…")
+                : tr("Добавить комментарий (необязательно)…")
             }
             onChange={(e) => edit({ note: e.target.value })}
           />
-          {tooLong && <p role="alert">Сократите ответ до 4000 символов.</p>}
+          {tooLong && (
+            <p role="alert">{tr("Сократите ответ до 4000 символов.")}</p>
+          )}
           {state === "failed" && (
             <p role="alert">
               {required
-                ? "Не удалось передать ответ. Повторите отправку."
-                : "Ответ не подтверждён. Проверьте беседу перед повтором."}
+                ? tr("Не удалось передать ответ. Повторите отправку.")
+                : tr("Ответ не подтверждён. Проверьте беседу перед повтором.")}
             </p>
           )}
           <div className="question-buttons">
             {index > 0 && (
               <button type="button" onClick={() => go(index - 1)}>
                 <ArrowLeft aria-hidden />
-                Назад
+                {tr("Назад")}
               </button>
             )}
             <span className="caption">
               {state === "sending"
-                ? "Отправляем…"
+                ? tr("Отправляем…")
                 : required
-                  ? "Продолжу после ответа"
+                  ? tr("Продолжу после ответа")
                   : live
-                    ? "Отправится как дополнение"
-                    : "Отправится в этот чат"}
+                    ? tr("Отправится как дополнение")
+                    : tr("Отправится в этот чат")}
             </span>
             {last ? (
               <button
@@ -166,7 +172,7 @@ export function QuestionCard({
                 disabled={tooLong || values.some((v) => !v)}
                 onClick={() => onAnswer(text, parts)}
               >
-                Отправить ответ
+                {tr("Отправить ответ")}
                 <Send aria-hidden />
               </button>
             ) : (
@@ -176,7 +182,7 @@ export function QuestionCard({
                 disabled={!values[index]}
                 onClick={() => go(index + 1)}
               >
-                Далее
+                {tr("Далее")}
                 <ArrowRight aria-hidden />
               </button>
             )}

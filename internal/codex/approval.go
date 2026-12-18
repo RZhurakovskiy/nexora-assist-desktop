@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/google/uuid"
 	"strings"
 	"time"
@@ -83,11 +84,11 @@ func (b *activeTurn) approve(ctx context.Context, done <-chan struct{}, r envelo
 		if strings.TrimSpace(p.Command) == "" || p.Cwd == "" {
 			return false
 		}
-		label = "Команда в " + p.Cwd + "\n" + p.Command
+		label = locales.Text("Команда в") + " " + p.Cwd + "\n" + p.Command
 	case fileApproval:
-		label = "Изменить файлы в " + b.dir
+		label = locales.Text("Изменить файлы в") + " " + b.dir
 		if p.GrantRoot != "" {
-			label = "Разрешить запись в " + p.GrantRoot
+			label = locales.Text("Разрешить запись в") + " " + p.GrantRoot
 		}
 	default:
 		return false

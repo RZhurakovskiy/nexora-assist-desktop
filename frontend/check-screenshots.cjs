@@ -7,6 +7,7 @@ const path = require("node:path");
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage({
+      locale: "ru-RU",
       viewport: { width: 1150, height: 840 },
     });
     page.setDefaultTimeout(7500);

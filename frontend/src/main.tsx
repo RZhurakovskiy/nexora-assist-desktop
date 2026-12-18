@@ -1,18 +1,38 @@
+import { LanguageSettings } from "./LanguageSettings";
+import { tr, useLanguage, locale } from "./i18n";
 import { About, ProfileName, profileName } from "./Appearance";
 import { ExportChat } from "./ExportChat";
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
 import { Cpu, Brain, GraduationCap, SquareTerminal } from "lucide-react";
 const levels: Record<string, string> = {
-  none: "Без рассуждения",
-  minimal: "Минимальный",
-  low: "Низкий",
-  medium: "Средний",
-  high: "Высокий",
-  xhigh: "Очень высокий",
-  max: "Максимальный",
-  ultra: "Ультра",
-  persistent: "Длительный",
+  get none() {
+    return tr("Без рассуждения");
+  },
+  get minimal() {
+    return tr("Минимальный");
+  },
+  get low() {
+    return tr("Низкий");
+  },
+  get medium() {
+    return tr("Средний");
+  },
+  get high() {
+    return tr("Высокий");
+  },
+  get xhigh() {
+    return tr("Очень высокий");
+  },
+  get max() {
+    return tr("Максимальный");
+  },
+  get ultra() {
+    return tr("Ультра");
+  },
+  get persistent() {
+    return tr("Длительный");
+  },
 };
 import { Bubble, useReadingPosition } from "./Transcript";
 import { IntegrationSettings, Integrations } from "./Integrations";
@@ -69,6 +89,7 @@ export function App({
   initialTheme: string;
   profiles: Profile[];
 }) {
+  useLanguage();
   const [rawProfiles, setProfiles] = useState(initialProfiles);
   const sessions = useSessions();
   const profiles = rawProfiles.map((p, i) => ({
@@ -87,7 +108,8 @@ export function App({
   const thread = all.find((t) => t.id === active)!;
   const owner = thread.profileId;
   const [editingName, editName] = useState(false);
-  const currentName = profiles.find((p) => p.id === owner)?.name || "Профиль";
+  const currentName =
+    profiles.find((p) => p.id === owner)?.name || tr("Профиль");
   function rename(name: string) {
     setProfiles((current) =>
       current.map((p) => (p.id === owner ? { ...p, name } : p)),
@@ -325,7 +347,7 @@ export function App({
       ) ||
       selection.length + (thread.images?.length ?? 0) > 4
     ) {
-      warn("До четырёх PNG, JPEG или WebP по 3 МБ");
+      warn(tr("До четырёх PNG, JPEG или WebP по 3 МБ"));
       return;
     }
     try {
@@ -346,7 +368,7 @@ export function App({
       }));
       warn("");
     } catch {
-      warn("Не удалось прочитать изображение");
+      warn(tr("Не удалось прочитать изображение"));
     }
   }
   const hasInput = !!thread.draft.trim() || !!thread.images?.length;
@@ -415,7 +437,7 @@ export function App({
         {drawer && (
           <button
             className="scrim fixed inset-0"
-            aria-label="Закрыть меню"
+            aria-label={tr("Закрыть меню")}
             onClick={() => collapse(true)}
           />
         )}
@@ -425,7 +447,7 @@ export function App({
               <button
                 className="icon ml-auto"
                 autoFocus
-                aria-label="Скрыть панель"
+                aria-label={tr("Скрыть панель")}
                 onClick={() => collapse(true)}
               >
                 <X />
@@ -434,7 +456,7 @@ export function App({
             {!!profiles.length && (
               <div className="account-list">
                 <div className="account-list-top">
-                  <span>Аккаунты</span>
+                  <span>{tr("Аккаунты")}</span>
                   <Dialog.Root
                     key={owner}
                     open={editingName}
@@ -450,18 +472,24 @@ export function App({
                         toolsBusy ||
                         sessions[owner]?.phase !== "ready"
                       }
-                      title={"Переименовать профиль «" + currentName + "»"}
+                      title={
+                        tr("Переименовать профиль «") +
+                        currentName +
+                        (locale() === "ru" ? "»" : "”")
+                      }
                     >
-                      <Pencil aria-hidden /> Переименовать
+                      <Pencil aria-hidden /> {tr("Переименовать")}
                     </Dialog.Trigger>
                     <Dialog.Portal>
                       <Dialog.Overlay className="scrim fixed inset-0" />
                       <Dialog.Content className="modal profile-editor">
                         <Dialog.Title className="text-xl font-semibold">
-                          Переименовать профиль
+                          {tr("Переименовать профиль")}
                         </Dialog.Title>
                         <Dialog.Description className="caption mt-2">
-                          Имя изменится только в Nexora на этом компьютере.
+                          {tr(
+                            "Имя изменится только в Nexora на этом компьютере.",
+                          )}
                         </Dialog.Description>
                         <ProfileName
                           id={owner}
@@ -474,7 +502,7 @@ export function App({
                         />
                         <Dialog.Close
                           className="icon absolute top-4 right-4"
-                          aria-label="Закрыть"
+                          aria-label={tr("Закрыть")}
                         >
                           <X />
                         </Dialog.Close>
@@ -502,9 +530,11 @@ export function App({
               }}
             >
               <SquarePen />
-              Новый чат
+              {tr("Новый чат")}
             </button>
-            <div className="caption section-label px-3 pt-2">Беседы</div>
+            <div className="caption section-label px-3 pt-2">
+              {tr("Беседы")}
+            </div>
             <nav className="min-h-0 flex-1 overflow-auto">
               {threads
                 .filter((t) => t.model && t.mode === remote.mode)
@@ -522,14 +552,19 @@ export function App({
                     >
                       <MessageSquare />
                       {t.unread && (
-                        <span className="unread" aria-label="Новый ответ" />
+                        <span
+                          className="unread"
+                          aria-label={tr("Новый ответ")}
+                        />
                       )}
                       <span className="truncate">
-                        {t.mode === "project" ? "Nexora Code · " : "Чат · "}
+                        {t.mode === "project"
+                          ? "Nexora Code · "
+                          : tr("Чат ·") + " "}
                         {t.messages[0]?.text ||
                           (t.messages[0]?.images?.length
-                            ? "Изображение"
-                            : "Новый чат")}
+                            ? tr("Изображение")
+                            : tr("Новый чат"))}
                       </span>
                     </button>
                     {accounts && t.messages.length > 0 && (
@@ -557,12 +592,12 @@ export function App({
                           aria-hidden
                           className="motion-safe:animate-spin"
                         />{" "}
-                        Обновляем сессию…
+                        {tr("Обновляем сессию…")}
                       </div>
                     )}
                     {adding && (
                       <p role="status" className="caption px-3">
-                        Войдите в другой аккаунт ChatGPT в браузере.
+                        {tr("Войдите в другой аккаунт ChatGPT в браузере.")}
                       </p>
                     )}
                     <button
@@ -573,7 +608,7 @@ export function App({
                           : codex.Cancel(""))
                       }
                     >
-                      Отменить
+                      {tr("Отменить")}
                     </button>
                   </>
                 ) : (
@@ -585,7 +620,7 @@ export function App({
                         onClick={() => void addProfile()}
                       >
                         <UserPlus />
-                        Добавить профиль
+                        {tr("Добавить профиль")}
                       </button>
                     )}
                     <button
@@ -596,12 +631,12 @@ export function App({
                       {refreshed === owner && owner ? (
                         <>
                           <Check />
-                          <span role="status">Сессия обновлена</span>
+                          <span role="status">{tr("Сессия обновлена")}</span>
                         </>
                       ) : (
                         <>
                           <Plug />
-                          Обновить сессию
+                          {tr("Обновить сессию")}
                         </>
                       )}
                     </button>
@@ -612,7 +647,7 @@ export function App({
                         onClick={() => void account("logout")}
                       >
                         <LogOut />
-                        Выйти из профиля
+                        {tr("Выйти из профиля")}
                       </button>
                     )}
                   </>
@@ -638,16 +673,16 @@ export function App({
             >
               <Dialog.Trigger className="row">
                 <Settings2 />
-                Настройки
+                {tr("Настройки")}
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Overlay className="scrim fixed inset-0" />
                 <Dialog.Content className="modal">
                   <Dialog.Title className="text-xl font-semibold">
-                    Настройки
+                    {tr("Настройки")}
                   </Dialog.Title>
                   <Dialog.Description className="caption mt-1 mb-5">
-                    Беседы, оформление и уведомления
+                    {tr("Беседы, оформление и уведомления")}
                   </Dialog.Description>
                   {codex?.BrowseHistory && (
                     <button
@@ -656,7 +691,7 @@ export function App({
                       onClick={() => showLibrary("settingsArchive")}
                     >
                       <Archive aria-hidden />
-                      Архив бесед
+                      {tr("Архив бесед")}
                       <ChevronRight className="ml-auto" aria-hidden />
                     </button>
                   )}
@@ -669,14 +704,15 @@ export function App({
                       }}
                     />
                   )}
+                  <LanguageSettings />
                   <SystemSettings />
-                  <h3 className="mt-4 mb-2 font-semibold">Тема</h3>
+                  <h3 className="mt-4 mb-2 font-semibold">{tr("Тема")}</h3>
                   <div className="themes">
                     {(
                       [
-                        ["system", "Системная", Laptop],
-                        ["light", "Светлая", Sun],
-                        ["dark", "Тёмная", Moon],
+                        ["system", tr("Системная"), Laptop],
+                        ["light", tr("Светлая"), Sun],
+                        ["dark", tr("Тёмная"), Moon],
                         ["graphite", "Graphite", Moon],
                         ["midnight", "Midnight", Moon],
                         ["oled", "OLED", Moon],
@@ -725,7 +761,7 @@ export function App({
                   <About />
                   <Dialog.Close
                     className="icon absolute top-4 right-4"
-                    aria-label="Закрыть"
+                    aria-label={tr("Закрыть")}
                   >
                     <X />
                   </Dialog.Close>
@@ -738,9 +774,9 @@ export function App({
           <header className="flex items-center gap-3 px-5 py-3">
             <button
               className="icon"
-              aria-label="Боковая панель"
+              aria-label={tr("Боковая панель")}
               aria-expanded={!collapsed}
-              title="Боковая панель (Ctrl+B)"
+              title={tr("Боковая панель (Ctrl+B)")}
               onClick={() => collapse(!collapsed)}
             >
               <PanelLeft />
@@ -750,14 +786,14 @@ export function App({
                 className="current-profile truncate"
                 title={profiles.find((p) => p.id === owner)?.name}
               >
-                {profiles.find((p) => p.id === owner)?.name || "Профиль"}
+                {profiles.find((p) => p.id === owner)?.name || tr("Профиль")}
               </span>
             )}
             {thread.model && remote && accounts && !browsing && (
               <div
                 className="mode-switch"
                 role="group"
-                aria-label="Режим беседы"
+                aria-label={tr("Режим беседы")}
                 data-mode={thread.mode}
               >
                 {(["chat", "project"] as const).map((mode) => {
@@ -772,7 +808,7 @@ export function App({
                       }}
                     >
                       <Icon aria-hidden />
-                      {mode === "chat" ? "Чат" : "Nexora Code"}
+                      {mode === "chat" ? tr("Чат") : "Nexora Code"}
                     </button>
                   );
                 })}
@@ -795,12 +831,12 @@ export function App({
                   <Dialog.Root key={"review-" + active} onOpenChange={cover}>
                     <Dialog.Trigger
                       className="review-trigger"
-                      title="Изменения проекта"
-                      aria-label="Изменения проекта"
+                      title={tr("Изменения проекта")}
+                      aria-label={tr("Изменения проекта")}
                       disabled={pending || toolsBusy}
                     >
                       <GitCompareArrows />
-                      <span>Изменения</span>
+                      <span>{tr("Изменения")}</span>
                     </Dialog.Trigger>
                     <Dialog.Portal>
                       <Dialog.Overlay className="fixed inset-0 bg-black/35" />
@@ -809,10 +845,12 @@ export function App({
                         aria-describedby={undefined}
                       >
                         <Dialog.Title className="sr-only">
-                          Изменения проекта
+                          {tr("Изменения проекта")}
                         </Dialog.Title>
                         <Suspense
-                          fallback={<p className="p-5">Загружаем просмотр…</p>}
+                          fallback={
+                            <p className="p-5">{tr("Загружаем просмотр…")}</p>
+                          }
                         >
                           <Review thread={thread} busy={profileBusy} />
                         </Suspense>
@@ -830,15 +868,15 @@ export function App({
                 )}
                 <button
                   className="browser-launch"
-                  title="Открыть сайт"
-                  aria-label="Открыть сайт"
+                  title={tr("Открыть сайт")}
+                  aria-label={tr("Открыть сайт")}
                   onClick={() => {
                     setTarget(undefined);
                     browse(true);
                   }}
                 >
                   <Globe />
-                  <span>Открыть сайт</span>
+                  <span>{tr("Открыть сайт")}</span>
                 </button>
               </div>
             )}
@@ -861,7 +899,7 @@ export function App({
                       disabled={profileBusy || pending}
                       onClick={() => void account("older")}
                     >
-                      Загрузить предыдущие сообщения
+                      {tr("Загрузить предыдущие сообщения")}
                     </button>
                   )}
                   {thread.messages.length === 0 ? (
@@ -928,7 +966,8 @@ export function App({
                 </section>
                 {away && (
                   <button className="jump-latest" onClick={jump}>
-                    <ArrowUp className="rotate-180" aria-hidden />К последним
+                    <ArrowUp className="rotate-180" aria-hidden />
+                    {tr("К последним")}
                   </button>
                 )}
               </div>
@@ -958,24 +997,25 @@ export function App({
                     }}
                   >
                     <span>
-                      {running.mode === "project" ? "Nexora Code" : "Чат"} ·{" "}
+                      {running.mode === "project" ? "Nexora Code" : tr("Чат")} ·{" "}
                       {running.approval
-                        ? "Ждёт разрешения"
+                        ? tr("Ждёт разрешения")
                         : running.waiting
-                          ? "Ждёт ответа"
-                          : "Ответ в процессе"}
+                          ? tr("Ждёт ответа")
+                          : tr("Ответ в процессе")}
                     </span>
-                    <span>Вернуться к ответу ↑</span>
+                    <span>{tr("Вернуться к ответу ↑")}</span>
                   </button>
                 )}
                 {steering && (
                   <p className="caption" role="status">
-                    Отправляем дополнение…
+                    {tr("Отправляем дополнение…")}
                   </p>
                 )}
                 {thread.followUpError && (
                   <p role="alert">
-                    Приём дополнения не подтверждён. {thread.followUpError}
+                    {tr("Приём дополнения не подтверждён.")}{" "}
+                    {thread.followUpError}
                   </p>
                 )}
                 {warning && <p role="alert">{warning}</p>}
@@ -996,14 +1036,16 @@ export function App({
                         void attach(e.clipboardData.files);
                       }
                     }}
-                    aria-label="Сообщение"
+                    aria-label={tr("Сообщение")}
                     ref={input}
                     placeholder={
                       thread.waiting
-                        ? "Ответьте в карточке выше. Здесь можно оставить черновик…"
+                        ? tr(
+                            "Ответьте в карточке выше. Здесь можно оставить черновик…",
+                          )
                         : thread.generateImage
-                          ? "Опишите изображение, которое хотите создать…"
-                          : "Напишите сообщение…"
+                          ? tr("Опишите изображение, которое хотите создать…")
+                          : tr("Напишите сообщение…")
                     }
                     rows={2}
                     maxLength={4000}
@@ -1025,7 +1067,7 @@ export function App({
                   <div className="compose-controls">
                     <label
                       className="icon cursor-pointer"
-                      title="Прикрепить изображение"
+                      title={tr("Прикрепить изображение")}
                     >
                       <ImagePlus />
                       <input
@@ -1044,8 +1086,8 @@ export function App({
                       className="generate-toggle"
                       aria-pressed={!!thread.generateImage}
                       disabled={working || pending}
-                      title="Создать изображение"
-                      aria-label="Создать изображение"
+                      title={tr("Создать изображение")}
+                      aria-label={tr("Создать изображение")}
                       onClick={() => {
                         update(active, (t) => ({
                           ...t,
@@ -1055,12 +1097,12 @@ export function App({
                       }}
                     >
                       <WandSparkles size={18} />
-                      {thread.generateImage && <span>Изображение</span>}
+                      {thread.generateImage && <span>{tr("Изображение")}</span>}
                     </button>
                     {thread.model && (
                       <div className="options chat-settings">
                         <Picker
-                          label="Модель"
+                          label={tr("Модель")}
                           icon={Cpu}
                           disabled={working || pending}
                           value={thread.model}
@@ -1072,12 +1114,12 @@ export function App({
                           }
                         />
                         <Picker
-                          label="Уровень рассуждения"
+                          label={tr("Уровень рассуждения")}
                           icon={Brain}
                           disabled={working || pending}
                           value={thread.effort ?? ""}
                           options={[
-                            { value: "", label: "По умолчанию" },
+                            { value: "", label: tr("По умолчанию") },
                             ...(
                               thread.models?.find(
                                 (m) => m.model === thread.model,
@@ -1097,7 +1139,7 @@ export function App({
                         />
                         {thread.mode === "chat" && accounts && (
                           <Picker
-                            label="Обучение"
+                            label={tr("Обучение")}
                             icon={GraduationCap}
                             value={thread.study || "off"}
                             disabled={working || pending}
@@ -1109,17 +1151,20 @@ export function App({
                               )
                             }
                             options={[
-                              { value: "off", label: "Без обучения" },
+                              { value: "off", label: tr("Без обучения") },
                               {
                                 value: "socratic",
-                                label: "Сократовский диалог",
+                                label: tr("Сократовский диалог"),
                               },
                               {
                                 value: "recall",
-                                label: "Активное вспоминание",
+                                label: tr("Активное вспоминание"),
                               },
-                              { value: "explain", label: "Метод Фейнмана" },
-                              { value: "practice", label: "Практика по шагам" },
+                              { value: "explain", label: tr("Метод Фейнмана") },
+                              {
+                                value: "practice",
+                                label: tr("Практика по шагам"),
+                              },
                             ]}
                           />
                         )}
@@ -1128,7 +1173,7 @@ export function App({
                     {busy && (
                       <button
                         className="icon stop"
-                        aria-label="Остановить"
+                        aria-label={tr("Остановить")}
                         onClick={() => stop(active)}
                       >
                         <Square />
@@ -1138,10 +1183,10 @@ export function App({
                       className="send icon"
                       title={
                         thread.waiting
-                          ? "Ответьте в карточке вопроса"
+                          ? tr("Ответьте в карточке вопроса")
                           : busy
-                            ? "Дополнить текущую задачу · Enter"
-                            : "Отправить · Enter"
+                            ? tr("Дополнить текущую задачу · Enter")
+                            : tr("Отправить · Enter")
                       }
                       disabled={
                         busy
@@ -1156,10 +1201,10 @@ export function App({
                       }
                       aria-label={
                         busy
-                          ? "Дополнить текущую задачу"
+                          ? tr("Дополнить текущую задачу")
                           : thread.task?.status === "failed"
-                            ? "Повторить"
-                            : "Отправить"
+                            ? tr("Повторить")
+                            : tr("Отправить")
                       }
                       onClick={submit}
                     >

@@ -11,6 +11,7 @@ const browser = await chromium.launch({
 try {
   for (const colorScheme of ["dark", "light"]) {
     const p = await browser.newPage({
+      locale: "ru-RU",
       colorScheme,
       viewport: { width: 1120, height: 760 },
     });

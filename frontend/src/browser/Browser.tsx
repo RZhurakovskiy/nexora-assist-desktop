@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useWindowVisible } from "../visibility";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -87,7 +88,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         if (live.current)
           setStatus({
             ...empty,
-            error: "Не удалось открыть встроенный браузер.",
+            error: tr("Не удалось открыть встроенный браузер."),
           });
       }
     });
@@ -155,7 +156,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
     warn("");
     const url = address(action === "open" ? requested : status.url);
     if (!url) {
-      warn("Введите адрес HTTP или HTTPS без логина и пароля.");
+      warn(tr("Введите адрес HTTP или HTTPS без логина и пароля."));
       return;
     }
     if (bridge) {
@@ -166,7 +167,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
       window.go ||
       !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
     ) {
-      warn("Для просмотра сайта откройте настольное приложение.");
+      warn(tr("Для просмотра сайта откройте настольное приложение."));
       return;
     }
     if (action === "open") {
@@ -203,12 +204,13 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         }}
       >
         <button type="button" className="return-chat" onClick={onBack}>
-          <MessageSquare />К чату
+          <MessageSquare />
+          {tr("К чату")}
         </button>
         <button
           type="button"
           className="icon"
-          aria-label="Назад"
+          aria-label={tr("Назад")}
           disabled={!status.back}
           onClick={() => navigate("back")}
         >
@@ -217,7 +219,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         <button
           type="button"
           className="icon"
-          aria-label="Вперёд"
+          aria-label={tr("Вперёд")}
           disabled={!status.forward}
           onClick={() => navigate("forward")}
         >
@@ -226,7 +228,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         <button
           type="button"
           className="icon"
-          aria-label="Обновить"
+          aria-label={tr("Обновить")}
           disabled={!status.url}
           onClick={() => navigate("reload")}
         >
@@ -239,10 +241,10 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         <div className="address">
           <input
             ref={field}
-            aria-label="Адрес сайта"
+            aria-label={tr("Адрес сайта")}
             autoComplete="off"
             spellCheck={false}
-            placeholder="example.com или localhost:5173"
+            placeholder={tr("example.com или localhost:5173")}
             value={draft}
             onFocus={(e) => e.target.select()}
             onChange={(e) => setDraft(e.target.value)}
@@ -250,7 +252,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
           <button
             type="submit"
             className="icon"
-            aria-label="Открыть"
+            aria-label={tr("Открыть")}
             disabled={!draft.trim()}
           >
             <ArrowUpRight />
@@ -259,7 +261,7 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
         <button
           type="button"
           className="icon"
-          aria-label="Закрыть браузер"
+          aria-label={tr("Закрыть браузер")}
           onClick={close}
         >
           <X />
@@ -267,21 +269,23 @@ export function Browser({ profile, visible, covered, onBack, target }: Props) {
       </form>
       {(warning || status.error) && (
         <p role="alert" className="browser-alert">
-          {warning || status.error}
+          {warning || tr(status.error ?? "")}
         </p>
       )}
       <div className="browser-page" ref={area} aria-busy={status.loading}>
         {!status.url ? (
           <div className="browser-start">
             <Globe />
-            <h2>Встроенный браузер</h2>
-            <p className="caption">Введите адрес сайта и нажмите Enter.</p>
+            <h2>{tr("Встроенный браузер")}</h2>
+            <p className="caption">
+              {tr("Введите адрес сайта и нажмите Enter.")}
+            </p>
           </div>
         ) : (
           !window.go && (
             <iframe
               key={version}
-              title="Локальный предпросмотр"
+              title={tr("Локальный предпросмотр")}
               sandbox="allow-scripts"
               referrerPolicy="no-referrer"
               src={status.url}

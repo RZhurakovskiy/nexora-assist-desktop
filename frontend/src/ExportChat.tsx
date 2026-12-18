@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, FileText, FileJson, X } from "lucide-react";
 import { useState } from "react";
@@ -39,9 +40,9 @@ export function serialize(messages: Message[], format: Format) {
     entries
       .map(({ role, text, imageCount }) =>
         [
-          role === "user" ? "Вы" : "Nexora Assistant",
+          role === "user" ? tr("Вы") : "Nexora Assistant",
           text,
-          imageCount ? "[Изображений: " + imageCount + "]" : "",
+          imageCount ? tr("[Изображений:") + " " + imageCount + "]" : "",
         ]
           .filter(Boolean)
           .join("\n"),
@@ -93,8 +94,8 @@ export function ExportChat({
     >
       <Dialog.Trigger
         className="icon"
-        aria-label="Скачать чат"
-        title="Скачать чат"
+        aria-label={tr("Скачать чат")}
+        title={tr("Скачать чат")}
         disabled={disabled}
       >
         <Download />
@@ -103,10 +104,10 @@ export function ExportChat({
         <Dialog.Overlay className="scrim fixed inset-0" />
         <Dialog.Content className="modal export-chat">
           <Dialog.Title className="text-xl font-semibold">
-            Скачать чат
+            {tr("Скачать чат")}
           </Dialog.Title>
           <Dialog.Description className="caption mt-2 mb-4">
-            Все сообщения этой беседы, без файлов и вывода терминала.
+            {tr("Все сообщения этой беседы, без файлов и вывода терминала.")}
           </Dialog.Description>
           <button
             className="row"
@@ -114,7 +115,7 @@ export function ExportChat({
             onClick={() => void save("txt")}
           >
             <FileText />
-            TXT · Текст переписки
+            {tr("TXT · Текст переписки")}
           </button>
           <button
             className="row"
@@ -122,17 +123,17 @@ export function ExportChat({
             onClick={() => void save("json")}
           >
             <FileJson />
-            JSON · Структура сообщений
+            {tr("JSON · Структура сообщений")}
           </button>
-          {busy && <p role="status">Подготовка файла…</p>}
+          {busy && <p role="status">{tr("Подготовка файла…")}</p>}
           {error && (
             <p role="alert">
-              Не удалось сохранить переписку. Повторите попытку.
+              {tr("Не удалось сохранить переписку. Повторите попытку.")}
             </p>
           )}
           <Dialog.Close
             className="icon absolute top-4 right-4"
-            aria-label="Закрыть"
+            aria-label={tr("Закрыть")}
             disabled={busy}
           >
             <X />

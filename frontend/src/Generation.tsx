@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { Download, Gamepad2, Pause, Play, Sparkles } from "lucide-react";
 import { ImagePreview } from "./Images";
@@ -216,7 +217,8 @@ function Starfall() {
     <section className="generation">
       <header>
         <Sparkles size={16} />
-        Создаю изображение… <span className="ml-auto">Звездопад</span>
+        {tr("Создаю изображение…")}{" "}
+        <span className="ml-auto">{tr("Звездопад")}</span>
       </header>
       <div className="starfield">
         <canvas
@@ -224,7 +226,9 @@ function Starfall() {
           height={height}
           ref={canvas}
           tabIndex={playing ? 0 : -1}
-          aria-label="Звездопад. Ловите звёзды и избегайте метеоров. Управление мышью или стрелками."
+          aria-label={tr(
+            "Звездопад. Ловите звёзды и избегайте метеоров. Управление мышью или стрелками.",
+          )}
           onBlur={pause}
           onKeyDown={(e) => {
             if (!playing) return;
@@ -253,7 +257,7 @@ function Starfall() {
             </div>
             <button
               className="star-pause"
-              aria-label="Пауза"
+              aria-label={tr("Пауза")}
               onPointerDown={(e) => e.preventDefault()}
               onClick={pause}
             >
@@ -264,15 +268,15 @@ function Starfall() {
           <div className="star-menu">
             <strong>
               {mode === "intro"
-                ? "Звездопад"
+                ? tr("Звездопад")
                 : mode === "end"
-                  ? "Финиш · " + hud.score + " ★"
-                  : "Пауза"}
+                  ? tr("Финиш ·") + " " + hud.score + " ★"
+                  : tr("Пауза")}
             </strong>
             <span>
               {mode === "intro"
-                ? "Пока создаётся изображение, можно поиграть"
-                : "Лови звёзды, избегай метеоров"}
+                ? tr("Пока создаётся изображение, можно поиграть")
+                : tr("Лови звёзды, избегай метеоров")}
             </span>
             <button
               onClick={() => {
@@ -286,10 +290,10 @@ function Starfall() {
             >
               {mode === "intro" ? <Gamepad2 size={18} /> : <Play size={16} />}{" "}
               {mode === "intro"
-                ? "Играть"
+                ? tr("Играть")
                 : mode === "pause"
-                  ? "Продолжить"
-                  : "Ещё раз"}
+                  ? tr("Продолжить")
+                  : tr("Ещё раз")}
             </button>
           </div>
         )}
@@ -297,11 +301,12 @@ function Starfall() {
       <footer>
         {mode === "intro" ? (
           <>
-            Лови звёзды, избегай метеоров <span>Мышь или ← →</span>
+            {tr("Лови звёзды, избегай метеоров")}{" "}
+            <span>{tr("Мышь или ← →")}</span>
           </>
         ) : (
           <>
-            Управление мышью или ← → <span>Esc · пауза</span>
+            {tr("Управление мышью или ← →")} <span>{tr("Esc · пауза")}</span>
           </>
         )}
       </footer>
@@ -317,8 +322,8 @@ export function Generation({ image }: { image: GeneratedImage }) {
     return (
       <p role="status">
         {image.status === "failed"
-          ? "Не удалось создать изображение."
-          : "Предпросмотр изображения недоступен."}
+          ? tr("Не удалось создать изображение.")
+          : tr("Предпросмотр изображения недоступен.")}
       </p>
     );
   const [mime, bytes] = image.url.split(",");
@@ -327,12 +332,12 @@ export function Generation({ image }: { image: GeneratedImage }) {
     <div className="generation">
       <ImagePreview
         url={image.url}
-        label="Созданное изображение"
+        label={tr("Созданное изображение")}
 
         onError={() => setBroken(true)}
       />
       <footer>
-        Изображение готово
+        {tr("Изображение готово")}
         <button
           onClick={async () => {
             setSaveError(false);
@@ -343,9 +348,11 @@ export function Generation({ image }: { image: GeneratedImage }) {
             }
           }}
         >
-          <Download size={16} /> Скачать
+          <Download size={16} /> {tr("Скачать")}
         </button>
-        {saveError && <span role="alert">Не удалось сохранить файл</span>}
+        {saveError && (
+          <span role="alert">{tr("Не удалось сохранить файл")}</span>
+        )}
       </footer>
     </div>
   );

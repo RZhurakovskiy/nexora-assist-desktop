@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { Type, ZoomIn } from "lucide-react";
 import { Picker } from "./Picker";
 import {
@@ -15,7 +16,7 @@ export function SystemSettings() {
       updateDisplay(change);
       warn("");
     } catch {
-      warn("Не удалось сохранить оформление");
+      warn(tr("Не удалось сохранить оформление"));
     }
   }
   const api = window.go?.profiles?.Startup;
@@ -26,7 +27,7 @@ export function SystemSettings() {
     api
       ?.NotificationsEnabled?.()
       .then(setNotify)
-      .catch(() => warn("Не удалось прочитать настройки"));
+      .catch(() => warn(tr("Не удалось прочитать настройки")));
   }, [api]);
   async function change(enabled: boolean) {
     if (!api || busy) return;
@@ -36,7 +37,7 @@ export function SystemSettings() {
       await api.SetNotifications(enabled);
       setNotify(enabled);
     } catch {
-      warn("Не удалось сохранить настройки");
+      warn(tr("Не удалось сохранить настройки"));
     } finally {
       wait(false);
     }
@@ -45,13 +46,13 @@ export function SystemSettings() {
     <div className="system-settings">
       <label className="emoji-switch">
         <span>
-          Без эмодзи
+          {tr("Без эмодзи")}
           <small className="caption block">
-            Скрывать эмодзи в тексте беседы
+            {tr("Скрывать эмодзи в тексте беседы")}
           </small>
         </span>
         <input
-          aria-label="Без эмодзи"
+          aria-label={tr("Без эмодзи")}
           type="checkbox"
           checked={display.hideEmoji}
           onChange={(e) => apply({ hideEmoji: e.target.checked })}
@@ -59,20 +60,20 @@ export function SystemSettings() {
       </label>
       <div className="display-options">
         <div>
-          <div className="caption">Шрифт беседы</div>
+          <div className="caption">{tr("Шрифт беседы")}</div>
           <Picker
             icon={Type}
-            label="Шрифт беседы"
+            label={tr("Шрифт беседы")}
             options={fonts}
             value={display.font}
             onChange={(font) => apply({ font })}
           />
         </div>
         <div>
-          <div className="caption">Масштаб текста</div>
+          <div className="caption">{tr("Масштаб текста")}</div>
           <Picker
             icon={ZoomIn}
-            label="Масштаб текста"
+            label={tr("Масштаб текста")}
             options={scales.map((s) => ({ value: String(s), label: s + "%" }))}
             value={String(display.scale)}
             onChange={(s) => apply({ scale: Number(s) })}
@@ -87,14 +88,16 @@ export function SystemSettings() {
           disabled={busy || notify === undefined}
           onChange={(e) => void change(e.target.checked)}
         />{" "}
-        Системные уведомления
+        {tr("Системные уведомления")}
       </label>
       <p className="caption">
-        Без текста беседы. Отключите для тихого режима без звука и системных
-        уведомлений.
+        {tr(
+          "Без текста беседы. Отключите для тихого режима без звука и системных уведомлений.",
+        )}
       </p>
       <p className="caption">
-        <kbd>Ctrl + N</kbd> Новый чат · <kbd>Ctrl + B</kbd> Боковая панель
+        <kbd>Ctrl + N</kbd> {tr("Новый чат ·")} <kbd>Ctrl + B</kbd>{" "}
+        {tr("Боковая панель")}
       </p>
       {error && <p role="alert">{error}</p>}
     </div>

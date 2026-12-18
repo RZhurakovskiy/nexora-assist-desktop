@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { localPreview } from "./browser/address";
 import type { Source, Connection, ProjectSelection } from "./stream";
 import { create } from "zustand";
@@ -366,10 +367,10 @@ export async function send(
     images: keepDraft ? item.images : undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
-    activity: { since, label: "Готовлю ответ" },
+    activity: { since, label: tr("Готовлю ответ") },
     messages: [...start, user, answer],
   }));
-  let label = "Готовлю ответ";
+  let label = tr("Готовлю ответ");
   let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
   const messages = (item: Thread, status?: Task["status"]) => {
@@ -427,7 +428,7 @@ export async function send(
         if (action === "inputClosed") {
           const result: { id: string; answers: string[][] | null } =
             JSON.parse(chunk);
-          label = "Готовлю ответ";
+          label = tr("Готовлю ответ");
           update(id, (item) => {
             if (item.waiting !== result.id) return item;
             const answers = result.answers;
@@ -512,7 +513,7 @@ export async function send(
         else if (action === "activity") label = chunk;
         else if (action) actions = [...actions, chunk];
         else {
-          label = "Пишу ответ";
+          label = tr("Пишу ответ");
           // replace может повторить весь текст хода до дополнения.
           if (replace && prefix && !chunk.startsWith(prefix)) {
             // При прерывании движок может убрать незавершённый фрагмент.
@@ -540,24 +541,28 @@ export async function send(
       kind: "failed",
       error: {
         code: "unavailable",
-        message: "Не удалось получить ответ. Попробуйте ещё раз.",
+        message: tr("Не удалось получить ответ. Попробуйте ещё раз."),
       },
     };
   }
   if (answer.generated) {
     answer.generated = answer.generated.filter((i) => i.status !== "running");
     if (!answer.generated.length && !shown && result.kind === "completed")
-      shown = "Движок завершил запрос без изображения.";
+      shown = tr("Движок завершил запрос без изображения.");
   } else if (generateImage && !shown && result.kind === "completed")
-    shown =
-      "Модель не вернула изображение. Проверьте доступ к генерации для выбранной модели.";
+    shown = tr(
+      "Модель не вернула изображение. Проверьте доступ к генерации для выбранной модели.",
+    );
   answer.duration = Math.max(1, Math.ceil((Date.now() - since) / 1000));
   clearTimeout(frame);
   requests.delete(id);
   const url = launch ? localPreview(prefix + shown) : undefined;
-  const error = result.kind === "failed" ? result.error : undefined;
+  const error =
+    result.kind === "failed" && result.error
+      ? { ...result.error, message: tr(result.error.message) }
+      : undefined;
   const status = controller.signal.aborted ? "cancelled" : result.kind;
-  if (status === "cancelled") shown += " [Вывод остановлен]";
+  if (status === "cancelled") shown += " " + tr("[Вывод остановлен]");
   else if (error?.code === "limit") answer.limitError = error.message;
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
@@ -568,9 +573,9 @@ export async function send(
         : {
             error:
               status === "cancelled"
-                ? "Запуск отменён"
+                ? tr("Запуск отменён")
                 : error?.message ||
-                  "Codex не вернул локальный адрес. Проверьте ответ.",
+                  tr("Codex не вернул локальный адрес. Проверьте ответ."),
           }
       : item.preview,
     images:

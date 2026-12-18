@@ -1,3 +1,5 @@
+import { LanguageSettings } from "./LanguageSettings";
+import { tr } from "./i18n";
 import { Profiles } from "./Profiles";
 import { ArrowUpRight, RotateCw } from "lucide-react";
 import { forProfile, type Profile } from "./stream";
@@ -37,14 +39,14 @@ export function SignIn({
         </h1>
         <p className="caption mt-2 mb-6" role="status">
           {!api
-            ? "Не удалось подключиться. Перезапустите приложение."
+            ? tr("Не удалось подключиться. Перезапустите приложение.")
             : phase === "authorizing"
-              ? "Завершите вход в браузере."
+              ? tr("Завершите вход в браузере.")
               : login
-                ? "Войдите, чтобы продолжить свои беседы."
+                ? tr("Войдите, чтобы продолжить свои беседы.")
                 : retry
-                  ? "Не удалось подключить профиль."
-                  : "Подключаем профили…"}
+                  ? tr("Не удалось подключить профиль.")
+                  : tr("Подключаем профили…")}
         </p>
         {profiles.length > 1 && (
           <Profiles
@@ -67,7 +69,7 @@ export function SignIn({
               className="row new justify-center"
               onClick={() => void connectProfile(owner, login)}
             >
-              {login ? "Войти через ChatGPT" : "Повторить подключение"}
+              {login ? tr("Войти через ChatGPT") : tr("Повторить подключение")}
               <Icon />
             </button>
           ) : (
@@ -75,9 +77,10 @@ export function SignIn({
               className="row justify-center"
               onClick={() => void api.Cancel("")}
             >
-              Отменить
+              {tr("Отменить")}
             </button>
           ))}
+        <LanguageSettings compact />
       </section>
     </main>
   );

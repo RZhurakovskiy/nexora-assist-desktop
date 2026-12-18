@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useState } from "react";
 export function Notes() {
   const api = window.go?.profiles?.Startup;
@@ -9,7 +10,7 @@ export function Notes() {
     api
       ?.Notes()
       .then(set)
-      .catch(() => warn("Не удалось загрузить память помощника"));
+      .catch(() => warn(tr("Не удалось загрузить память помощника")));
   }, [api]);
   async function save(next: string[]) {
     if (!api || busy) return;
@@ -20,17 +21,18 @@ export function Notes() {
       if (next.length > (notes?.length ?? 0)) edit("");
       warn("");
     } catch {
-      warn("Изменения не сохранены");
+      warn(tr("Изменения не сохранены"));
     } finally {
       wait(false);
     }
   }
   return (
     <details className="memory mt-4">
-      <summary>Память помощника</summary>
+      <summary>{tr("Память помощника")}</summary>
       <p className="caption">
-        Nexora передаёт эти записи помощнику с каждым новым запросом во всех
-        профилях. Удаление записи не изменит уже отправленные сообщения.
+        {tr(
+          "Nexora передаёт эти записи помощнику с каждым новым запросом во всех профилях. Удаление записи не изменит уже отправленные сообщения.",
+        )}
       </p>
       {error && <p role="alert">{error}</p>}
       {notes && (
@@ -39,17 +41,17 @@ export function Notes() {
             <div className="flex items-center gap-2 my-2" key={i}>
               <p className="flex-1 wrap-anywhere whitespace-pre-wrap">{n}</p>
               <button
-                aria-label={`Удалить запись ${i + 1}`}
+                aria-label={tr("Удалить запись") + " " + (i + 1)}
                 onClick={() => void save(notes.filter((_, j) => i !== j))}
               >
-                Удалить
+                {tr("Удалить")}
               </button>
             </div>
           ))}
           <textarea
             className="w-full border rounded p-2"
-            aria-label="Новая запись"
-            placeholder="Например, «Всегда отвечай на русском языке»"
+            aria-label={tr("Новая запись")}
+            placeholder={tr("Например, «Всегда отвечай на русском языке»")}
             value={text}
             maxLength={4000}
             onChange={(e) => edit(e.target.value)}
@@ -59,7 +61,7 @@ export function Notes() {
             disabled={!text.trim()}
             onClick={() => void save([...notes, text.trim()])}
           >
-            Добавить в память
+            {tr("Добавить в память")}
           </button>
         </fieldset>
       )}

@@ -1,11 +1,13 @@
+import { tr } from "./i18n";
 import { useState } from "react";
 export function profileName(p: { id: string; name: string }, index: number) {
   const custom = localStorage.getItem("profile.name." + p.id);
   if (custom) return custom;
   const name = p.name?.trim();
-  if (!name || name === "Новый аккаунт") return "Профиль " + (index + 1);
+  if (!name || name === "Новый аккаунт")
+    return tr("Профиль") + " " + (index + 1);
   return name.includes("@")
-    ? name.split("@")[0] || "Профиль " + (index + 1)
+    ? name.split("@")[0] || tr("Профиль") + " " + (index + 1)
     : name;
 }
 export function ProfileName({
@@ -41,7 +43,7 @@ export function ProfileName({
       }}
     >
       <label>
-        Имя профиля
+        {tr("Имя профиля")}
         <input
           maxLength={48}
           disabled={saving}
@@ -51,28 +53,31 @@ export function ProfileName({
         />
       </label>
       <button disabled={saving || !value.trim() || name === value.trim()}>
-        {saving ? "Сохраняем…" : "Сохранить"}
+        {saving ? tr("Сохраняем…") : tr("Сохранить")}
       </button>
-      {error && <span role="alert">Не удалось сохранить имя профиля.</span>}
+      {error && (
+        <span role="alert">{tr("Не удалось сохранить имя профиля.")}</span>
+      )}
     </form>
   );
 }
 export function About() {
   return (
     <details className="extra">
-      <summary>О приложении</summary>
+      <summary>{tr("О приложении")}</summary>
       <strong>Nexora Assistant Desktop · 0.1.0</strong>
       <p>
-        Беседы с ChatGPT, работа над проектами с Nexora Code и просмотр сайтов
-        во встроенном браузере.
+        {tr(
+          "Беседы с ChatGPT, работа над проектами с Nexora Code и просмотр сайтов во встроенном браузере.",
+        )}
       </p>
-      <p>Автор и разработчик · Roman Zhurakovskiy</p>
+      <p>{tr("Автор и разработчик · Roman Zhurakovskiy")}</p>
       <a
         href="https://github.com/RZhurakovskiy/nexora-assist-desktop"
         target="_blank"
         rel="noreferrer"
       >
-        Репозиторий на GitHub
+        {tr("Репозиторий на GitHub")}
       </a>
     </details>
   );

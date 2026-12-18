@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import {
@@ -43,8 +44,8 @@ export function DocumentButton({
     }
   }
   const title = file
-    ? "Открыть в Nexora · " + file.name
-    : "Открыть Markdown или TXT";
+    ? tr("Открыть в Nexora ·") + " " + file.name
+    : tr("Открыть Markdown или TXT");
   return (
     <Dialog.Root
       open={!!selected}
@@ -76,7 +77,7 @@ export function DocumentButton({
           )}
         </button>
       </Dialog.Trigger>
-      {failed && <span role="alert">Не удалось выбрать документ</span>}
+      {failed && <span role="alert">{tr("Не удалось выбрать документ")}</span>}
       {selected && (
         <Dialog.Portal>
           <Dialog.Overlay className="scrim fixed inset-0 z-40" />
@@ -109,7 +110,7 @@ function Reader({ owner, file }: { owner: string; file: DocumentRef }) {
           setError(
             typeof reason === "string"
               ? reason
-              : "Не удалось прочитать файл. Выберите его заново.",
+              : tr("Не удалось прочитать файл. Выберите его заново."),
           );
       });
     return () => {
@@ -148,41 +149,45 @@ function Reader({ owner, file }: { owner: string; file: DocumentRef }) {
             {file.path}
           </Dialog.Description>
         </div>
-        <CopyMessage text={file.path} label="Копировать путь" />
-        <Dialog.Close className="icon" aria-label="Закрыть документ">
+        <CopyMessage text={file.path} label={tr("Копировать путь")} />
+        <Dialog.Close className="icon" aria-label={tr("Закрыть документ")}>
           <X />
         </Dialog.Close>
       </div>
       <div className="document-tools">
         {markdown && (
-          <div role="group" aria-label="Вид документа">
+          <div role="group" aria-label={tr("Вид документа")}>
             <button aria-pressed={!source} onClick={() => mode(false)}>
               <BookOpen />
-              Просмотр
+              {tr("Просмотр")}
             </button>
             <button aria-pressed={source} onClick={() => mode(true)}>
               <CodeXml />
-              Исходный текст
+              {tr("Исходный текст")}
             </button>
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {text && <CopyMessage text={text} label="Копировать текст файла" />}
+          {text && (
+            <CopyMessage text={text} label={tr("Копировать текст файла")} />
+          )}
           <button
             className="editor-button"
             disabled={opening}
             onClick={() => void editor()}
-            title="Открыть с помощью…"
-            aria-label="Открыть с помощью…"
+            title={tr("Открыть с помощью…")}
+            aria-label={tr("Открыть с помощью…")}
           >
             <ExternalLink />
-            <span>Открыть с помощью…</span>
+            <span>{tr("Открыть с помощью…")}</span>
           </button>
         </div>
       </div>
       {editorError && (
         <p className="p-3" role="alert">
-          Не удалось открыть список приложений. Проверьте, доступен ли файл.
+          {tr(
+            "Не удалось открыть список приложений. Проверьте, доступен ли файл.",
+          )}
         </p>
       )}
       <div
@@ -190,18 +195,18 @@ function Reader({ owner, file }: { owner: string; file: DocumentRef }) {
         ref={viewport}
         tabIndex={0}
         role="region"
-        aria-label="Содержимое файла"
+        aria-label={tr("Содержимое файла")}
       >
         {error ? (
           <p role="alert">{error}</p>
         ) : text === undefined ? (
-          <p role="status">Открываем файл…</p>
+          <p role="status">{tr("Открываем файл…")}</p>
         ) : !text ? (
-          <p>Файл пуст</p>
+          <p>{tr("Файл пуст")}</p>
         ) : source ? (
           <pre className="document-source">{text}</pre>
         ) : (
-          <Suspense fallback={<p role="status">Готовим просмотр…</p>}>
+          <Suspense fallback={<p role="status">{tr("Готовим просмотр…")}</p>}>
             <Formatted document text={text} />
           </Suspense>
         )}

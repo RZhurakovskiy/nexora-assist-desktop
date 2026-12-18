@@ -10,6 +10,7 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/codex"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -62,13 +63,13 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		<-ready
 		if action == "document" {
 			return runtime.OpenFileDialog(runtimeCtx, runtime.OpenDialogOptions{
-				Title:   "Открыть текстовый файл",
-				Filters: []runtime.FileFilter{{DisplayName: "Markdown и текст", Pattern: "*.md;*.markdown;*.txt"}},
+				Title:   locales.Text("Открыть текстовый файл"),
+				Filters: []runtime.FileFilter{{DisplayName: locales.Text("Markdown и текст"), Pattern: "*.md;*.markdown;*.txt"}},
 			})
 		}
-		title := "Выберите папку проекта"
+		title := locales.Text("Выберите папку проекта")
 		if action == "install" {
-			title = "Выберите папку проверенного навыка с SKILL.md"
+			title = locales.Text("Выберите папку проверенного навыка с SKILL.md")
 		}
 		return runtime.OpenDirectoryDialog(runtimeCtx, runtime.OpenDialogOptions{Title: title})
 	})
@@ -88,7 +89,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			if startupErr != nil {
 				runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
 					Type: runtime.ErrorDialog, Title: "Nexora Assistant",
-					Message: startupMessage(startupErr),
+					Message: locales.Text(startupMessage(startupErr)),
 				})
 				runtime.Quit(ctx)
 				return
@@ -105,7 +106,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
 			return preventClose(bridge.HasActiveTask(), func() (string, error) {
-				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assistant", Message: "Запущенная задача прервётся. Закрыть Nexora Assistant?", DefaultButton: "No", CancelButton: "No"})
+				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assistant", Message: locales.Text("Запущенная задача прервётся. Закрыть Nexora Assistant?"), DefaultButton: "No", CancelButton: "No"})
 			})
 		},
 		OnShutdown: func(context.Context) {
@@ -114,7 +115,7 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			runtime.CleanupNotifications(runtimeCtx)
 		},
 		Frameless: true,
-		Title: "Nexora Assistant Desktop", Width: 1120, Height: 760,
+		Title:     "Nexora Assistant Desktop", Width: 1120, Height: 760,
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
@@ -141,7 +142,7 @@ func notification(event app.Event, name func(string) string) (runtime.Notificati
 	if body == "" || event.ProfileID == "" {
 		return runtime.NotificationOptions{}, false
 	}
-	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assistant", Body: body + " · " + name(event.ProfileID)}, true
+	return runtime.NotificationOptions{ID: event.ProfileID + "-" + event.TaskID, Title: "Nexora Assistant", Body: locales.Text(body) + " · " + name(event.ProfileID)}, true
 }
 
 func preventClose(active bool, ask func() (string, error)) bool {

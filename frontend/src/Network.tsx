@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 
@@ -13,25 +14,26 @@ export function Network() {
     api
       ?.CountryEnabled?.()
       .then(set)
-      .catch(() => warn("Не удалось прочитать настройки сети"));
+      .catch(() => warn(tr("Не удалось прочитать настройки сети")));
   }, [api]);
   useEffect(() => {
     if (!enabled || !api) return;
     let current = true;
-    show("Определяем страну…");
+    show(tr("Определяем страну…"));
     api
       .Country()
       .then((code) => {
         if (current)
           show(
             code
-              ? (new Intl.DisplayNames(["ru"], { type: "region" }).of(code) ??
-                  code)
-              : "Страна не определена",
+              ? (new Intl.DisplayNames([locale()], { type: "region" }).of(
+                  code,
+                ) ?? code)
+              : tr("Страна не определена"),
           );
       })
       .catch(() => {
-        if (current) show("Страна не определена");
+        if (current) show(tr("Страна не определена"));
       });
     return () => {
       current = false;
@@ -45,7 +47,7 @@ export function Network() {
       await api.SetCountry(value);
       set(value);
     } catch {
-      warn("Настройка не сохранена");
+      warn(tr("Настройка не сохранена"));
     } finally {
       save(false);
     }
@@ -57,10 +59,11 @@ export function Network() {
     try {
       const speed = await api.TestSpeed();
       report(
-        speed.toLocaleString("ru", { maximumFractionDigits: 2 }) + " Мбит/с",
+        speed.toLocaleString(locale(), { maximumFractionDigits: 2 }) +
+          (" " + tr("Мбит/с")),
       );
     } catch {
-      report("Не удалось измерить скорость");
+      report(tr("Не удалось измерить скорость"));
     } finally {
       run(false);
     }
@@ -74,11 +77,12 @@ export function Network() {
           disabled={enabled === undefined || saving}
           onChange={(e) => void change(e.target.checked)}
         />
-        Показывать страну подключения
+        {tr("Показывать страну подключения")}
       </label>
       <p className="caption">
-        При включении Cloudflare определяет страну по IP при открытии настроек.
-        Тест загрузит 4 МБ только по нажатию.
+        {tr(
+          "При включении Cloudflare определяет страну по IP при открытии настроек. Тест загрузит 4 МБ только по нажатию.",
+        )}
       </p>
       {enabled && <output>{country}</output>}
       <button
@@ -88,7 +92,7 @@ export function Network() {
         disabled={running || !api}
       >
         <Gauge />
-        {running ? "Измеряем скорость…" : "Проверить скорость"}
+        {running ? tr("Измеряем скорость…") : tr("Проверить скорость")}
       </button>
       {speed && <output>{speed}</output>}
       {error && <p role="alert">{error}</p>}

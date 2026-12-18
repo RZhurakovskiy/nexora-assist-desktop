@@ -1,3 +1,4 @@
+import { tr, syncLanguage } from "./i18n";
 import { restoreProfiles, signedOut, watchLimits } from "./sessions";
 import { loadDisplay } from "./display";
 import { createRoot } from "react-dom/client";
@@ -6,6 +7,7 @@ import { useChat } from "./store";
 import { TitleBar } from "./TitleBar";
 import "./styles.css";
 
+syncLanguage();
 const bar = document.createElement("div");
 document.body.prepend(bar);
 createRoot(bar).render(<TitleBar />);
@@ -40,6 +42,7 @@ async function mount() {
 }
 
 void mount().catch(() => {
-  document.getElementById("root")!.textContent =
-    "Не удалось загрузить профили. Перезапустите приложение.";
+  document.getElementById("root")!.textContent = tr(
+    "Не удалось загрузить профили. Перезапустите приложение.",
+  );
 });

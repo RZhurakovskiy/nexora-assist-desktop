@@ -62,6 +62,7 @@ type ChatError struct {
 }
 
 type Request struct {
+	ReplyLanguage string   `json:"replyLanguage,omitempty"`
 	GenerateImage bool     `json:"generateImage,omitempty"`
 	FullAccess    bool     `json:"fullAccess,omitempty"`
 	Skill         string   `json:"skill,omitempty"`

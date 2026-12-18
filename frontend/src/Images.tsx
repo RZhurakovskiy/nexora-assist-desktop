@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Download, Minimize2, X, ZoomIn } from "lucide-react";
 import { useState } from "react";
@@ -20,7 +21,7 @@ export function ImagePreview({
     <Dialog.Root onOpenChange={() => setZoom(false)}>
       <Dialog.Trigger
         className="image-preview"
-        aria-label={"Открыть · " + label}
+        aria-label={tr("Открыть ·") + " " + label}
       >
         <img loading="lazy" src={url} alt={label} onError={onError} />
         {caption && (
@@ -40,21 +41,21 @@ export function ImagePreview({
                 className="icon"
                 href={url}
                 download={filename}
-                aria-label="Скачать снимок"
-                title="Скачать снимок"
+                aria-label={tr("Скачать снимок")}
+                title={tr("Скачать снимок")}
               >
                 <Download />
               </a>
             )}
             <button
               className="icon"
-              aria-label={zoom ? "Вписать в окно" : "Исходный размер"}
-              title={zoom ? "Вписать в окно" : "Исходный размер"}
+              aria-label={zoom ? tr("Вписать в окно") : tr("Исходный размер")}
+              title={zoom ? tr("Вписать в окно") : tr("Исходный размер")}
               onClick={() => setZoom(!zoom)}
             >
               {zoom ? <Minimize2 /> : <ZoomIn />}
             </button>
-            <Dialog.Close className="icon" aria-label="Закрыть просмотр">
+            <Dialog.Close className="icon" aria-label={tr("Закрыть просмотр")}>
               <X />
             </Dialog.Close>
           </div>
@@ -79,12 +80,12 @@ export function Attachments({
     <div className="attachments">
       {images.map((url, i) => (
         <div className="attachment" key={i}>
-          <ImagePreview url={url} label={"Вложение " + (i + 1)} />
+          <ImagePreview url={url} label={tr("Вложение") + " " + (i + 1)} />
           {remove && (
             <button
               className="remove-image"
-              aria-label={"Убрать изображение " + (i + 1)}
-              title="Убрать изображение"
+              aria-label={tr("Убрать изображение") + " " + (i + 1)}
+              title={tr("Убрать изображение")}
               onClick={() => remove(i)}
             >
               <X />

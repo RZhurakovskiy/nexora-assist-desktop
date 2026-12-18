@@ -9,7 +9,7 @@ const { chromium } = require("playwright-core");
       ["graphite", 1140],
       ["light", 840],
     ]) {
-      const p = await browser.newPage({ viewport: { width, height: 820 } });
+      const p = await browser.newPage({ locale: "ru-RU", viewport: { width, height: 820 } });
       p.setDefaultTimeout(5000);
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));

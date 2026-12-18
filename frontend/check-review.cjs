@@ -80,6 +80,7 @@ const data = [
   try {
     for (const theme of ["dark", "light"]) {
       const p = await browser.newPage({
+        locale: "ru-RU",
         viewport: { width: theme === "dark" ? 1360 : 1100, height: 800 },
       });
       const errors = [];

@@ -1,6 +1,8 @@
+import { tr, replyChoice } from "./i18n";
 import type { ChatError, DocumentRef, Message } from "./shared/contracts";
 
 type Request = {
+  replyLanguage?: string;
   generateImage?: boolean;
   fullAccess?: boolean;
   skill?: string;
@@ -230,6 +232,7 @@ declare global {
       };
       profiles?: {
         Startup: {
+          SetLanguage?(code: string): Promise<void>;
           CountryEnabled(): Promise<boolean>;
           SetCountry(enabled: boolean): Promise<void>;
           Country(): Promise<string>;
@@ -261,29 +264,30 @@ declare global {
 
 export function codexError(
   error: unknown,
-  cancellationMessage = "Операция отменена.",
+  cancellationMessage = tr("Операция отменена."),
 ) {
   const reason = error instanceof Error ? error.message : error;
   if (reason === "context canceled") return cancellationMessage;
   if (reason === "context deadline exceeded")
-    return "Codex не ответил вовремя.";
-  return typeof reason === "string" ? reason : "Codex недоступен.";
+    return tr("Codex не ответил вовремя.");
+  return typeof reason === "string" ? tr(reason) : tr("Codex недоступен.");
 }
 
-const lost: Result = {
+const lost = (): Result => ({
   kind: "failed",
   error: {
     code: "disconnected",
-    message:
+    message: tr(
       "Соединение прервано. Проверьте историю перед повторной отправкой.",
+    ),
   },
-};
+});
 
 export const stream: Source = async (request, append, signal) => {
-  if (!request.profileId) return lost;
+  if (!request.profileId) return lost();
   const service = forProfile(request.profileId);
   const runtime = window.runtime;
-  if (!service || !runtime) return lost;
+  if (!service || !runtime) return lost();
   const { threadId, taskId } = request;
   return new Promise<Result>((resolve) => {
     let next = 1;
@@ -306,10 +310,10 @@ export const stream: Source = async (request, append, signal) => {
     const cancel = () => {
       waiting = false;
       resetTimeout();
-      void service.Cancel(taskId).catch(() => finish(lost));
+      void service.Cancel(taskId).catch(() => finish(lost()));
     };
     function disconnect() {
-      finish(lost);
+      finish(lost());
       cancel();
     }
     function resetTimeout() {
@@ -382,7 +386,11 @@ export const stream: Source = async (request, append, signal) => {
     resetTimeout();
     // Отмена во время запуска должна дойти до уже созданной задачи Go.
     service
-      .Start(request)
+      .Start(
+        replyChoice === "auto"
+          ? request
+          : { ...request, replyLanguage: replyChoice },
+      )
       .then(() => {
         if (finished) return;
         if (signal.aborted) cancel();

@@ -1,8 +1,10 @@
+import { tr, useLanguage } from "./i18n";
 import { useEffect, useState } from "react";
 import { Copy, Minus, Square, X } from "lucide-react";
 import ribbon from "./ribbon.svg";
 
 export function TitleBar() {
+  useLanguage();
   const api = window.runtime;
   const [max, setMax] = useState(false);
   useEffect(() => {
@@ -24,14 +26,17 @@ export function TitleBar() {
       </div>
       {api?.Quit && (
         <>
-          <button title="Свернуть" onClick={() => api.WindowMinimise?.()}>
+          <button title={tr("Свернуть")} onClick={() => api.WindowMinimise?.()}>
             <Minus />
           </button>
-          <button title={max ? "Восстановить" : "Развернуть"} onClick={toggle}>
+          <button
+            title={max ? tr("Восстановить") : tr("Развернуть")}
+            onClick={toggle}
+          >
             <MaxIcon />
           </button>
           <button
-            title="Закрыть окно"
+            title={tr("Закрыть окно")}
             className="window-close"
             onClick={() => api.Quit?.()}
           >

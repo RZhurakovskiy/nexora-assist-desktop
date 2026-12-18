@@ -25,7 +25,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
 });
 try {
-  const page = await browser.newPage({ viewport: { width: 840, height: 540 } });
+  const page = await browser.newPage({ locale: "ru-RU", viewport: { width: 840, height: 540 } });
   page.setDefaultTimeout(4000);
   await page.addInitScript(testProfile);
   await page.goto(app.resolvedUrls.local[0]);

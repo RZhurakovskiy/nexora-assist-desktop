@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useState, useEffect } from "react";
 import { Check, Copy } from "lucide-react";
 
@@ -21,7 +22,7 @@ export function CopyMessage({ text, label }: { text: string; label: string }) {
       setResult("failed");
     }
   }
-  const title = result === "copied" ? "Скопировано" : label;
+  const title = result === "copied" ? tr("Скопировано") : label;
   return (
     <>
       <button
@@ -33,7 +34,9 @@ export function CopyMessage({ text, label }: { text: string; label: string }) {
       >
         {result === "copied" ? <Check aria-hidden /> : <Copy aria-hidden />}
       </button>
-      {result === "failed" && <span role="alert">Не удалось скопировать</span>}
+      {result === "failed" && (
+        <span role="alert">{tr("Не удалось скопировать")}</span>
+      )}
     </>
   );
 }

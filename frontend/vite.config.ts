@@ -4,5 +4,14 @@ import tailwind from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwind()],
-  build: { emptyOutDir: true },
+  build: {
+    emptyOutDir: true,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "languages", test: /internal[\\/]locales|i18next/ }],
+        },
+      },
+    },
+  },
 });

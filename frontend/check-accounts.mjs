@@ -7,7 +7,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
 });
 try {
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: "ru-RU" });
   page.setDefaultTimeout(15000);
 
   await page.addInitScript(() => {

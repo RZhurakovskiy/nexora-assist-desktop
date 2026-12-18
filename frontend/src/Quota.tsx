@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useEffect, useState } from "react";
 import { refresh, useSessions, type Quota, type Snapshot } from "./sessions";
 import { useWindowVisible } from "./visibility";
@@ -6,23 +7,27 @@ import "./quota.css";
 
 export function period(minutes: number | undefined, fallback: string) {
   if (!minutes || minutes < 0) return fallback;
-  if (minutes === 10080) return "Неделя";
-  if (minutes === 300) return "5 часов";
-  if (minutes % 1440 === 0) return minutes / 1440 + " дн.";
-  if (minutes % 60 === 0) return minutes / 60 + " ч";
-  return minutes + " мин";
+  if (minutes === 10080) return tr("Неделя");
+  if (minutes === 300) return tr("5 часов");
+  if (minutes % 1440 === 0) return minutes / 1440 + (" " + tr("дн."));
+  if (minutes % 60 === 0) return minutes / 60 + (" " + tr("ч"));
+  return minutes + (" " + tr("мин"));
 }
 export function timeLeft(reset: number, now: number) {
   const min = Math.ceil((reset * 1000 - now) / 60000);
-  if (min <= 0) return "Сброс";
+  if (min <= 0) return tr("Сброс");
   const hours = Math.floor(min / 60);
-  if (min < 60) return min + " мин";
+  if (min < 60) return min + (" " + tr("мин"));
   if (hours < 24)
-    return hours + " ч" + (min % 60 ? " " + (min % 60) + " м" : "");
+    return (
+      hours +
+      (" " + tr("ч")) +
+      (min % 60 ? " " + (min % 60) + (" " + tr("м")) : "")
+    );
   return (
     Math.floor(hours / 24) +
-    " дн." +
-    (hours % 24 ? " " + (hours % 24) + " ч" : "")
+    (" " + tr("дн.")) +
+    (hours % 24 ? " " + (hours % 24) + (" " + tr("ч")) : "")
   );
 }
 export function outdated(w: Snapshot, now: number) {
@@ -70,7 +75,7 @@ export function limitNotice(quota: Quota | undefined, now: number) {
       return [];
     const name = period(
       w.windowDurationMins,
-      key === "primary" ? "Основной лимит" : "Дополнительный лимит",
+      key === "primary" ? tr("Основной лимит") : tr("Дополнительный лимит"),
     );
     const reset = w.resetsAt;
     return [{ key, name, left: 100 - w.usedPercent, reset }];
@@ -83,13 +88,16 @@ export function limitNotice(quota: Quota | undefined, now: number) {
     title:
       lowest === 0
         ? important.length > 1
-          ? "Лимиты исчерпаны"
-          : "Лимит исчерпан"
-        : "Осталось " + percentage(lowest) + " лимита",
+          ? tr("Лимиты исчерпаны")
+          : tr("Лимит исчерпан")
+        : tr("Осталось") + " " + percentage(lowest) + (" " + tr("лимита")),
     key: important.map((w) => w.key + "-" + w.reset).join("/"),
     details: important.map(
       (w) =>
-        w.name + (w.reset ? " · Сброс через " + timeLeft(w.reset, now) : ""),
+        w.name +
+        (w.reset
+          ? " " + tr("· Сброс через") + " " + timeLeft(w.reset, now)
+          : ""),
     ),
   };
 }
@@ -124,8 +132,8 @@ export function QuotaNotice({ owner, now }: { owner: string; now: number }) {
         className="icon"
         type="button"
         disabled={loading}
-        title="Обновить лимиты"
-        aria-label="Обновить лимиты"
+        title={tr("Обновить лимиты")}
+        aria-label={tr("Обновить лимиты")}
         onClick={() => void refresh(owner)}
       >
         <RefreshCw
@@ -136,8 +144,8 @@ export function QuotaNotice({ owner, now }: { owner: string; now: number }) {
         <button
           className="icon"
           type="button"
-          title="Скрыть предупреждение"
-          aria-label="Скрыть предупреждение"
+          title={tr("Скрыть предупреждение")}
+          aria-label={tr("Скрыть предупреждение")}
           onClick={() => hide(notice.key)}
         >
           <X />
@@ -172,15 +180,19 @@ function Meter({
         <span>{title}</span>
         <b>{remaining}</b>
         {stale ? (
-          <span className="reset">Устарело</span>
+          <span className="reset">{tr("Устарело")}</span>
         ) : (
           !!reset && (
             <span
               className="reset"
-              title={"Сброс " + new Date(reset * 1000).toLocaleString("ru")}
+              title={
+                tr("Сброс") +
+                " " +
+                new Date(reset * 1000).toLocaleString(locale())
+              }
             >
               <TimerReset aria-hidden />
-              <span className="sr-only">Сброс через </span>
+              <span className="sr-only">{tr("Сброс через")} </span>
               {timeLeft(reset, now)}
             </span>
           )
@@ -204,17 +216,17 @@ export function Meters({
   if (!quota?.primary && !quota?.secondary)
     return (
       <span className="profile-domain">
-        {loading ? "Загружаем лимиты…" : "Лимиты недоступны"}
+        {loading ? tr("Загружаем лимиты…") : tr("Лимиты недоступны")}
       </span>
     );
   return (
     <span className="meters">
-      <span className="sr-only">Остаток лимитов</span>
+      <span className="sr-only">{tr("Остаток лимитов")}</span>
       {quota.primary && (
-        <Meter data={quota.primary} label="Основной" now={now} />
+        <Meter data={quota.primary} label={tr("Основной")} now={now} />
       )}
       {quota.secondary && (
-        <Meter data={quota.secondary} label="Доп." now={now} />
+        <Meter data={quota.secondary} label={tr("Доп.")} now={now} />
       )}
     </span>
   );

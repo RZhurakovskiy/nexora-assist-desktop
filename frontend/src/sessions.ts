@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { create } from "zustand";
 import {
   forProfile,
@@ -116,12 +117,12 @@ export async function connectProfile(id: string, login = false) {
   try {
     const result = await api.Connect(t.id, login);
     if (result.profileId !== id || !result.model)
-      throw new Error("Профиль не совпадает с выбранным.");
+      throw new Error(tr("Профиль не совпадает с выбранным."));
     useChat.getState().connected(t.id, result, true);
     ready(result);
   } catch (error) {
     const reason = codexError(error);
-    const required = login || reason === "Необходимо войти в профиль.";
+    const required = login || reason === tr("Необходимо войти в профиль.");
     useSessions.setState({
       [id]: {
         phase: required ? "login" : "error",

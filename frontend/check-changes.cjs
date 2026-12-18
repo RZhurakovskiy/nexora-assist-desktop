@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
   const browser = await chromium.launch({ channel: "chrome" });
   try {
     const page = await browser.newPage({
+      locale: "ru-RU",
       viewport: { width: 1180, height: 855 },
     });
     page.setDefaultTimeout(6000);

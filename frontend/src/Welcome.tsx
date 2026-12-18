@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useWindowVisible } from "./visibility";
 import ribbon from "./ribbon.svg";
 
@@ -45,9 +46,9 @@ export function Welcome({ project }: { project: boolean }) {
         </svg>
         <img src={ribbon} alt="" />
       </div>
-      <h1 className="mt-4">О чём поговорим?</h1>
+      <h1 className="mt-4">{tr("О чём поговорим?")}</h1>
       <p className="caption mt-2">
-        {project ? "Опишите задачу для проекта" : "Задайте вопрос"}
+        {project ? tr("Опишите задачу для проекта") : tr("Задайте вопрос")}
       </p>
     </div>
   );

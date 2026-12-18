@@ -17,6 +17,7 @@ try {
       const width = Math.floor(w / scale),
         height = Math.floor(h / scale);
       const page = await browser.newPage({
+        locale: "ru-RU",
         viewport: { width, height },
         deviceScaleFactor: scale,
       });

@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 (async () => {
   const browser = await chromium.launch({ channel: "chrome" });
   try {
-    const p = await browser.newPage({ viewport: { width: 1110, height: 740 } });
+    const p = await browser.newPage({ locale: "ru-RU", viewport: { width: 1110, height: 740 } });
     const errors = [];
     p.on("pageerror", (e) => {
       errors.push(e.message);

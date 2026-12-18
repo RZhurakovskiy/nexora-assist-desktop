@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   Archive,
@@ -35,8 +36,18 @@ type Props = {
   onSelect: () => void;
 };
 const tabs = [
-  { id: "all", label: "Все" },
-  { id: "chat", label: "Чат" },
+  {
+    id: "all",
+    get label() {
+      return tr("Все");
+    },
+  },
+  {
+    id: "chat",
+    get label() {
+      return tr("Чат");
+    },
+  },
   { id: "project", label: "Nexora Code" },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
@@ -51,7 +62,11 @@ function ArchiveTabs({
   panel: string;
 }) {
   return (
-    <div role="tablist" aria-label="Беседы в архиве" className="archive-tabs">
+    <div
+      role="tablist"
+      aria-label={tr("Беседы в архиве")}
+      className="archive-tabs"
+    >
       {tabs.map(({ id, label }, index) => (
         <button
           key={id}
@@ -91,16 +106,17 @@ function ArchiveTabs({
   );
 }
 
-const formatDate = new Intl.DateTimeFormat("ru-RU", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
+const formatDate = () =>
+  new Intl.DateTimeFormat(locale(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 function title(row: Entry) {
-  return row.preview?.trim() || "Без названия";
+  return row.preview?.trim() || tr("Без названия");
 }
 function modeLabel(row: Entry) {
-  if (!row.project) return "Чат";
+  if (!row.project) return tr("Чат");
   return row.projectName ? "Nexora Code · " + row.projectName : "Nexora Code";
 }
 
@@ -114,7 +130,7 @@ export function History(props: Props) {
     >
       <Dialog.Trigger className="row" disabled={disabled}>
         <HistoryIcon aria-hidden />
-        История бесед
+        {tr("История бесед")}
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className="scrim fixed inset-0" />
@@ -151,10 +167,10 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
   const activeSource = sources.find((p) => p.id === owner);
   const currentName = activeSource
     ? profileName(activeSource, sources.indexOf(activeSource))
-    : "Текущий профиль";
+    : tr("Текущий профиль");
   const project = remote.defaultFolder
-    ? "Папка профиля"
-    : remote.folder?.split(/[\\/]/).pop() || "Текущий проект";
+    ? tr("Папка профиля")
+    : remote.folder?.split(/[\\/]/).pop() || tr("Текущий проект");
   const term = query.trim().toLocaleLowerCase();
   const filtered = list.filter((item) => {
     if (archive && tab !== "all" && !!item.project !== (tab === "project"))
@@ -179,7 +195,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
       notify("");
       try {
         const service = forProfile(owner);
-        if (!service?.BrowseHistory) throw Error("История недоступна.");
+        if (!service?.BrowseHistory) throw Error(tr("История недоступна."));
         const data = await service.BrowseHistory(profile, archive, "");
         if (!current) return;
         profiles(data.sources ?? []);
@@ -233,7 +249,10 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
     pick(row);
     if (!own && !archive) {
       const prefix = messages
-        .map((m) => (m.role === "user" ? "Я" : "Ассистент") + ": " + m.text)
+        .map(
+          (m) =>
+            (m.role === "user" ? tr("Я") : tr("Ассистент")) + ": " + m.text,
+        )
         .join("\n\n");
       edit(next ? [prefix, draft].filter(Boolean).join("\n\n") : prefix);
     }
@@ -245,7 +264,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
   async function resume(row: Entry, background = false) {
     const local = Math.max(...useChat.getState().threads.map((t) => t.id)) + 1;
     const session = await api!.ReadHistory!(profile, row.id, "", local);
-    if (!session.local) throw Error("Не удалось открыть беседу.");
+    if (!session.local) throw Error(tr("Не удалось открыть беседу."));
     connected(session.local, session, background);
     if (!background) finish();
   }
@@ -266,17 +285,18 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
     rows((old) => old.filter((item) => item.id !== row.id));
     reset();
     if (action === "delete") {
-      notify("Беседа удалена.");
+      notify(tr("Беседа удалена."));
       return;
     }
     if (row.otherProject) {
       const folder = row.projectName
-        ? "папку «" + row.projectName + "»"
-        : "папку профиля";
+        ? tr("папку «") + row.projectName + (locale() === "ru" ? "»" : "”")
+        : tr("папку профиля");
       notify(
-        "Беседа восстановлена. В режиме Nexora Code выберите " +
+        tr("Беседа восстановлена. В режиме Nexora Code выберите") +
+          " " +
           folder +
-          " и откройте историю бесед.",
+          (" " + tr("и откройте историю бесед.")),
       );
       return;
     }
@@ -284,13 +304,13 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
       await resume(row, true);
       notify(
         !!row.project === (remote.mode === "project")
-          ? "Беседа восстановлена в боковой панели."
-          : "Беседа восстановлена в режиме «" +
-              (row.project ? "Nexora Code" : "Чат") +
-              "».",
+          ? tr("Беседа восстановлена в боковой панели.")
+          : tr("Беседа восстановлена в режиме «") +
+              (row.project ? "Nexora Code" : tr("Чат")) +
+              (locale() === "ru" ? "»." : "”."),
       );
     } catch {
-      warn("Беседа восстановлена. Откройте её через «История бесед».");
+      warn(tr("Беседа восстановлена. Откройте её через «История бесед»."));
     }
   }
   function transfer() {
@@ -308,7 +328,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
         onClick={() => void run(() => change(row, "unarchive"))}
       >
         <ArchiveRestore aria-hidden />
-        Восстановить
+        {tr("Восстановить")}
       </button>
     );
   }
@@ -317,32 +337,32 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
       <div
         className="history-confirm"
         role="group"
-        aria-label="Подтверждение удаления"
+        aria-label={tr("Подтверждение удаления")}
       >
         <div>
-          <strong>Удалить беседу навсегда?</strong>
+          <strong>{tr("Удалить беседу навсегда?")}</strong>
           <p className="caption truncate">{title(row)}</p>
         </div>
         <button className="history-action" onClick={() => ask("")}>
-          Отмена
+          {tr("Отмена")}
         </button>
         <button
           className="history-action danger"
           disabled={working}
           onClick={() => void run(() => change(row, "delete"))}
         >
-          Подтвердить удаление
+          {tr("Подтвердить удаление")}
         </button>
       </div>
     );
   }
-  const heading = archive ? "Архив бесед" : "История бесед";
+  const heading = archive ? tr("Архив бесед") : tr("История бесед");
   const settings = panel === "settingsArchive";
   const backLabel = selected
-    ? "К списку"
+    ? tr("К списку")
     : settings
-      ? "К настройкам"
-      : "К истории";
+      ? tr("К настройкам")
+      : tr("К истории");
   return (
     <Dialog.Content
       className="modal history"
@@ -378,11 +398,11 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
             {archive
               ? selected
                 ? modeLabel(selected)
-                : "Беседы выбранного профиля во всех проектах и режимах"
+                : tr("Беседы выбранного профиля во всех проектах и режимах")
               : remote.mode === "project"
                 ? "Nexora Code · " +
-                  (own ? project : "Проект выбранного профиля")
-                : "Режим «Чат»"}
+                  (own ? project : tr("Проект выбранного профиля"))
+                : tr("Режим «Чат»")}
           </Dialog.Description>
         </div>
         {!archive && !selected && (
@@ -392,26 +412,32 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
             onClick={() => navigate("archive")}
           >
             <Archive aria-hidden />
-            Архив
+            {tr("Архив")}
           </button>
         )}
-        <Dialog.Close className="icon" aria-label="Закрыть" disabled={pending}>
+        <Dialog.Close
+          className="icon"
+          aria-label={tr("Закрыть")}
+          disabled={pending}
+        >
           <X />
         </Dialog.Close>
       </div>
       {!own && archive && (
         <p className="caption history-hint">
-          Для восстановления переключитесь на этот профиль в боковой панели.
+          {tr(
+            "Для восстановления переключитесь на этот профиль в боковой панели.",
+          )}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {working && own && (
         <p className="caption history-hint">
-          Пока идёт ответ, доступен только просмотр.
+          {tr("Пока идёт ответ, доступен только просмотр.")}
         </p>
       )}
-      {busy && <p role="status">Загрузка…</p>}
+      {busy && <p role="status">{tr("Загрузка…")}</p>}
       <fieldset disabled={busy} className="history-body">
         {!selected ? (
           <>
@@ -431,8 +457,10 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                 <Search aria-hidden />
                 <input
                   type="search"
-                  aria-label="Поиск бесед"
-                  placeholder={archive ? "Беседа или проект" : "Поиск бесед"}
+                  aria-label={tr("Поиск бесед")}
+                  placeholder={
+                    archive ? tr("Беседа или проект") : tr("Поиск бесед")
+                  }
                   value={query}
                   onChange={(e) => {
                     ask("");
@@ -442,7 +470,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
               </label>
               {others.length > 0 && (
                 <Picker
-                  label="Профиль истории"
+                  label={tr("Профиль истории")}
                   icon={CircleUserRound}
                   disabled={busy}
                   value={profile}
@@ -510,7 +538,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                                   row.updatedAt * 1000,
                                 ).toISOString()}
                               >
-                                {formatDate.format(row.updatedAt * 1000)}
+                                {formatDate().format(row.updatedAt * 1000)}
                               </time>
                             )}
                           </span>
@@ -522,8 +550,8 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                           <button
                             className="icon danger"
                             disabled={working}
-                            aria-label={"Удалить беседу " + title(row)}
-                            title="Удалить"
+                            aria-label={tr("Удалить беседу") + " " + title(row)}
+                            title={tr("Удалить")}
                             onClick={() => ask(row.id)}
                           >
                             <Trash2 aria-hidden />
@@ -542,20 +570,22 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                     <Archive aria-hidden />
                   )}
                   <strong>
-                    {emptyArchive ? "Архив пуст" : "Бесед не найдено"}
+                    {emptyArchive ? tr("Архив пуст") : tr("Бесед не найдено")}
                   </strong>
                   {emptyArchive && (
-                    <p>Здесь появятся беседы, отправленные в архив.</p>
+                    <p>{tr("Здесь появятся беседы, отправленные в архив.")}</p>
                   )}
                   {query.trim() && (
                     <button
                       className="history-action"
                       onClick={() => search("")}
                     >
-                      Очистить поиск
+                      {tr("Очистить поиск")}
                     </button>
                   )}
-                  {cursor && <p>Показаны результаты по загруженным беседам.</p>}
+                  {cursor && (
+                    <p>{tr("Показаны результаты по загруженным беседам.")}</p>
+                  )}
                 </div>
               )}
               {cursor && (
@@ -563,7 +593,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                   className="history-action mx-auto"
                   onClick={() => void run(more)}
                 >
-                  Ещё беседы
+                  {tr("Ещё беседы")}
                 </button>
               )}
             </div>
@@ -584,23 +614,23 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                     void run(() => read(selected, preview.nextCursor))
                   }
                 >
-                  Загрузить начало
+                  {tr("Загрузить начало")}
                 </button>
               )}
               {preview?.messages.map((m) => (
                 <div key={m.id} className="history-message">
-                  <strong>{m.role === "user" ? "Вы" : "Nexora"}</strong>
+                  <strong>{m.role === "user" ? tr("Вы") : "Nexora"}</strong>
                   <p>{m.text}</p>
                 </div>
               ))}
               {!preview?.messages.length && (
-                <p className="caption">Нет сообщений для просмотра.</p>
+                <p className="caption">{tr("Нет сообщений для просмотра.")}</p>
               )}
             </div>
             {!own && archive ? null : !own ? (
               <div className="history-transfer">
                 <label>
-                  Черновик для текущего профиля
+                  {tr("Черновик для текущего профиля")}
                   <textarea
                     value={draft}
                     onChange={(e) => edit(e.target.value)}
@@ -609,14 +639,14 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                 </label>
                 <div className="history-actions">
                   <span className="caption">
-                    {draft.length} / 4000 · Только текст, без вложений
+                    {draft.length} {tr("/ 4000 · Только текст, без вложений")}
                   </span>
                   <button
                     className="history-action restore"
                     disabled={!draft.trim() || draft.length > 4000}
                     onClick={transfer}
                   >
-                    Перенести в новый чат
+                    {tr("Перенести в новый чат")}
                   </button>
                 </div>
               </div>
@@ -632,7 +662,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                       onClick={() => ask(selected.id)}
                     >
                       <Trash2 aria-hidden />
-                      Удалить
+                      {tr("Удалить")}
                     </button>
                     {archive ? (
                       restore(selected)
@@ -642,7 +672,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                         disabled={working}
                         onClick={() => void run(() => resume(selected))}
                       >
-                        Открыть
+                        {tr("Открыть")}
                       </button>
                     )}
                   </>

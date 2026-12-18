@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useWindowVisible } from "./visibility";
 import { useEffect, useState } from "react";
 import { ShieldQuestion } from "lucide-react";
@@ -28,12 +29,15 @@ export function Activity({
       title={approval ? undefined : command}
     >
       {approval ? <ShieldQuestion aria-hidden /> : <Pulse />}
-      <span role="status">{approval ? "Жду разрешения" : status}…</span>
+      <span role="status">{approval ? tr("Жду разрешения") : tr(status)}…</span>
       <span className="elapsed">
         ·{" "}
         {seconds < 60
-          ? seconds + " сек"
-          : Math.floor(seconds / 60) + " мин " + (seconds % 60) + " сек"}
+          ? seconds + (" " + tr("сек"))
+          : Math.floor(seconds / 60) +
+            (" " + tr("мин") + " ") +
+            (seconds % 60) +
+            (" " + tr("сек"))}
       </span>
     </span>
   );

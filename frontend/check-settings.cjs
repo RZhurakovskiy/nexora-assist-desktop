@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
       [840, 540, "dark"],
       [1920, 1080, "light"],
     ]) {
-      const p = await browser.newPage({ viewport: { width, height } });
+      const p = await browser.newPage({ locale: "ru-RU", viewport: { width, height } });
       p.setDefaultTimeout(10000);
       const errors = [];
       p.on("pageerror", (e) => errors.push(e.message));

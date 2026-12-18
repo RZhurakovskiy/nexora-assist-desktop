@@ -1,8 +1,24 @@
+import { tr } from "./i18n";
 import { create } from "zustand";
 export const fonts = [
-  { value: "sans", label: "Системный" },
-  { value: "serif", label: "С засечками" },
-  { value: "mono", label: "Моноширинный" },
+  {
+    value: "sans",
+    get label() {
+      return tr("Системный");
+    },
+  },
+  {
+    value: "serif",
+    get label() {
+      return tr("С засечками");
+    },
+  },
+  {
+    value: "mono",
+    get label() {
+      return tr("Моноширинный");
+    },
+  },
 ];
 export const scales = [90, 100, 110, 125, 150];
 export type Display = { font: string; scale: number; hideEmoji: boolean };

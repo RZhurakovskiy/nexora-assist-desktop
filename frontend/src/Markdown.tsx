@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { filterEmoji, useDisplay } from "./display";
 import { forProfile } from "./stream";
 import Markdown from "react-markdown";
@@ -74,13 +75,14 @@ function Picture({
         >
           <ImageOff />
           <span>
-            <strong>{label}</strong>Снимок недоступен. Загрузить ещё раз
+            <strong>{label}</strong>
+            {tr("Снимок недоступен. Загрузить ещё раз")}
           </span>
           <RefreshCw />
         </button>
       ) : (
         <span className="image-loading" role="status">
-          {streaming ? label : "Загружаем снимок…"}
+          {streaming ? label : tr("Загружаем снимок…")}
         </span>
       )}
     </span>
@@ -118,7 +120,7 @@ export function RichText({
               {alt || src}
             </a>
           );
-        return <span>{alt || (document ? "" : "Снимок недоступен")}</span>;
+        return <span>{alt || (document ? "" : tr("Снимок недоступен"))}</span>;
       },
       a: ({ href, children }) =>
         href && /^https?:\/\//i.test(href) ? (

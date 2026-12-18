@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 
 import { useState } from "react";
@@ -21,10 +22,10 @@ function projectLocation(path: string, profileId: string, compact = false) {
     (part, i) => parts[i - 1] === "projects" && part === profileId,
   );
   if (profile >= 0)
-    return ["Папка профиля", ...parts.slice(profile + 1)].join(" / ");
+    return [tr("Папка профиля"), ...parts.slice(profile + 1)].join(" / ");
   if (!compact) return path;
   const parent = parts.at(-2);
-  return [parent === "Desktop" ? "Рабочий стол" : parent, parts.at(-1)]
+  return [parent === "Desktop" ? tr("Рабочий стол") : parent, parts.at(-1)]
     .filter(Boolean)
     .join(" / ");
 }
@@ -60,7 +61,7 @@ export function ProjectTools({
       await accounts.SetFullAccess(profileId, enabled);
       setAccess(profileId, enabled);
     } catch {
-      warn("Не удалось сохранить режим доступа. Выбор остался прежним.");
+      warn(tr("Не удалось сохранить режим доступа. Выбор остался прежним."));
     } finally {
       lock(false);
       set(false);
@@ -122,7 +123,7 @@ export function ProjectTools({
       {error && <p role="alert">{error}</p>}
       {approval && (
         <div className="permission" role="alert">
-          <strong>Разрешить действие один раз?</strong>
+          <strong>{tr("Разрешить действие один раз?")}</strong>
           <div className="permission-text">
             <pre className="whitespace-pre-wrap wrap-anywhere">
               {approval.label}
@@ -131,10 +132,10 @@ export function ProjectTools({
           </div>
           <div className="options">
             <button disabled={loading} onClick={() => void decide(false)}>
-              Отклонить
+              {tr("Отклонить")}
             </button>
             <button disabled={loading} onClick={() => void decide(true)}>
-              Разрешить один раз
+              {tr("Разрешить один раз")}
             </button>
           </div>
         </div>
@@ -143,16 +144,16 @@ export function ProjectTools({
         <div className="detected-project">
           <FolderOpen aria-hidden />
           <div role="status">
-            {detected.error && <p role="alert">{detected.error}</p>}
+            {detected.error && <p role="alert">{tr(detected.error)}</p>}
             {detected.inProfile ? (
               <strong>
                 {detected.pending
-                  ? "Найден проект в папке профиля"
-                  : "Проект подключён в папке профиля"}
+                  ? tr("Найден проект в папке профиля")
+                  : tr("Проект подключён в папке профиля")}
               </strong>
             ) : detected.defaultFolder ? (
               <>
-                <strong>Выберите созданный проект</strong>
+                <strong>{tr("Выберите созданный проект")}</strong>
                 <div className="flex flex-wrap gap-1">
                   {detected.options?.map((path) => (
                     <button
@@ -169,7 +170,9 @@ export function ProjectTools({
             ) : (
               <>
                 <strong>
-                  {detected.pending ? "Найден проект" : "Подключён проект"}{" "}
+                  {detected.pending
+                    ? tr("Найден проект")
+                    : tr("Подключён проект")}{" "}
                   {detected.folder.split(/[\\/]/).pop()}
                 </strong>
                 <div
@@ -177,7 +180,9 @@ export function ProjectTools({
                   title={projectLocation(detected.folder, profileId)}
                 >
                   {detected.pending
-                    ? "Правки доступны в «Изменениях». Подключим после ответа."
+                    ? tr(
+                        "Правки доступны в «Изменениях». Подключим после ответа.",
+                      )
                     : projectLocation(detected.folder, profileId)}
                 </div>
               </>
@@ -188,16 +193,16 @@ export function ProjectTools({
               disabled={disabled || loading}
               title={
                 detected.inProfile
-                  ? "Скрыть уведомление"
-                  : "Вернуться в папку профиля, сохранив файлы"
+                  ? tr("Скрыть уведомление")
+                  : tr("Вернуться в папку профиля, сохранив файлы")
               }
               onClick={() => void selectDetected("")}
             >
               {detected.inProfile
-                ? "Скрыть"
+                ? tr("Скрыть")
                 : detected.defaultFolder
-                  ? "Пропустить"
-                  : "Отменить"}
+                  ? tr("Пропустить")
+                  : tr("Отменить")}
             </button>
           )}
         </div>
@@ -208,57 +213,59 @@ export function ProjectTools({
           className="row project-preview"
           onClick={() => openSite(thread.preview!.url!)}
         >
-          Открыть сайт · {thread.preview.url}
+          {tr("Открыть сайт ·")} {thread.preview.url}
         </button>
       )}
       {thread.mode === "project" && (
         <fieldset
           className="project-tools"
-          aria-label="Инструменты проекта"
+          aria-label={tr("Инструменты проекта")}
           disabled={disabled || loading}
         >
           {access[profileId] ? (
             <button
               className="access"
               aria-pressed="true"
-              title="Вернуть подтверждения для этого профиля"
+              title={tr("Вернуть подтверждения для этого профиля")}
               onClick={() => void changeAccess(false)}
             >
               <ShieldAlert aria-hidden />
-              Полный доступ
+              {tr("Полный доступ")}
             </button>
           ) : (
             <Dialog.Root>
               <Dialog.Trigger
                 className="access"
-                title="Настроить доступ Nexora Code"
+                title={tr("Настроить доступ Nexora Code")}
               >
-                <ShieldCheck aria-hidden />С подтверждением
+                <ShieldCheck aria-hidden />
+                {tr("С подтверждением")}
               </Dialog.Trigger>
               <Dialog.Portal>
                 <Dialog.Overlay className="scrim fixed inset-0" />
                 <Dialog.Content className="modal access-confirm">
                   <Dialog.Title className="flex items-center gap-3 text-xl font-semibold">
                     <ShieldAlert aria-hidden />
-                    Дать полный доступ к ПК?
+                    {tr("Дать полный доступ к ПК?")}
                   </Dialog.Title>
                   <Dialog.Description className="my-4">
-                    В профиле <strong>«{profileName}»</strong> Nexora Code
-                    сможет без подтверждения выполнять команды, обращаться к
-                    сети, менять и удалять файлы даже за пределами проекта.
+                    {tr("В профиле")} <strong>«{profileName}»</strong>{" "}
+                    {tr(
+                      "Nexora Code сможет без подтверждения выполнять команды, обращаться к сети, менять и удалять файлы даже за пределами проекта.",
+                    )}
                     <span>
-                      Выбор действует во всех проектах этого профиля и
-                      сохранится после перезапуска. Нажмите «Полный доступ»,
-                      чтобы вернуть подтверждения.
+                      {tr(
+                        "Выбор действует во всех проектах этого профиля и сохранится после перезапуска. Нажмите «Полный доступ», чтобы вернуть подтверждения.",
+                      )}
                     </span>
                   </Dialog.Description>
                   <div className="options">
-                    <Dialog.Close>Отмена</Dialog.Close>
+                    <Dialog.Close>{tr("Отмена")}</Dialog.Close>
                     <Dialog.Close
                       disabled={disabled || loading}
                       onClick={() => void changeAccess(true)}
                     >
-                      Дать полный доступ
+                      {tr("Дать полный доступ")}
                     </Dialog.Close>
                   </div>
                 </Dialog.Content>
@@ -269,8 +276,8 @@ export function ProjectTools({
             title={
               thread.folder
                 ? projectLocation(thread.folder, profileId) +
-                  " · Выбрать другую папку"
-                : "Выбрать папку проекта"
+                  (" " + tr("· Выбрать другую папку"))
+                : tr("Выбрать папку проекта")
             }
             className="project-folder"
             onClick={() => void run("choose")}
@@ -278,8 +285,8 @@ export function ProjectTools({
             <FolderOpen aria-hidden />
             <span className="truncate">
               {thread.defaultFolder
-                ? "Папка профиля"
-                : thread.folder?.split(/[\\/]/).pop() || "Выбрать папку"}
+                ? tr("Папка профиля")
+                : thread.folder?.split(/[\\/]/).pop() || tr("Выбрать папку")}
             </span>
           </button>
 
@@ -293,39 +300,41 @@ export function ProjectTools({
           >
             <Dialog.Trigger
               className="project-skills"
-              title={thread.skill || "Навыки"}
+              title={thread.skill || tr("Навыки")}
             >
               <Puzzle aria-hidden />
-              <span className="truncate">{thread.skill || "Навыки"}</span>
+              <span className="truncate">{thread.skill || tr("Навыки")}</span>
               <ChevronDown aria-hidden />
             </Dialog.Trigger>
             <Dialog.Portal>
               <Dialog.Overlay className="scrim fixed inset-0" />
               <Dialog.Content className="modal">
                 <Dialog.Title className="text-xl font-semibold">
-                  Навыки проекта
+                  {tr("Навыки проекта")}
                 </Dialog.Title>
                 <Dialog.Description className="caption mt-1 mb-4">
                   {loading
-                    ? "Загрузка…"
+                    ? tr("Загрузка…")
                     : error ||
                       (thread.skills?.length
-                        ? "Выберите навык для работы в проекте."
-                        : "Нет доступных навыков")}
+                        ? tr("Выберите навык для работы в проекте.")
+                        : tr("Нет доступных навыков"))}
                 </Dialog.Description>
                 {!loading && !!thread.skills?.length && (
                   <>
                     <input
                       className="skill-search"
                       type="search"
-                      aria-label="Поиск навыков"
-                      placeholder={"Поиск навыков · " + thread.skills.length}
+                      aria-label={tr("Поиск навыков")}
+                      placeholder={
+                        tr("Поиск навыков ·") + " " + thread.skills.length
+                      }
                       value={query}
                       onChange={(e) => search(e.target.value)}
                     />
                     <div className="skill-list" key={query}>
                       {!visibleSkills.length && (
-                        <p className="caption p-2">Ничего не найдено</p>
+                        <p className="caption p-2">{tr("Ничего не найдено")}</p>
                       )}
                       {(query.trim()
                         ? visibleSkills
@@ -338,7 +347,7 @@ export function ProjectTools({
                           onClick={() => update(id, (t) => ({ ...t, skill }))}
                         >
                           <span className="truncate">
-                            {skill || "Без навыка"}
+                            {skill || tr("Без навыка")}
                           </span>
                           {skill === (thread.skill ?? "") && (
                             <Check className="ml-auto" />
@@ -354,11 +363,11 @@ export function ProjectTools({
                   onClick={() => void run("install")}
                 >
                   <PackagePlus />
-                  Установить локальный навык
+                  {tr("Установить локальный навык")}
                 </button>
                 <Dialog.Close
                   className="icon absolute top-4 right-4"
-                  aria-label="Закрыть"
+                  aria-label={tr("Закрыть")}
                 >
                   <X />
                 </Dialog.Close>
@@ -367,11 +376,13 @@ export function ProjectTools({
           </Dialog.Root>
           <button
             className="project-launch"
-            title="Запустить проект через Nexora Code"
+            title={tr("Запустить проект через Nexora Code")}
             onClick={() => void send(id, stream, { launch: true })}
           >
             <Play aria-hidden />
-            {thread.preview?.launching ? "Запускается…" : "Запустить проект"}
+            {thread.preview?.launching
+              ? tr("Запускается…")
+              : tr("Запустить проект")}
           </button>
         </fieldset>
       )}

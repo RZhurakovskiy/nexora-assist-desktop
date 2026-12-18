@@ -10,7 +10,7 @@ try {
     ["graphite", 1160, 760],
     ["light", 480, 610],
   ]) {
-    const p = await browser.newPage({ viewport: { width, height } });
+    const p = await browser.newPage({ locale: "ru-RU", viewport: { width, height } });
     p.setDefaultTimeout(5000);
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"io"
 	"net"
 	"net/http"
@@ -179,7 +180,7 @@ func callbackHandler(host string, port int, state string, result <-chan bool) *l
 		if success {
 			title, body = "Вход выполнен", "YouGile подключён. Эту вкладку можно закрыть."
 		}
-		fmt.Fprintf(w, loginPage, title, title, body)
+		fmt.Fprintf(w, loginPage, locales.Code(), locales.Text(title), locales.Text(title), locales.Text(body))
 		if f, ok := w.(http.Flusher); ok {
 			f.Flush()
 		}
@@ -187,6 +188,6 @@ func callbackHandler(host string, port int, state string, result <-chan bool) *l
 	return &loginHandler{http.HandlerFunc(handle), done}
 }
 
-const loginPage = `<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s | Nexora Code</title>
+const loginPage = `<!doctype html><html lang="%s"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>%s | Nexora Code</title>
 <style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#171619;color:#f8f6ff;font:16px system-ui}main{margin:16px;padding:36px;border:1px solid #423e49;border-radius:22px;background:#232226;max-width:420px}b{color:#c3a5ff}h1{font-size:26px;margin:24px 0 8px}p{margin:0;color:#c5c0cd;line-height:1.55}</style>
 <main><b>Nexora Code</b><h1>%s</h1><p>%s</p></main></html>`

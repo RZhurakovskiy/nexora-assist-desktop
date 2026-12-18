@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
@@ -378,6 +379,11 @@ func (b *Bridge) Logout() error {
 	return nil
 }
 
+var replyInstructions = map[string]string{
+	"en": "[Nexora Assist · Reply language] Respond in English unless the user explicitly asks for another language.",
+	"ru": "[Nexora Assist · Reply language] Respond in Russian unless the user explicitly asks for another language.",
+}
+
 func messages(page Page) []app.Message {
 	return pageMessages(page, true)
 }
@@ -431,6 +437,11 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 					if strings.HasPrefix(msg.Text, "[Nexora Assist · Общая память] Справочные заметки") {
 						msg.Text = ""
 					}
+					for _, instruction := range replyInstructions {
+						if msg.Text == instruction {
+							msg.Text = ""
+						}
+					}
 					for _, lesson := range lessons {
 						if lesson == msg.Text {
 							msg.Text = ""
@@ -438,7 +449,7 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 					}
 				}
 				if hasImage && len(msg.Images) == 0 && msg.Text == "" {
-					msg.Text = "Изображение без подписи"
+					msg.Text = locales.Text("Изображение без подписи")
 				}
 			case "agentMessage":
 				msg.Role = "assistant"
@@ -636,6 +647,9 @@ func (b *Bridge) prepareTurn(ctx context.Context, t *activeTurn, req app.Request
 		return nil, ErrRequest
 	}
 	t.extra = b.additions()
+	if instruction := replyInstructions[req.ReplyLanguage]; instruction != "" {
+		t.extra = append(t.extra, instruction)
+	}
 	if e.ConversationID != "" && c.subscribed(e.ConversationID) {
 		return nil, errBusy
 	}

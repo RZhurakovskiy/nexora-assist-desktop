@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useSessions } from "./sessions";
 import { Meters } from "./Quota";
 import { Check } from "lucide-react";
@@ -29,7 +30,12 @@ export function Profiles({
       ?.scrollIntoView({ block: "nearest" });
   }, [owner]);
   return (
-    <div ref={list} role="group" aria-label="Профили" className="profile-cards">
+    <div
+      ref={list}
+      role="group"
+      aria-label={tr("Профили")}
+      className="profile-cards"
+    >
       {profiles.map(({ id, name }, i) => {
         const items = all.filter((t) => t.profileId === id);
         const session = sessions[id];
@@ -37,23 +43,23 @@ export function Profiles({
         const status = [
           phase === "connecting" || phase === "queued"
             ? id === wanted
-              ? "Открываем…"
-              : "Подключение…"
+              ? tr("Открываем…")
+              : tr("Подключение…")
             : phase === "authorizing"
-              ? "Вход…"
+              ? tr("Вход…")
               : phase === "login"
-                ? "Войти"
+                ? tr("Войти")
                 : phase === "error"
-                  ? "Повторить подключение"
+                  ? tr("Повторить подключение")
                   : "",
           items.some((t) => t.approval)
-            ? "Запрос доступа"
+            ? tr("Запрос доступа")
             : items.some((t) => t.waiting)
-              ? "Ждёт ответа"
+              ? tr("Ждёт ответа")
               : items.some((t) => t.task?.status === "running")
-                ? "Отвечает"
+                ? tr("Отвечает")
                 : "",
-          items.some((t) => t.unread) ? "Новый ответ" : "",
+          items.some((t) => t.unread) ? tr("Новый ответ") : "",
         ]
           .filter(Boolean)
           .join(" · ");
@@ -70,7 +76,7 @@ export function Profiles({
           >
             <span className="profile-heading">
               <span aria-hidden className="profile-avatar">
-                {name === "Профиль " + (i + 1)
+                {name === tr("Профиль") + " " + (i + 1)
                   ? i + 1
                   : name
                       .trim()

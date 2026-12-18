@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
@@ -176,7 +177,7 @@ export default function Review({
         warn("");
       } catch (e) {
         if (!closed) {
-          warn(String(e));
+          warn(tr(String(e)));
           setProject([]);
         }
       } finally {
@@ -238,8 +239,8 @@ export default function Review({
       await api.UndoChange(owner, confirm.file.version, confirm.index, true);
       notify(
         confirm.index < 0
-          ? "Изменения файла отменены"
-          : "Изменения участка отменены",
+          ? tr("Изменения файла отменены")
+          : tr("Изменения участка отменены"),
       );
     } catch (e) {
       notify(String(e));
@@ -260,20 +261,20 @@ export default function Review({
     <>
       <div className="rv-top">
         <GitCompareArrows />
-        <strong>Изменения</strong>
+        <strong>{tr("Изменения")}</strong>
         <Stats {...total} />
         <div className="rv-switch">
           <button aria-pressed={!answer} onClick={() => source(false)}>
-            Весь проект
+            {tr("Весь проект")}
           </button>
           <button aria-pressed={answer} onClick={() => source(true)}>
-            Последний ответ
+            {tr("Последний ответ")}
           </button>
         </div>
         {!answer && (
           <button
             className="icon"
-            title="Обновить изменения"
+            title={tr("Обновить изменения")}
             disabled={loading}
             onClick={() => {
               load(true);
@@ -284,7 +285,7 @@ export default function Review({
             <RefreshCw className={loading ? "motion-safe:animate-spin" : ""} />
           </button>
         )}
-        <Dialog.Close className="icon" aria-label="Закрыть изменения">
+        <Dialog.Close className="icon" aria-label={tr("Закрыть изменения")}>
           <X />
         </Dialog.Close>
       </div>
@@ -292,7 +293,7 @@ export default function Review({
         {tree && (
           <div className="rv-rail">
             <div className="rv-label">
-              Файлы <span>{files.length}</span>
+              {tr("Файлы")} <span>{files.length}</span>
             </div>
             <div className="rv-tree">
               <Tree files={files} current={file?.path} choose={choose} />
@@ -301,14 +302,14 @@ export default function Review({
               {busy ? (
                 <>
                   <LoaderCircle className="motion-safe:animate-spin" />{" "}
-                  Обновляется
+                  {tr("Обновляется")}
                 </>
               ) : answer ? (
-                "Изменения Nexora Code"
+                tr("Изменения Nexora Code")
               ) : project[0]?.local ? (
-                "Снимок папки без Git"
+                tr("Снимок папки без Git")
               ) : (
-                "Git · Рабочая папка"
+                tr("Git · Рабочая папка")
               )}
             </div>
           </div>
@@ -317,7 +318,7 @@ export default function Review({
           <div className="rv-tools">
             <button
               className="icon"
-              title="Дерево файлов"
+              title={tr("Дерево файлов")}
               aria-pressed={tree}
               onClick={() => show(!tree)}
             >
@@ -333,25 +334,25 @@ export default function Review({
             )}
             <div className="rv-switch">
               <button
-                title="Построчно"
+                title={tr("Построчно")}
                 aria-pressed={!split}
                 onClick={() => divide(false)}
               >
                 <Rows2 />
-                Построчно
+                {tr("Построчно")}
               </button>
               <button
-                title="Рядом"
+                title={tr("Рядом")}
                 aria-pressed={split}
                 onClick={() => divide(true)}
               >
                 <Columns2 />
-                Рядом
+                {tr("Рядом")}
               </button>
             </div>
             <button
               className="icon"
-              title="Перенос строк"
+              title={tr("Перенос строк")}
               aria-pressed={wrap}
               onClick={() => fold(!wrap)}
             >
@@ -368,19 +369,19 @@ export default function Review({
                 <CheckCheck />
               )}
               {loading
-                ? "Читаем изменения…"
+                ? tr("Читаем изменения…")
                 : error ||
                   notice ||
                   (answer
-                    ? "В последнем ответе нет правок"
-                    : "В проекте нет изменений")}
+                    ? tr("В последнем ответе нет правок")
+                    : tr("В проекте нет изменений"))}
             </div>
           ) : (
             <>
               {split && (
                 <div className="rv-columns">
-                  <span>Было</span>
-                  <span>Стало</span>
+                  <span>{tr("Было")}</span>
+                  <span>{tr("Стало")}</span>
                 </div>
               )}
               <div
@@ -392,8 +393,8 @@ export default function Review({
                 {!file.hunks.length || large ? (
                   <div className="rv-empty">
                     {large
-                      ? "Файл слишком большой для просмотра"
-                      : file.note || "Нет текстовых изменений"}
+                      ? tr("Файл слишком большой для просмотра")
+                      : file.note || tr("Нет текстовых изменений")}
                   </div>
                 ) : (
                   file.hunks.map((h, n) => (
@@ -405,7 +406,7 @@ export default function Review({
                         {canUndo && (
                           <button onClick={() => askUndo(n)}>
                             <RotateCcw />
-                            Откатить участок
+                            {tr("Откатить участок")}
                           </button>
                         )}
                       </div>
@@ -419,7 +420,7 @@ export default function Review({
               <div className="rv-foot">
                 <button
                   className="icon"
-                  title="Предыдущий участок"
+                  title={tr("Предыдущий участок")}
                   disabled={!changes.length}
                   onClick={() => step(-1)}
                 >
@@ -427,12 +428,16 @@ export default function Review({
                 </button>
                 <span>
                   {pos < 0
-                    ? "Нет участков"
-                    : "Участок " + (pos + 1) + " из " + changes.length}
+                    ? tr("Нет участков")
+                    : tr("Участок") +
+                      " " +
+                      (pos + 1) +
+                      (" " + tr("из") + " ") +
+                      changes.length}
                 </span>
                 <button
                   className="icon"
-                  title="Следующий участок"
+                  title={tr("Следующий участок")}
                   disabled={!changes.length}
                   onClick={() => step(1)}
                 >
@@ -446,16 +451,16 @@ export default function Review({
                   {notice ||
                     (answer
                       ? project[0]?.local
-                        ? "Снимок папки без Git"
-                        : "Для отката откройте «Весь проект»"
+                        ? tr("Снимок папки без Git")
+                        : tr("Для отката откройте «Весь проект»")
                       : busy
-                        ? "Откат доступен после ответа"
+                        ? tr("Откат доступен после ответа")
                         : file.note)}
                 </span>
                 {!answer && (
                   <button disabled={!canUndo} onClick={() => askUndo(-1)}>
                     <RotateCcw />
-                    Откатить файл
+                    {tr("Откатить файл")}
                   </button>
                 )}
               </div>
@@ -474,25 +479,29 @@ export default function Review({
           <Dialog.Content className="modal z-50">
             <Dialog.Title className="text-xl font-semibold">
               {confirm?.index === -1
-                ? "Откатить весь файл?"
-                : "Откатить участок " + ((confirm?.index ?? 0) + 1) + "?"}
+                ? tr("Откатить весь файл?")
+                : tr("Откатить участок") +
+                  " " +
+                  ((confirm?.index ?? 0) + 1) +
+                  "?"}
             </Dialog.Title>
             <Dialog.Description className="my-4 wrap-anywhere">
               {confirm?.file.path}
               <br />
-              Выбранные изменения в рабочей папке будут потеряны. Это может
-              затронуть и ваши правки.
+              {tr(
+                "Выбранные изменения в рабочей папке будут потеряны. Это может затронуть и ваши правки.",
+              )}
             </Dialog.Description>
             <div className="flex justify-end gap-3">
               <Dialog.Close className="px-3 py-2" disabled={saving}>
-                Отмена
+                {tr("Отмена")}
               </Dialog.Close>
               <button
                 className="px-3 py-2 bg-red-700 text-white rounded-lg"
                 disabled={saving || busy}
                 onClick={() => void undo()}
               >
-                Подтвердить откат
+                {tr("Подтвердить откат")}
               </button>
             </div>
           </Dialog.Content>

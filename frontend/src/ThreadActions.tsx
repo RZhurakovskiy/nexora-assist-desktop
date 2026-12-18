@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import * as Popover from "@radix-ui/react-popover";
 import { Archive, Ellipsis, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -17,7 +18,7 @@ export function ThreadActions({
   const [confirm, ask] = useState(false);
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
-  const title = thread.messages[0]?.text || "Новый чат";
+  const title = thread.messages[0]?.text || tr("Новый чат");
   function change(v: boolean) {
     setOpen(v);
     cover(v);
@@ -53,8 +54,8 @@ export function ThreadActions({
       <Popover.Trigger
         className="icon thread-menu"
         disabled={disabled}
-        title="Действия с беседой"
-        aria-label={"Действия с беседой " + title.slice(0, 60)}
+        title={tr("Действия с беседой")}
+        aria-label={tr("Действия с беседой") + " " + title.slice(0, 60)}
       >
         <Ellipsis />
       </Popover.Trigger>
@@ -66,19 +67,19 @@ export function ThreadActions({
           sideOffset={5}
           collisionPadding={8}
           hideWhenDetached
-          aria-label={"Действия с беседой " + title.slice(0, 60)}
+          aria-label={tr("Действия с беседой") + " " + title.slice(0, 60)}
         >
           {confirm ? (
             <>
               <p className="px-2 py-1 font-semibold">
-                Удалить беседу навсегда?
+                {tr("Удалить беседу навсегда?")}
               </p>
               <button
                 className="row"
                 disabled={busy}
                 onClick={() => ask(false)}
               >
-                Отмена
+                {tr("Отмена")}
               </button>
             </>
           ) : (
@@ -87,7 +88,8 @@ export function ThreadActions({
               disabled={busy}
               onClick={() => void apply("archive")}
             >
-              <Archive />В архив
+              <Archive />
+              {tr("В архив")}
             </button>
           )}
           <button
@@ -96,9 +98,9 @@ export function ThreadActions({
             onClick={() => (confirm ? void apply("delete") : ask(true))}
           >
             <Trash2 />
-            {confirm ? "Подтвердить удаление" : "Удалить"}
+            {confirm ? tr("Подтвердить удаление") : tr("Удалить")}
           </button>
-          {busy && <p role="status">Сохраняем изменения…</p>}
+          {busy && <p role="status">{tr("Сохраняем изменения…")}</p>}
           {error && <p role="alert">{error}</p>}
         </Popover.Content>
       </Popover.Portal>

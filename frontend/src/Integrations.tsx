@@ -1,4 +1,5 @@
-﻿import * as Dialog from "@radix-ui/react-dialog";
+import { tr } from "./i18n";
+import * as Dialog from "@radix-ui/react-dialog";
 import { useState, useEffect } from "react";
 import {
   ArrowLeft,
@@ -25,7 +26,9 @@ const services = [
     name: "figma",
     title: "Figma",
     url: "https://mcp.figma.com/mcp",
-    description: "Макеты, компоненты и стили",
+    get description() {
+      return tr("Макеты, компоненты и стили");
+    },
     icon: PenTool,
     color: "#ad416e",
   },
@@ -33,7 +36,9 @@ const services = [
     name: "yougile",
     title: "YouGile",
     url: "https://ru.yougile.com/data/ai/mcp",
-    description: "Доски, задачи и обсуждения",
+    get description() {
+      return tr("Доски, задачи и обсуждения");
+    },
     icon: PanelsTopLeft,
     color: "#1577ce",
   },
@@ -41,7 +46,9 @@ const services = [
     name: "github",
     title: "GitHub",
     url: "https://api.githubcopilot.com/mcp/",
-    description: "Репозитории, задачи и код",
+    get description() {
+      return tr("Репозитории, задачи и код");
+    },
     icon: GitBranch,
     color: "#393947",
   },
@@ -49,7 +56,9 @@ const services = [
     name: "notion",
     title: "Notion",
     url: "https://mcp.notion.com/mcp",
-    description: "Страницы и базы данных",
+    get description() {
+      return tr("Страницы и базы данных");
+    },
     icon: BookOpen,
     color: "#595961",
   },
@@ -57,7 +66,9 @@ const services = [
     name: "linear",
     title: "Linear",
     url: "https://mcp.linear.app/mcp",
-    description: "Проекты, задачи и циклы",
+    get description() {
+      return tr("Проекты, задачи и циклы");
+    },
     icon: Layers,
     color: "#6055cb",
   },
@@ -65,17 +76,29 @@ const services = [
     name: "atlassian",
     title: "Atlassian",
     url: "https://mcp.atlassian.com/v2/mcp",
-    description: "Jira и Confluence",
+    get description() {
+      return tr("Jira и Confluence");
+    },
     icon: Triangle,
     color: "#125bdb",
   },
 ];
 const labels = {
-  ready: "Подключено",
-  disabled: "Отключено",
-  login: "Требуется вход",
-  error: "Ошибка подключения",
-  pending: "Ожидает подключения",
+  get ready() {
+    return tr("Подключено");
+  },
+  get disabled() {
+    return tr("Отключено");
+  },
+  get login() {
+    return tr("Требуется вход");
+  },
+  get error() {
+    return tr("Ошибка подключения");
+  },
+  get pending() {
+    return tr("Ожидает подключения");
+  },
 };
 type Server = {
   name: string;
@@ -103,7 +126,7 @@ export function IntegrationSettings({ onClick }: { onClick: () => void }) {
   return (
     <button className="row archive-settings" onClick={onClick}>
       <Blocks />
-      Интеграции
+      {tr("Интеграции")}
       <ChevronRight className="ml-auto" />
     </button>
   );
@@ -123,8 +146,8 @@ export function Integrations({
   return (
     <Dialog.Root open={open} onOpenChange={cover}>
       <Dialog.Trigger
-        title="Интеграции"
-        aria-label="Интеграции"
+        title={tr("Интеграции")}
+        aria-label={tr("Интеграции")}
         className="icon"
       >
         <Blocks />
@@ -165,7 +188,9 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
     try {
       const data = await api(owner, change);
       if (change.action === "login") {
-        setNote("Завершите вход в браузере. При возвращении список обновится.");
+        setNote(
+          tr("Завершите вход в браузере. При возвращении список обновится."),
+        );
         return;
       }
       setRows(data ?? []);
@@ -178,7 +203,7 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
         search("");
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(tr(e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
     }
@@ -217,7 +242,7 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
         {selected && (
           <button
             className="icon"
-            title="Назад"
+            title={tr("Назад")}
             disabled={busy}
             onClick={() => show()}
           >
@@ -226,25 +251,25 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
         )}
         <Dialog.Title className="text-xl font-semibold">
           {selected
-            ? service?.title || row?.name || "Свой MCP-сервер"
-            : "Интеграции"}
+            ? service?.title || row?.name || tr("Свой MCP-сервер")
+            : tr("Интеграции")}
         </Dialog.Title>
         <button
           className="icon ml-auto"
-          title="Обновить"
+          title={tr("Обновить")}
           disabled={busy}
           onClick={() => run({ action: "list" })}
         >
           <RefreshCw />
         </button>
-        <Dialog.Close className="icon" title="Закрыть">
+        <Dialog.Close className="icon" title={tr("Закрыть")}>
           <X />
         </Dialog.Close>
       </div>
       <Dialog.Description className="caption">
-        Подключения действуют во всех беседах текущего профиля.
+        {tr("Подключения действуют во всех беседах текущего профиля.")}
       </Dialog.Description>
-      {busy && <p role="status">Проверяем подключения…</p>}
+      {busy && <p role="status">{tr("Проверяем подключения…")}</p>}
       {error && <p role="alert">{error}</p>}
       {note && <p role="status">{note}</p>}
       {!selected ? (
@@ -253,7 +278,7 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
             <label className="mc-search">
               <Search />
               <input
-                placeholder="Поиск сервисов"
+                placeholder={tr("Поиск сервисов")}
                 value={query}
                 onChange={(e) => search(e.target.value)}
               />
@@ -263,19 +288,21 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
               disabled={busy}
               onClick={() => show("+")}
             >
-              <Plus /> Свой MCP-сервер
+              <Plus /> {tr("Свой MCP-сервер")}
             </button>
           </div>
           <div className="mc-line mc-tabs">
-            {["Каталог", "Мои подключения · " + rows.length].map((s, i) => (
-              <button
-                key={i}
-                aria-pressed={mine === !!i}
-                onClick={() => filter(!!i)}
-              >
-                {s}
-              </button>
-            ))}
+            {[tr("Каталог"), tr("Мои подключения ·") + " " + rows.length].map(
+              (s, i) => (
+                <button
+                  key={i}
+                  aria-pressed={mine === !!i}
+                  onClick={() => filter(!!i)}
+                >
+                  {s}
+                </button>
+              ),
+            )}
           </div>
           <div className="mc-grid">
             {items.map((s) => {
@@ -304,8 +331,8 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
           {!items.length && (
             <p>
               {query
-                ? "Ничего не найдено"
-                : "Выберите сервис в каталоге или добавьте свой сервер."}
+                ? tr("Ничего не найдено")
+                : tr("Выберите сервис в каталоге или добавьте свой сервер.")}
             </p>
           )}
         </>
@@ -315,23 +342,25 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
             {labels[row.status]} · {row.address}
           </p>
           <p>
-            Подтверждение действий:{" "}
+            {tr("Подтверждение действий:")}{" "}
             {row.approval === "prompt"
-              ? "каждый вызов"
+              ? tr("каждый вызов")
               : row.approval === "writes"
-                ? "изменения"
-                : "по настройкам сервера"}
+                ? tr("изменения")
+                : tr("по настройкам сервера")}
           </p>
           {row.address === "ru.yougile.com" && row.status !== "ready" && (
             <p className="caption">
-              На странице входа YouGile выберите компанию и права для Nexora
-              Code.
+              {tr(
+                "На странице входа YouGile выберите компанию и права для Nexora Code.",
+              )}
             </p>
           )}
           {row.status === "error" && (
             <p>
-              Проверьте доступность сервера и авторизацию. Затем обновите
-              список.
+              {tr(
+                "Проверьте доступность сервера и авторизацию. Затем обновите список.",
+              )}
             </p>
           )}
           <div className="mc-line">
@@ -342,8 +371,8 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
                 onClick={() => run({ action: "login", name: selected })}
               >
                 {row.status === "ready"
-                  ? "Войти повторно"
-                  : "Войти через браузер"}
+                  ? tr("Войти повторно")
+                  : tr("Войти через браузер")}
               </button>
             )}
             <button
@@ -355,32 +384,35 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
                 })
               }
             >
-              {row.enabled ? "Отключить" : "Включить"}
+              {row.enabled ? tr("Отключить") : tr("Включить")}
             </button>
             <button disabled={busy} onClick={() => remove(true)}>
-              Удалить
+              {tr("Удалить")}
             </button>
           </div>
           {removing && (
             <div>
               <p>
-                Удалить подключение из профиля? Доступ к аккаунту можно отозвать
-                в самом сервисе.
+                {tr(
+                  "Удалить подключение из профиля? Доступ к аккаунту можно отозвать в самом сервисе.",
+                )}
               </p>
               <div className="mc-line">
                 <button
                   disabled={busy}
                   onClick={() => run({ action: "remove", name: selected })}
                 >
-                  Да, удалить
+                  {tr("Да, удалить")}
                 </button>
-                <button onClick={() => remove(false)}>Отмена</button>
+                <button onClick={() => remove(false)}>{tr("Отмена")}</button>
               </div>
             </div>
           )}
           {row.enabled && (
             <details open>
-              <summary>Инструменты · {row.tools.length}</summary>
+              <summary>
+                {tr("Инструменты ·")} {row.tools.length}
+              </summary>
               {row.tools.map((t) => (
                 <code key={t}>{t}</code>
               ))}
@@ -421,12 +453,12 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
                 aria-pressed={local}
                 onClick={() => setLocal(true)}
               >
-                <Terminal /> Локальный (stdio)
+                <Terminal /> {tr("Локальный (stdio)")}
               </button>
             </div>
           )}
           <label>
-            Имя сервера
+            {tr("Имя сервера")}
             <input
               required
               name="name"
@@ -439,31 +471,32 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
           {local ? (
             <>
               <label>
-                Программа
+                {tr("Программа")}
                 <input
                   required
                   name="command"
-                  placeholder="Путь к исполняемому файлу"
+                  placeholder={tr("Путь к исполняемому файлу")}
                 />
               </label>
               <label>
-                Аргументы
+                {tr("Аргументы")}
                 <textarea
                   name="args"
                   rows={2}
-                  placeholder="По одному на строку"
+                  placeholder={tr("По одному на строку")}
                 />
               </label>
               <label className="mc-consent">
                 <input type="checkbox" required />
-                Доверяю программе и разрешаю запуск с правами моего
-                пользователя.
+                {tr(
+                  "Доверяю программе и разрешаю запуск с правами моего пользователя.",
+                )}
               </label>
             </>
           ) : (
             <>
               <label>
-                Адрес MCP
+                {tr("Адрес MCP")}
                 <input
                   required
                   name="url"
@@ -473,32 +506,36 @@ function Catalog({ owner, api }: { owner: string; api: IntegrationAPI }) {
                 />
               </label>
               <label>
-                Переменная окружения с токеном (необязательно)
+                {tr("Переменная окружения с токеном (необязательно)")}
                 <input
                   name="tokenEnv"
-                  placeholder="Имя переменной, например GITHUB_TOKEN"
+                  placeholder={tr("Имя переменной, например GITHUB_TOKEN")}
                   autoComplete="off"
                 />
               </label>
             </>
           )}
           <label>
-            Запрашивать подтверждение
+            {tr("Запрашивать подтверждение")}
             <select name="approval">
-              <option value="prompt">При каждом вызове</option>
+              <option value="prompt">{tr("При каждом вызове")}</option>
               <option value="writes">
-                При изменениях и неизвестных действиях
+                {tr("При изменениях и неизвестных действиях")}
               </option>
             </select>
           </label>
           <p className="caption">
             {local
-              ? "Программа может получить доступ к файлам и переменным окружения."
-              : "Сервер получит данные вызовов. Для OAuth после добавления выберите вход через браузер."}
+              ? tr(
+                  "Программа может получить доступ к файлам и переменным окружения.",
+                )
+              : tr(
+                  "Сервер получит данные вызовов. Для OAuth после добавления выберите вход через браузер.",
+                )}
           </p>
           <button className="mc-action" disabled={busy}>
             <Plug />
-            Подключить
+            {tr("Подключить")}
           </button>
         </form>
       )}
