@@ -511,6 +511,38 @@ const assert = require("node:assert/strict");
         (el) => el.scrollHeight - el.scrollTop - el.clientHeight < 48,
       ),
     );
+    const scrollUp = async () => {
+      await viewport.evaluate((el) => (el.scrollTop = 0));
+      await p.locator(".jump-latest").waitFor();
+    };
+    const expectBottom = async () => {
+      await p.locator(".jump-latest").waitFor({ state: "hidden" });
+      await p.waitForFunction(() => {
+        const el = document.querySelector("main section");
+        return el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+      });
+    };
+    await scrollUp();
+    await draft.fill("Переходим к практике");
+    await draft.press("Enter");
+    await p.waitForFunction(
+      () => window.request.text === "Переходим к практике",
+    );
+    await expectBottom();
+    if (process.env.NEXORA_SCROLL_PREVIEW)
+      await p.screenshot({ path: process.env.NEXORA_SCROLL_PREVIEW });
+    await scrollUp();
+    await reply("q", "delta", "Первые строки");
+    await p
+      .getByText("Первые строки", { exact: true })
+      .waitFor({ state: "attached" });
+    assert.equal(await viewport.evaluate((el) => el.scrollTop), 0);
+    await draft.fill("Добавь задание");
+    await draft.press("Enter");
+    await p.waitForFunction(() => window.extra === "Добавь задание");
+    await expectBottom();
+    await reply("q", "completed");
+    await p.locator(".addition-receipt").waitFor();
     await click("Выйти из профиля");
     await click("Войти через ChatGPT");
     await draft.waitFor();

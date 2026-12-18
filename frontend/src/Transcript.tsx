@@ -230,6 +230,7 @@ export function useReadingPosition(
   browsing: boolean,
   messages: Message[],
   threads: Thread[],
+  lastUserId?: string,
 ) {
   const viewport = useRef<HTMLElement>(null);
   const [away, setAway] = useState(false);
@@ -250,9 +251,9 @@ export function useReadingPosition(
     for (const key of positions.current.keys())
       if (!ids.has(key)) positions.current.delete(key);
   }, [id, threads.length, messages.length === 0]);
-  const previous = useRef<{ id: number; first?: string } | undefined>(
-    undefined,
-  );
+  const previous = useRef<
+    { id: number; first?: string; user?: string } | undefined
+  >(undefined);
   useLayoutEffect(() => {
     const el = viewport.current;
     if (!el) return;
@@ -306,7 +307,7 @@ export function useReadingPosition(
   useLayoutEffect(() => {
     const el = viewport.current;
     const old = previous.current;
-    previous.current = { id, first: messages[0]?.id };
+    previous.current = { id, first: messages[0]?.id, user: lastUserId };
     if (!el) return;
     if (old?.id === id && old.first && old.first !== messages[0]?.id) {
       const anchor = el.querySelector<HTMLElement>(
@@ -318,8 +319,11 @@ export function useReadingPosition(
         return;
       }
     }
+    // Новая отправка возвращает вниз один раз. Фрагменты ответа не мешают чтению.
+    if (old?.id === id && lastUserId && old.user !== lastUserId)
+      positions.current.delete(id);
     if (!positions.current.has(id)) follow(el);
-  }, [messages, id, browsing]);
+  }, [messages, id, browsing, lastUserId]);
   return {
     viewport,
     away,

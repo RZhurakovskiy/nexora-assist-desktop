@@ -290,6 +290,7 @@ export function App({
     browsing,
     thread.messages,
     all,
+    thread.messages[lastUser]?.id,
   );
   const draft = (value: string) =>
     update(active, (t) => ({ ...t, draft: value }));
