@@ -78,7 +78,7 @@ const path = require("node:path");
     const img = page.locator(".reply-screenshot img");
     for (const project of [false, true]) {
       if (project)
-        await page.locator(".mode-switch").getByText("Codex").click();
+        await page.locator(".mode-switch").getByText("Nexora Code").click();
       await input.fill("Покажи скриншот окна выбора");
       await input.press("Enter");
       if (project) await page.locator(".image-retry").click();
@@ -115,7 +115,7 @@ const path = require("node:path");
     ]);
     assert.deepEqual(errors, []);
     console.log(
-      "PNG в чате и Codex, увеличение, повторная загрузка и возврат в чат проверены",
+      "PNG в чате и Nexora Code, увеличение, повторная загрузка и возврат в чат проверены",
     );
   } finally {
     await browser.close();

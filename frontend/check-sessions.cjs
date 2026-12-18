@@ -161,6 +161,61 @@ const assert = require("node:assert/strict");
     await p.getByText("local-test", { exact: true }).waitFor();
     assert.equal(await p.getByText("design", { exact: true }).count(), 0);
     await p.keyboard.press("Escape");
+    if (process.env.NEXORA_CODE_PREVIEW) {
+      await p.evaluate(() => window.release());
+      await second.getByText("22%").waitFor();
+      const tab = p.getByRole("button", { name: "Nexora Code", exact: true });
+      assert.equal(await tab.getAttribute("aria-pressed"), "true");
+      await draft.fill("Проверь, как работает поиск по проекту");
+      await draft.press("Enter");
+      await p.waitForFunction(() => window.reply.p);
+      await reply(
+        "p",
+        "delta",
+        "Запустил тесты поиска. Проверяю совпадения в названиях файлов и в тексте.",
+      );
+      await reply("p", "action", "Команда · npm test");
+      await reply("p", "activity", "Анализирую результат");
+      const row = p.locator(".actions summary");
+      await row.waitFor();
+      await p
+        .getByText(
+          "Запустил тесты поиска. Проверяю совпадения в названиях файлов и в тексте.",
+          { exact: true },
+        )
+        .waitFor();
+      await p.screenshot({ path: process.env.NEXORA_CODE_PREVIEW });
+      for (const width of [1110, 840]) {
+        await p.setViewportSize({ width, height: 740 });
+        const centers = await row.evaluate((el) =>
+          [
+            ...el.querySelectorAll(
+              ".pulse,[role=status],.elapsed,.action-count,.action-count svg",
+            ),
+          ].map((node) => {
+            const box = node.getBoundingClientRect();
+            return box.y + box.height / 2;
+          }),
+        );
+        assert.equal(centers.length, 6);
+        assert(
+          Math.max(...centers) - Math.min(...centers) < 1,
+          "Строка активности смещена при ширине " + width,
+        );
+        assert(
+          await tab.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.closest("header").scrollWidth <=
+                el.closest("header").clientWidth,
+          ),
+        );
+      }
+      await row.click();
+      await p.locator(".actions pre").waitFor();
+      assert.deepEqual(errors, []);
+      return;
+    }
     if (process.env.NEXORA_GENERATION_PREVIEW) {
       await p.setViewportSize({ width: 1110, height: 840 });
       await p.evaluate(() => window.release());
@@ -395,7 +450,7 @@ const assert = require("node:assert/strict");
     await reply("p-chat", "delta", "Параллельный ответ");
     await p.getByText("Параллельный ответ", { exact: true }).waitFor();
     await draft.fill("План");
-    await mode("Codex");
+    await mode("Nexora Code");
     await p.locator(".user").getByText("Ещё").waitFor();
     assert.equal(await p.getByText("Параллельный ответ").count(), 0);
     await reply("p-chat", "completed");
@@ -547,8 +602,8 @@ const assert = require("node:assert/strict");
     );
     await draft.press("Enter");
     await p.waitForFunction(() => window.request.project === false);
-    await mode("Codex");
-    await draft.fill("Вторая задача в Codex");
+    await mode("Nexora Code");
+    await draft.fill("Вторая задача в Nexora Code");
     await draft.press("Enter");
     await p.waitForFunction(() => window.request.project === true);
     await reply("p-project", "delta", "Вторая правка");
@@ -623,7 +678,7 @@ const assert = require("node:assert/strict");
     await p.waitForFunction(
       () => window.changed?.action === "delete" && window.changed.confirmed,
     );
-    await mode("Codex");
+    await mode("Nexora Code");
     await p.locator(".thread-menu").first().click();
     await click("В архив");
     await p.waitForFunction(

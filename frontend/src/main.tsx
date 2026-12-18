@@ -530,7 +530,7 @@ export function App({
                         <span className="unread" aria-label="Новый ответ" />
                       )}
                       <span className="truncate">
-                        {t.mode === "project" ? "Codex · " : "Чат · "}
+                        {t.mode === "project" ? "Nexora Code · " : "Чат · "}
                         {t.messages[0]?.text ||
                           (t.messages[0]?.images?.length
                             ? "Изображение"
@@ -768,7 +768,7 @@ export function App({
                       }}
                     >
                       <Icon aria-hidden />
-                      {mode === "chat" ? "Чат" : "Codex"}
+                      {mode === "chat" ? "Чат" : "Nexora Code"}
                     </button>
                   );
                 })}
@@ -944,7 +944,7 @@ export function App({
                     }}
                   >
                     <span>
-                      {running.mode === "project" ? "Codex" : "Чат"} ·{" "}
+                      {running.mode === "project" ? "Nexora Code" : "Чат"} ·{" "}
                       {running.approval
                         ? "Ждёт разрешения"
                         : running.waiting

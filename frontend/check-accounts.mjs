@@ -108,7 +108,7 @@ try {
                 ...req,
                 seq: 2,
                 kind: "action",
-                text: "Результат команды",
+                text: "Команда · Результат команды",
               });
               receive({ ...req, seq: 3, kind: "completed" });
             }
@@ -119,29 +119,27 @@ try {
     };
   });
   await page.goto(app.resolvedUrls.local[0]);
-  const picker = page.getByLabel("Активный профиль");
+  const cards = page.locator(".profile-cards button");
   const input = page.getByLabel("Сообщение", { exact: true });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   for (let i = 0; i < 10; i++) {
-    await picker.selectOption("p" + i);
+    await cards.nth(i).click();
     await input.fill("Текст " + i);
     if (i === 0) {
-      await page
-        .locator('input[type="file"]')
-        .setInputFiles({
-          name: "test.png",
-          mimeType: "image/png",
-          buffer: Buffer.from(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDv8OgAAAABJRU5ErkJggg==",
-            "base64",
-          ),
-        });
+      await page.locator('input[type="file"]').setInputFiles({
+        name: "test.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDv8OgAAAABJRU5ErkJggg==",
+          "base64",
+        ),
+      });
       await page.getByLabel("Убрать изображение").waitFor();
     }
   }
   for (let i = 0; i < 10; i++) {
-    await picker.selectOption("p" + i);
+    await cards.nth(i).click();
     assert.equal(await input.inputValue(), "Текст " + i);
     assert.equal(
       await page.getByLabel("Убрать изображение").count(),
@@ -149,8 +147,7 @@ try {
     );
   }
   for (const id of ["p0", "p1"]) {
-    await picker.selectOption(id);
-    await click("Войти через ChatGPT");
+    await cards.nth(Number(id.slice(1))).click();
     await page.getByText("Обновить сессию").waitFor();
     await input.fill("Вопрос " + id);
     await input.press("Enter");
@@ -158,41 +155,51 @@ try {
     await input.fill("Черновик " + id);
   }
   await page.evaluate(() => window.complete("p0"));
-  await page.getByText(/Есть новые ответы/).waitFor();
+  await cards
+    .nth(0)
+    .getByText(/Новый ответ/)
+    .waitFor();
   assert.equal(await page.locator("section").getByText("Ответ p0").count(), 0);
   await page.evaluate(() => window.complete("p1"));
   await page.getByText("Ответ p1", { exact: true }).waitFor();
-  assert.match(await page.locator("footer").innerText(), /74%/);
-  await picker.selectOption("p0");
+  assert.match(await cards.nth(1).innerText(), /26%/);
+  await cards.nth(0).click();
   await page.getByText("Ответ p0", { exact: true }).waitFor();
   assert.equal(await input.inputValue(), "Черновик p0");
-  assert.match(await page.locator("footer").innerText(), /23%/);
-  assert.equal(await page.getByText(/Есть новые ответы/).count(), 0);
-  await page.getByLabel("Обучение").selectOption("practice");
+  assert.match(await cards.nth(0).innerText(), /77%/);
+  assert.equal(
+    await cards
+      .nth(0)
+      .getByText(/Новый ответ/)
+      .count(),
+    0,
+  );
+  await page.getByLabel("Обучение").click();
+  await page.getByText("Практика по шагам").click();
   const mode = page.getByLabel("Режим беседы");
-  await mode.selectOption("project");
+  await mode.getByText("Nexora Code").click();
   await page.waitForFunction(
     () => !document.querySelector('[aria-label="Обучение"]'),
   );
   assert.equal(await input.inputValue(), "");
   await click("Навыки");
-  await page.getByLabel("Навык", { exact: true }).selectOption("example");
+  await page.getByText("example", { exact: true }).click();
   await input.fill("Проверка");
   await input.press("Enter");
   await click("Разрешить один раз");
-  await page.locator("summary").filter({ hasText: "Действия" }).click();
+  await page.locator("summary").filter({ hasText: "Команды" }).click();
   await page.getByText("Результат команды").waitFor();
   await input.fill("Текст проекта");
   await click("Открыть сайт");
   await click("К чату");
   assert.equal(await page.evaluate(() => window.launchCount), 0);
-  await click("Запустить проект через Codex");
+  await page.getByTitle("Запустить проект через Nexora Code").click();
   await page
     .getByRole("alert")
     .filter({ hasText: "Ошибка запуска сайта" })
     .waitFor();
   assert.equal(await input.inputValue(), "Текст проекта");
-  await click("Запустить проект через Codex");
+  await page.getByTitle("Запустить проект через Nexora Code").click();
   await click("Открыть сайт · http://localhost:5173/app");
   await page.waitForFunction(() => window.opens.length === 1);
   assert.deepEqual(await page.evaluate(() => window.opens), [
@@ -201,12 +208,13 @@ try {
   await click("К чату");
   assert.equal(await input.inputValue(), "Текст проекта");
   console.log("OK: open site, failed launch, retry, loopback and return");
-  await mode.selectOption("chat");
+  await mode.getByText("Чат", { exact: true }).click();
   await page.getByLabel("Обучение").waitFor();
   assert.equal(await input.inputValue(), "Черновик p0");
-  assert.equal(await page.evaluate(() => window.logins), 2);
+  assert.equal(await page.evaluate(() => window.logins), 10);
   await click("Выйти из профиля");
-  await picker.selectOption("p1");
+  await page.getByText("Войти через ChatGPT", { exact: true }).waitFor();
+  await cards.nth(1).click();
   assert.equal(await input.inputValue(), "Черновик p1");
   await page.getByText("Ответ p1", { exact: true }).waitFor();
   console.log(

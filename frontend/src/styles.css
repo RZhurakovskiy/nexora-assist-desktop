@@ -56,7 +56,8 @@
   align-items: center;
   gap: 6px;
   color: var(--muted);
-  font-size: var(--size-small);
+  font-size: var(--size-control);
+  line-height: 1.8;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -75,7 +76,7 @@
   color: var(--accent);
 }
 .actions + *,
-.activity + * {
+.activity + :not(.action-count) {
   margin-top: 6px;
 }
 .actions pre {

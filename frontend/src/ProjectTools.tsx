@@ -229,7 +229,10 @@ export function ProjectTools({
             </button>
           ) : (
             <Dialog.Root>
-              <Dialog.Trigger className="access" title="Настроить доступ Codex">
+              <Dialog.Trigger
+                className="access"
+                title="Настроить доступ Nexora Code"
+              >
                 <ShieldCheck aria-hidden />С подтверждением
               </Dialog.Trigger>
               <Dialog.Portal>
@@ -240,9 +243,9 @@ export function ProjectTools({
                     Дать полный доступ к ПК?
                   </Dialog.Title>
                   <Dialog.Description className="my-4">
-                    В профиле <strong>«{profileName}»</strong> Codex сможет без
-                    подтверждения выполнять команды, обращаться к сети, менять и
-                    удалять файлы даже за пределами проекта.
+                    В профиле <strong>«{profileName}»</strong> Nexora Code
+                    сможет без подтверждения выполнять команды, обращаться к
+                    сети, менять и удалять файлы даже за пределами проекта.
                     <span>
                       Выбор действует во всех проектах этого профиля и
                       сохранится после перезапуска. Нажмите «Полный доступ»,
@@ -364,7 +367,7 @@ export function ProjectTools({
           </Dialog.Root>
           <button
             className="project-launch"
-            title="Запустить проект через Codex"
+            title="Запустить проект через Nexora Code"
             onClick={() => void send(id, stream, { launch: true })}
           >
             <Play aria-hidden />

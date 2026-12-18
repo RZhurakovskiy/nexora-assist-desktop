@@ -304,7 +304,7 @@ export default function Review({
                   Обновляется
                 </>
               ) : answer ? (
-                "Изменения Codex"
+                "Изменения Nexora Code"
               ) : project[0]?.local ? (
                 "Снимок папки без Git"
               ) : (

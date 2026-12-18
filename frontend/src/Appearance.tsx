@@ -63,8 +63,8 @@ export function About() {
       <summary>О приложении</summary>
       <strong>Nexora Assist Desktop · 0.1.0</strong>
       <p>
-        Беседы с ChatGPT, работа над проектами с Codex и просмотр сайтов во
-        встроенном браузере.
+        Беседы с ChatGPT, работа над проектами с Nexora Code и просмотр сайтов
+        во встроенном браузере.
       </p>
       <p>Автор и разработчик · Roman Zhurakovskiy</p>
       <a

@@ -37,7 +37,7 @@ type Props = {
 const tabs = [
   { id: "all", label: "Все" },
   { id: "chat", label: "Чат" },
-  { id: "project", label: "Codex" },
+  { id: "project", label: "Nexora Code" },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -101,7 +101,7 @@ function title(row: Entry) {
 }
 function modeLabel(row: Entry) {
   if (!row.project) return "Чат";
-  return row.projectName ? "Codex · " + row.projectName : "Codex";
+  return row.projectName ? "Nexora Code · " + row.projectName : "Nexora Code";
 }
 
 export function History(props: Props) {
@@ -274,7 +274,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
         ? "папку «" + row.projectName + "»"
         : "папку профиля";
       notify(
-        "Беседа восстановлена. В режиме Codex выберите " +
+        "Беседа восстановлена. В режиме Nexora Code выберите " +
           folder +
           " и откройте историю бесед.",
       );
@@ -286,7 +286,7 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
         !!row.project === (remote.mode === "project")
           ? "Беседа восстановлена в боковой панели."
           : "Беседа восстановлена в режиме «" +
-              (row.project ? "Codex" : "Чат") +
+              (row.project ? "Nexora Code" : "Чат") +
               "».",
       );
     } catch {
@@ -380,7 +380,8 @@ function HistoryPage({ remote, working, panel, navigate, onSelect }: Props) {
                 ? modeLabel(selected)
                 : "Беседы выбранного профиля во всех проектах и режимах"
               : remote.mode === "project"
-                ? "Codex · " + (own ? project : "Проект выбранного профиля")
+                ? "Nexora Code · " +
+                  (own ? project : "Проект выбранного профиля")
                 : "Режим «Чат»"}
           </Dialog.Description>
         </div>

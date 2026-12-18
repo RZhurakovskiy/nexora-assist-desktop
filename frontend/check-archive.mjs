@@ -132,7 +132,10 @@ try {
     assert.equal(await entries.count(), 2);
     assert.equal(await dialog.locator(".history-folder").count(), 0);
     await tab("Чат").press("ArrowRight");
-    assert.equal(await tab("Codex").getAttribute("aria-selected"), "true");
+    assert.equal(
+      await tab("Nexora Code").getAttribute("aria-selected"),
+      "true",
+    );
     assert.equal(await entries.count(), 3);
     if (process.env.NEXORA_CODEX_ARCHIVE && theme === "light") {
       await p.mouse.move(0, 0);
@@ -143,7 +146,7 @@ try {
     await search.fill("nExTsItE");
     assert.equal(await entries.count(), 1);
     await click("Подключение локального сервера");
-    await dialog.getByText("Codex · NextSite").waitFor();
+    await dialog.getByText("Nexora Code · NextSite").waitFor();
     await click("К списку");
     assert.equal(await search.inputValue(), "nExTsItE");
     await tab("Чат").click();
@@ -178,7 +181,7 @@ try {
     await click("Удалить беседу Настройка цветовой схемы");
     await click("Подтвердить удаление");
     await dialog.getByText("Беседа удалена.").waitFor();
-    await tab("Codex").click();
+    await tab("Nexora Code").click();
     await search.fill("ещё");
     await click("Ещё беседы");
     await dialog.getByText("Ещё одна беседа").waitFor();
@@ -202,7 +205,9 @@ try {
     await dialog.getByText(/выберите папку «NextSite»/).waitFor();
     await search.fill("Nexora");
     await click("Восстановить");
-    await dialog.getByText("Беседа восстановлена в режиме «Codex».").waitFor();
+    await dialog
+      .getByText("Беседа восстановлена в режиме «Nexora Code».")
+      .waitFor();
     await search.fill("Лендинг");
     await click("Восстановить");
     await dialog.getByText("Беседа восстановлена в боковой панели.").waitFor();
