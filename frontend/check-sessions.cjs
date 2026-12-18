@@ -161,6 +161,45 @@ const assert = require("node:assert/strict");
     await p.getByText("local-test", { exact: true }).waitFor();
     assert.equal(await p.getByText("design", { exact: true }).count(), 0);
     await p.keyboard.press("Escape");
+    if (process.env.NEXORA_FOLLOWUP_PREVIEW) {
+      const request = "Проверь, как работает поиск по проекту";
+      const before =
+        "Проверил поиск по названию файла. Сейчас проверяю совпадения в тексте.";
+      const extra = "Проверь ещё поиск на русском";
+      const after =
+        "Добавил проверку для кириллицы. По запросу «отчёт» нашлись оба файла.";
+      await draft.fill(request);
+      await draft.press("Enter");
+      await p.waitForFunction(() => window.reply.p);
+      await reply("p", "delta", before);
+      await p.getByText(before, { exact: true }).waitFor();
+      await draft.fill(extra);
+      await draft.press("Enter");
+      await p.getByText("Дополнение принято", { exact: true }).waitFor();
+      await reply("p", "delta", "\n\n" + after);
+      await p.getByText(after, { exact: true }).waitFor();
+      const messages = p.locator("main [data-message] p");
+      assert.deepEqual((await messages.allTextContents()).slice(-4), [
+        request,
+        before,
+        extra,
+        after,
+      ]);
+      await p.screenshot({ path: process.env.NEXORA_FOLLOWUP_PREVIEW });
+      await reply("p", "completed");
+      await p
+        .getByText(/Время выполнения/)
+        .last()
+        .waitFor();
+      assert.deepEqual((await messages.allTextContents()).slice(-4), [
+        request,
+        before,
+        extra,
+        after,
+      ]);
+      assert.deepEqual(errors, []);
+      return;
+    }
     await draft.fill("Проверка обновления");
     await click("Обновить сессию");
     await p.getByText("Обновляем сессию…").waitFor();

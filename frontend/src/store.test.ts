@@ -103,6 +103,31 @@ test("пакет обновлений сохраняет ключ и после�
   expect(last().text).toBe("итог");
 });
 
+test("дополнения разделяют ответ даже до отрисовки и при замене текста хода", async () => {
+  const state = useChat.getState();
+  state.createThread();
+  const id = useChat.getState().active;
+  const current = () => useChat.getState().threads.find((t) => t.id === id)!;
+  state.update(id, (t) => ({ ...t, draft: "Запрос" }));
+  await send(id, async ({ taskId }, append) => {
+    append("Начало");
+    addFollowUp(id, taskId, "Уточнение");
+    append("\n\nПродолжаю");
+    addFollowUp(id, taskId, "Деталь");
+    append("Начало\n\nПродолжаю\n\nИтог", true);
+    expect(current().task?.id).toBe(taskId);
+    return { kind: "completed" };
+  });
+  expect(current().messages.map((m) => m.text)).toEqual([
+    "Запрос",
+    "Начало",
+    "Уточнение",
+    "Продолжаю",
+    "Деталь",
+    "Итог",
+  ]);
+});
+
 test("дополнения сохраняются при обновлении ответа и не стирают новый черновик", async () => {
   const state = useChat.getState();
   state.createThread();

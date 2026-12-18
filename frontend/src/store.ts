@@ -196,7 +196,14 @@ export const useChat = create<State>((set, get) => ({
     })),
 }));
 
-const requests = new Map<number, AbortController>();
+const requests = new Map<
+  number,
+  {
+    controller: AbortController;
+    taskId: string;
+    split: (messages: Message[], index: number) => number;
+  }
+>();
 
 export function projectSelected(id: number, selection: ProjectSelection) {
   useChat.setState(({ threads }) => {
@@ -240,7 +247,7 @@ export function addFollowUp(
   questionId?: string,
 ) {
   useChat.getState().update(id, (t) => {
-    const index = t.messages.findIndex((m) => m.id === taskId + "-reply");
+    let index = t.messages.findIndex((m) => m.id === taskId + "-reply");
     if (index < 0) return t;
     const messages = t.messages.slice();
     if (questionId) {
@@ -250,6 +257,9 @@ export function addFollowUp(
       if (question < 0) return t;
       messages[question] = { ...messages[question], questionState: "sent" };
     }
+    const request = requests.get(id);
+    if (request?.taskId === taskId) index = request.split(messages, index);
+    else index++;
     const previous = messages[index - 1];
     const acceptedAdditions = (previous?.acceptedAdditions ?? 0) + 1;
     if (previous?.acceptedAdditions)
@@ -271,7 +281,7 @@ export function addFollowUp(
   });
 }
 export function stop(id: number) {
-  requests.get(id)?.abort();
+  requests.get(id)?.controller.abort();
 }
 
 export async function send(
@@ -302,7 +312,6 @@ export async function send(
   const images = keepDraft ? undefined : t.images;
   if (!text && !images?.length) return;
   const controller = new AbortController();
-  requests.set(id, controller);
   const task: Task = {
     id: Date.now() + "-" + ++nextTask,
     threadId: id,
@@ -327,6 +336,26 @@ export async function send(
         m.id === choice.id ? { ...m, questionState: "sending" } : m,
       )
     : t.messages;
+  let shown = "";
+  let prefix = "";
+  requests.set(id, {
+    controller,
+    taskId: task.id,
+    split(list, index) {
+      // Берём и текст, который ещё не попал в кадр интерфейса.
+      if (!shown) return index;
+      prefix += shown;
+      list.splice(index, 0, {
+        id: answer.id + "-part-" + index,
+        role: "assistant",
+        text: shown,
+        attachments: [],
+      });
+      shown = "";
+      list[index + 1] = { ...list[index + 1], text: "" };
+      return index + 1;
+    },
+  });
   update(id, (item) => ({
     ...item,
     followUpError: undefined,
@@ -337,7 +366,6 @@ export async function send(
     activity: { since, label: "Готовлю ответ" },
     messages: [...start, user, answer],
   }));
-  let shown = "";
   let label = "Готовлю ответ";
   let actions: string[] = [];
   let frame: ReturnType<typeof setTimeout> | undefined;
@@ -440,6 +468,7 @@ export async function send(
                 : [];
             list.splice(index, 1, ...segment, prompt, { ...answer });
             shown = "";
+            prefix = "";
             actions = [];
             return {
               ...item,
@@ -469,7 +498,16 @@ export async function send(
         else if (action) actions = [...actions, chunk];
         else {
           label = "Пишу ответ";
-          shown = replace ? chunk : shown + chunk;
+          // replace может повторить весь текст хода до дополнения.
+          if (replace && prefix && !chunk.startsWith(prefix)) {
+            // При прерывании движок может убрать незавершённый фрагмент.
+            prefix = prefix.startsWith(chunk) ? chunk : "";
+          }
+          shown = replace ? chunk.slice(prefix.length) : shown + chunk;
+          if (prefix && shown.startsWith("\n\n")) {
+            prefix += "\n\n";
+            shown = shown.slice(2);
+          }
         }
         frame ??= setTimeout(() => {
           frame = undefined;
@@ -494,7 +532,7 @@ export async function send(
   answer.duration = Math.max(1, Math.ceil((Date.now() - since) / 1000));
   clearTimeout(frame);
   requests.delete(id);
-  const url = launch ? localPreview(shown) : undefined;
+  const url = launch ? localPreview(prefix + shown) : undefined;
   const error = result.kind === "failed" ? result.error : undefined;
   const status = controller.signal.aborted ? "cancelled" : result.kind;
   if (status === "cancelled") shown += " [Вывод остановлен]";
