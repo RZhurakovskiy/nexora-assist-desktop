@@ -16,7 +16,7 @@ function Picker({ reply = false }: { reply?: boolean }) {
   const [replyLanguage, setReply] = useState(replyChoice);
   const current = reply ? replyLanguage : interfaceChoice;
   const label = reply ? tr("Язык ответов") : tr("Язык интерфейса");
-  const options: Preference[] = ["auto", ...codes];
+  const options: Preference[] = reply ? ["auto", ...codes] : codes;
   return (
     <div role="group" aria-label={label} className="language-picker">
       {options.map((code) => (
@@ -30,9 +30,7 @@ function Picker({ reply = false }: { reply?: boolean }) {
             if (reply) setReply(code);
           }}
         >
-          {code === "auto"
-            ? tr(reply ? "Автоматически" : "Как в системе")
-            : languages[code]}
+          {code === "auto" ? tr("Автоматически") : languages[code]}
         </button>
       ))}
     </div>

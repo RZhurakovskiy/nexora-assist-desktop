@@ -8,18 +8,14 @@ export const languages = {
 export type Language = keyof typeof languages;
 export type Preference = Language | "auto";
 export const codes = Object.keys(languages) as Language[];
-export function detectLanguage(tag: string): Language {
-  const base = tag.toLowerCase().split(/[-_]/)[0];
-  return codes.find((c) => c.split("-")[0] === base) ?? "en";
-}
-function read(key: string): Preference {
+function read(key: string): Language | undefined {
   try {
     const value = localStorage.getItem("nexora." + key);
     if (codes.includes(value as Language)) return value as Language;
   } catch {
     /* Storage is optional in private windows. */
   }
-  return "auto";
+  return undefined;
 }
 function save(key: string, value: Preference) {
   try {
@@ -28,14 +24,10 @@ function save(key: string, value: Preference) {
     /* Keep the in-memory preference. */
   }
 }
-export let interfaceChoice = read("language");
-export let replyChoice = read("replyLanguage");
+export let interfaceChoice = read("language") ?? "ru";
+export let replyChoice: Preference = read("replyLanguage") ?? "auto";
 export function locale() {
-  return interfaceChoice === "auto"
-    ? typeof window === "undefined"
-      ? "ru"
-      : detectLanguage(navigator.language)
-    : interfaceChoice;
+  return interfaceChoice;
 }
 const dictionaries = import.meta.glob<Record<string, string>>(
   "../../internal/locales/*.json",
@@ -49,7 +41,7 @@ const resources = Object.fromEntries(
 );
 void i18n.use(initReactI18next).init({
   lng: locale(),
-  fallbackLng: "en",
+  fallbackLng: "ru",
   resources,
   initAsync: false,
   keySeparator: false,
@@ -74,14 +66,9 @@ export function chooseLanguage(value: Preference, reply: boolean) {
   if (reply) {
     save("replyLanguage", value);
     replyChoice = value;
-  } else {
+  } else if (value !== "auto") {
     save("language", value);
     interfaceChoice = value;
     syncLanguage();
   }
-}
-if (typeof window !== "undefined") {
-  window.addEventListener("languagechange", () => {
-    if (interfaceChoice === "auto") syncLanguage();
-  });
 }

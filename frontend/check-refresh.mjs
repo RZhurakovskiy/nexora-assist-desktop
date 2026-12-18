@@ -50,7 +50,7 @@ try {
     const cards = p.locator("#sidebar .profile-cards");
     const active = cards.locator("[aria-pressed=true]");
     const refresh = cards.getByRole("button", {
-      name: locale === "ru-RU" ? "Обновить лимиты" : "Refresh limits",
+      name: "Обновить лимиты",
     });
     await active.getByText("79%").waitFor();
     await cards.getByText("62%").waitFor();
@@ -80,7 +80,7 @@ try {
     );
     await p.close();
   }
-  console.log("Quota retry and language fallback OK");
+  console.log("Quota retry and Russian default OK");
 } finally {
   await browser.close();
   await app.close();
