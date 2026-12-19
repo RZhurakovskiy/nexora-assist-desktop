@@ -320,3 +320,29 @@ test("ошибка Codex сохраняет ввод без повторной �
   expect(thread.task?.error?.message).toContain("войти");
   expect(service.Start).not.toHaveBeenCalled();
 });
+
+test("документы не переходят к другому профилю и остаются в черновике после ошибки", async () => {
+  const { service } = bridge();
+  const state = useChat.getState();
+  const files = [
+    {
+      name: "notes.md",
+      text: "hello",
+      size: 5,
+      id: "1",
+      mimeType: "text/markdown",
+    },
+  ];
+  state.update(1, (t) => ({ ...t, files }));
+  state.switchProfile("other");
+  expect(
+    useChat.getState().threads.find((t) => t.profileId === "other")?.files,
+  ).toBeUndefined();
+  state.switchProfile("p");
+  service.Start.mockRejectedValueOnce(new Error("offline"));
+  await send(1, stream);
+  expect(service.Start.mock.calls[0][0].attachments).toEqual(files);
+  expect(useChat.getState().threads.find((t) => t.id === 1)?.files).toEqual(
+    files,
+  );
+});

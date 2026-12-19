@@ -6,6 +6,8 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
 )
 
@@ -61,6 +63,7 @@ func (dirs historyFolders) entry(t historyRecord) (Thread, bool) {
 	if row.Preview == "" {
 		row.Preview = t.Preview
 	}
+	row.Preview = app.AttachmentPreview(row.Preview, locales.Text("Вложение"))
 	if t.ThreadSource == "nexora_chat" || sameHistoryFolder(t.Cwd, dirs.chat) {
 		return row, true
 	}

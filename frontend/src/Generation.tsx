@@ -317,27 +317,50 @@ function Starfall() {
 export function Generation({ image }: { image: GeneratedImage }) {
   const [saveError, setSaveError] = useState(false);
   const [broken, setBroken] = useState(false);
-  if (image.status === "running") return <Starfall />;
-  if (!image.url || broken)
+  const [media, loaded] = useState<string>();
+  useEffect(() => {
+    if (image.owner && image.status === "ready")
+      void window.go?.claude?.Service.Media(image.owner, image.id)
+        .then(loaded)
+        .catch(() => setBroken(true));
+  }, [image.owner, image.status, image.id]);
+  if (image.status === "running")
+    return image.kind === "video" ? (
+      <p role="status">{tr("Создаю видео…")}</p>
+    ) : (
+      <Starfall />
+    );
+  if (image.owner && !media && !broken) return <p>{tr("Загрузка…")}</p>;
+  const url = media || image.url;
+  if (!url || (broken && image.kind !== "video"))
     return (
       <p role="status">
-        {image.status === "failed"
-          ? tr("Не удалось создать изображение.")
-          : tr("Предпросмотр изображения недоступен.")}
+        {image.kind === "video"
+          ? tr("Предпросмотр видео недоступен.")
+          : image.status === "failed"
+            ? tr("Не удалось создать изображение.")
+            : tr("Предпросмотр изображения недоступен.")}
       </p>
     );
-  const [mime, bytes] = image.url.split(",");
+  const [mime, bytes] = url.split(",");
   const format = mime.split(";")[0].split("/")[1];
   return (
     <div className="generation">
-      <ImagePreview
-        url={image.url}
-        label={tr("Созданное изображение")}
-
-        onError={() => setBroken(true)}
-      />
+      {image.kind === "video" ? (
+        broken ? (
+          <p role="status">{tr("Предпросмотр видео недоступен.")}</p>
+        ) : (
+          <video controls src={url} onError={() => setBroken(true)} />
+        )
+      ) : (
+        <ImagePreview
+          url={url}
+          label={tr("Созданное изображение")}
+          onError={() => setBroken(true)}
+        />
+      )}
       <footer>
-        {tr("Изображение готово")}
+        {image.kind === "video" ? tr("Видео готово") : tr("Изображение готово")}
         <button
           onClick={async () => {
             setSaveError(false);

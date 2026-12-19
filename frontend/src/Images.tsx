@@ -1,6 +1,7 @@
-import { tr } from "./i18n";
+import { locale, tr } from "./i18n";
+import type { Attachment } from "./shared/contracts";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Download, Minimize2, X, ZoomIn } from "lucide-react";
+import { Download, FileText, Minimize2, X, ZoomIn } from "lucide-react";
 import { useState } from "react";
 
 export function ImagePreview({
@@ -68,17 +69,88 @@ export function ImagePreview({
   );
 }
 
+function DocumentChip({
+  file,
+  remove,
+}: {
+  file: Attachment;
+  remove?: () => void;
+}) {
+  const label = file.name;
+  const size = new Intl.NumberFormat(locale(), {
+    maximumFractionDigits: 1,
+  }).format(Math.max(0.1, file.size / 1024));
+  return (
+    <div className="attachment">
+      <Dialog.Root>
+        <Dialog.Trigger
+          className="file-chip"
+          title={label}
+          disabled={!file.text}
+        >
+          <FileText size={20} aria-hidden />
+          <span className="min-w-0">
+            <strong className="block truncate">{label}</strong>
+            <small>
+              {size} {tr("КБ")} · {tr("Текст")}
+            </small>
+          </span>
+        </Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="scrim fixed inset-0" />
+          <Dialog.Content className="modal file-view">
+            <Dialog.Title className="text-xl wrap-anywhere pr-8 font-semibold">
+              {label}
+            </Dialog.Title>
+            <Dialog.Description className="caption">
+              {tr("Текст вложения для модели")}
+            </Dialog.Description>
+            <Dialog.Close
+              className="icon absolute top-4 right-4"
+              aria-label={tr("Закрыть")}
+            >
+              <X />
+            </Dialog.Close>
+            <pre className="whitespace-pre-wrap wrap-anywhere">{file.text}</pre>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+      {remove && (
+        <button
+          className="remove-image"
+          onClick={remove}
+          title={tr("Убрать файл")}
+          aria-label={tr("Убрать файл") + " " + label}
+        >
+          <X />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Attachments({
+  files,
+  removeFile,
   images,
   remove,
 }: {
+  files?: Attachment[];
+  removeFile?: (index: number) => void;
   images?: string[];
   remove?: (index: number) => void;
 }) {
-  if (!images?.length) return null;
+  if (!images?.length && !files?.length) return null;
   return (
     <div className="attachments">
-      {images.map((url, i) => (
+      {files?.map((file, i) => (
+        <DocumentChip
+          key={file.id}
+          file={file}
+          remove={removeFile ? () => removeFile(i) : undefined}
+        />
+      ))}
+      {images?.map((url, i) => (
         <div className="attachment" key={i}>
           <ImagePreview url={url} label={tr("Вложение") + " " + (i + 1)} />
           {remove && (

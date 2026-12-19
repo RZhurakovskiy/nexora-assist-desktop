@@ -1,3 +1,5 @@
+import { Updates } from "./Updates";
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import {
   ArrowLeft,
@@ -51,6 +53,7 @@ export function SettingsPage({
     ["appearance", tr("Оформление"), Palette],
     ["profile", tr("Профиль"), CircleUserRound],
     ["network", tr("Сеть"), Globe],
+    ["updates", tr("Обновления"), RefreshCw],
   ] as const;
   const [section, select] = useState<(typeof sections)[number][0]>("general");
   return (
@@ -97,6 +100,7 @@ export function SettingsPage({
           >
             <div className="settings-body">
               <h2>{label}</h2>
+              {id === "updates" && section === id && <Updates />}
               {id === "general" && (
                 <>
                   <LanguageSettings />

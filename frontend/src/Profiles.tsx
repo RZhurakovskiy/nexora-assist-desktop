@@ -15,6 +15,7 @@ export function Profiles({
   owner,
   disabled,
   onChange,
+  onUsage,
 }: {
   profiles: Profile[];
   now: number;
@@ -22,6 +23,7 @@ export function Profiles({
   owner: string;
   disabled: boolean;
   onChange: (id: string) => void;
+  onUsage?: () => void;
 }) {
   const all = useChat((s) => s.threads);
   const sessions = useSessions();
@@ -78,16 +80,18 @@ export function Profiles({
               className="profile-select"
               type="button"
               disabled={disabled}
-              title={session?.error ? name + " · " + session.error : name}
+              title={[name, status, session?.error].filter(Boolean).join(" · ")}
               data-wanted={wanted === id}
               aria-pressed={owner === id}
               onClick={() => onChange(id)}
             >
               <span className="profile-heading">
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 flex items-center gap-1">
                   <span className="block truncate">{name}</span>
                   {status && (
-                    <span className="profile-status block">{status}</span>
+                    <span className="profile-status truncate" title={status}>
+                      {status}
+                    </span>
                   )}
                 </span>
                 <Provider id={id} />
@@ -105,7 +109,18 @@ export function Profiles({
               )}
             </button>
             {profile && owner === id ? (
-              <SyncBalance profile={profile} />
+              <>
+                {!profile.offline && <SyncBalance profile={profile} />}
+                {onUsage && profile.usage.remaining == null && (
+                  <button
+                    type="button"
+                    className="set-package"
+                    onClick={onUsage}
+                  >
+                    {tr("Указать пакет")}
+                  </button>
+                )}
+              </>
             ) : (
               canRefresh && (
                 <RefreshLimits owner={id} loading={!!session.limitsRequest} />

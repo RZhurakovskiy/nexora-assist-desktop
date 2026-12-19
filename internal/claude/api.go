@@ -15,11 +15,11 @@ import (
 )
 
 var (
-	errAuth     = errors.New("Ключ Claude отклонён. Проверьте ключ и доступ к модели.")
-	errLimit    = errors.New("Закончился баланс или достигнут лимит Claude. Проверьте пакет и повторите позже.")
-	errRate     = errors.New("Слишком много запросов к Claude. Повторите позже.")
-	errNetwork  = errors.New("Связь с API Claude прервана. Проверьте адрес и сеть.")
-	errResponse = errors.New("Проверьте модель и совместимость сервиса с Anthropic Messages API.")
+	errAuth     = errors.New("Ключ отклонён. Проверьте доступ к модели.")
+	errLimit    = errors.New("Проверьте баланс и лимиты API.")
+	errRate     = errors.New("Слишком много запросов. Повторите позже.")
+	errNetwork  = errors.New("Связь с API прервана. Проверьте адрес и сеть.")
+	errResponse = errors.New("Проверьте модель и выбранный протокол API.")
 	errRedirect = errors.New("API запросил перенаправление. Укажите конечный адрес вручную.")
 )
 
@@ -74,13 +74,15 @@ func (s *Service) request(ctx context.Context, r Profile, key, path string, payl
 	} else {
 		req.Header.Set("x-api-key", key)
 	}
-	req.Header.Set("anthropic-version", "2023-06-01")
+	if r.Protocol != "openai" {
+		req.Header.Set("anthropic-version", "2023-06-01")
+	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return nil, errNetwork
 	}
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		defer resp.Body.Close()
 		var body struct {
 			Error failure `json:"error"`
@@ -94,7 +96,7 @@ func (s *Service) request(ctx context.Context, r Profile, key, path string, payl
 // Проверка не генерирует ответ и не передаёт переписку.
 func (s *Service) probe(ctx context.Context, p Profile, key string) (balance, error) {
 	resp, err := s.request(ctx, p, key, "models", nil)
-	if resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 405) {
+	if p.Protocol != "openai" && resp != nil && (resp.StatusCode == 404 || resp.StatusCode == 405) {
 		resp, err = s.request(ctx, p, key, "messages/count_tokens", map[string]any{"model": p.Model, "messages": []map[string]string{{"role": "user", "content": "Hi"}}})
 	}
 	if err != nil {
@@ -112,9 +114,7 @@ func (s *Service) probe(ctx context.Context, p Profile, key string) (balance, er
 		return balance{}, errResponse
 	}
 	b := headerBalance(resp.Header)
-	if result.Remaining != nil {
-		b = result.balance
-	}
+	b.merge(result.balance)
 	return b, nil
 }
 func (s *Service) Check(f Form) (Usage, error) {
@@ -157,7 +157,7 @@ func (s *Service) Check(f Form) (Usage, error) {
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, 15*time.Second)
 	defer cancel()
-	b, err := s.probe(ctx, Profile{Address: f.Address, Model: f.Model, Bearer: f.Bearer}, key)
+	b, err := s.probe(ctx, Profile{Protocol: f.Protocol, Address: f.Address, Model: f.Model, Bearer: f.Bearer}, key)
 	if err != nil {
 		return Usage{}, err
 	}
@@ -207,8 +207,11 @@ func payload(model, language string, history []app.Message) (map[string]any, err
 			}
 			parts = append(parts, block{Type: "image", Source: map[string]string{"type": "base64", "media_type": strings.TrimPrefix(prefix, "data:"), "data": data}})
 		}
-		if m.Text != "" {
-			parts = append(parts, block{Type: "text", Text: m.Text})
+		if m.Role == "assistant" && len(m.Generated) > 0 {
+			continue
+		}
+		if text := app.WithAttachments(m.Text, m.Attachments); text != "" {
+			parts = append(parts, block{Type: "text", Text: text})
 		}
 		if len(parts) > 0 {
 			messages = append(messages, message{m.Role, parts})
@@ -253,9 +256,7 @@ func readStream(body io.Reader, out *result, emit func(string)) error {
 		if json.Unmarshal([]byte(data), &e) != nil {
 			return errResponse
 		}
-		if e.Remaining != nil {
-			out.balance = e.balance
-		}
+		out.balance.merge(e.balance)
 		u := e.Usage
 		if e.Type == "message_start" {
 			u = e.Message.Usage

@@ -14,12 +14,10 @@ function Picture({
   path,
   alt,
   profile,
-  streaming,
 }: {
   path: string;
   alt: string;
   profile: string;
-  streaming: boolean;
 }) {
   const [url, set] = useState<string>();
   const [attempt, retry] = useState(0);
@@ -28,7 +26,7 @@ function Picture({
   const label = alt || filename;
   useEffect(() => {
     const el = box.current;
-    if (!el || streaming) return;
+    if (!el) return;
     let alive = true;
     const load = async () => {
       try {
@@ -52,7 +50,7 @@ function Picture({
       alive = false;
       observer.disconnect();
     };
-  }, [path, profile, streaming, attempt]);
+  }, [path, profile, attempt]);
   return (
     <span className="reply-screenshot" ref={box}>
       {url ? (
@@ -82,7 +80,7 @@ function Picture({
         </button>
       ) : (
         <span className="image-loading" role="status">
-          {streaming ? label : tr("Загружаем снимок…")}
+          {tr("Загружаем снимок…")}
         </span>
       )}
     </span>
@@ -111,7 +109,6 @@ export function RichText({
               profile={profile}
               path={path}
               alt={alt ?? ""}
-              streaming={streaming}
             />
           );
         if (!document && typeof src === "string" && /^https?:\/\//i.test(src))
@@ -131,7 +128,7 @@ export function RichText({
           <span>{children}</span>
         ),
     }),
-    [profile, document, streaming],
+    [profile, document],
   );
   return (
     <div className="prose min-w-0 wrap-anywhere">

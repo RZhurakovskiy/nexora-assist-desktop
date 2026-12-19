@@ -5,6 +5,8 @@ import (
 	"embed"
 	"errors"
 	"log"
+	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
@@ -13,6 +15,7 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/codex"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/updates"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
@@ -57,6 +60,10 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		}
 	}
 	provider, closeClaude := claude.New(emit)
+	claude.WithFolderPicker(provider, func() (string, error) {
+		<-ready
+		return runtime.OpenDirectoryDialog(runtimeCtx, runtime.OpenDialogOptions{Title: locales.Text("Выберите папку проекта")})
+	})
 	bridge, closeBridge := codex.NewAccounts(startup, func(url string) error {
 		<-ready
 		runtime.BrowserOpenURL(runtimeCtx, url)
@@ -75,10 +82,21 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		}
 		return runtime.OpenDirectoryDialog(runtimeCtx, runtime.OpenDialogOptions{Title: title})
 	})
+	root, _ := profiles.DefaultRoot()
+	exe, _ := os.Executable()
+	updater := updates.New(filepath.Join(root, "updates-v1"), filepath.Join(filepath.Dir(exe), "engine"),
+		func(ctx context.Context, dir string, save func() error) (bool, error) {
+			return codex.SwitchEngine(ctx, bridge, dir, save)
+		},
+		func(url string) { <-ready; runtime.BrowserOpenURL(runtimeCtx, url) })
+	updates.SetAppHandler(updater, func() { <-ready; runtime.Quit(runtimeCtx) })
 	if startupErr == nil {
+		codex.ConfigureEngine(bridge, updates.Initial(updater))
 		codex.PrepareActive(bridge)
+		updates.Start(updater)
 	}
 	closeData := sync.OnceFunc(func() {
+		updates.Close(updater)
 		closeClaude()
 		closeBridge()
 		if release != nil {
@@ -108,7 +126,11 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 			close(ready)
 		},
 		OnBeforeClose: func(ctx context.Context) bool {
-			return preventClose(bridge.HasActiveTask() || provider.HasActiveTask(), func() (string, error) {
+			busy := bridge.HasActiveTask() || provider.HasActiveTask()
+			if updates.BlockClose(updater, busy) {
+				return true
+			}
+			return preventClose(busy, func() (string, error) {
 				return runtime.MessageDialog(ctx, runtime.MessageDialogOptions{Type: runtime.QuestionDialog, Title: "Nexora Assistant", Message: locales.Text("Запущенная задача прервётся. Закрыть Nexora Assistant?"), DefaultButton: "No", CancelButton: "No"})
 			})
 		},
@@ -122,9 +144,12 @@ func run(panel *browser.Service, readyDOM func(context.Context)) {
 		MinWidth: 840, MinHeight: 540,
 		BackgroundColour: options.NewRGB(22, 22, 25),
 		AssetServer:      &assetserver.Options{Assets: assets},
-		Bind:             []interface{}{panel, startup, bridge, files, provider},
+		Bind:             []interface{}{panel, startup, bridge, files, provider, updater},
 	})
 	closeData()
+	if err == nil {
+		err = updates.StartInstaller(updater)
+	}
 	if err != nil {
 		log.Fatal(err)
 	}

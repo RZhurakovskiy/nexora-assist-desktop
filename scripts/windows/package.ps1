@@ -52,13 +52,24 @@ $version = (Get-Content -Raw -LiteralPath "$PSScriptRoot\..\..\wails.json" | Con
 
 # Generate the install and uninstall instructions from exactly the same file list.
 # Never delete a whole installation directory or any profile data.
-$script = @('!macro Payload')
+$window = Join-Path $Output 'SetupUI.exe'
+Push-Location "$PSScriptRoot\..\.."
+try {
+    go build -tags desktop,production -ldflags "-s -w -H windowsgui" -o $window ./cmd/setup
+    if ($LASTEXITCODE) { throw 'Cannot build installer window' }
+} finally { Pop-Location }
+
+$script = @('!macro Payload','  !insertmacro Step 1')
+$bytes = 0
+$total = (Get-ChildItem -LiteralPath $engine -File -Recurse -Force | Measure-Object Length -Sum).Sum
 $directories = $names | ForEach-Object { Split-Path $_ -Parent } | Sort-Object -Unique
 foreach ($dir in $directories) {
     $script += '  SetOutPath "$INSTDIR\engine' + $(if ($dir) { '\' + $dir }) + '"'
     foreach ($name in $names) {
         if ((Split-Path $name -Parent) -eq $dir) {
             $script += '  File "${SOURCE}\engine\' + $name + '"'
+            $bytes += (Get-Item -LiteralPath (Join-Path $engine $name)).Length
+            $script += '  !insertmacro Step ' + (1 + [Math]::Floor(91 * $bytes / $total))
         }
     }
 }
@@ -72,7 +83,7 @@ $include = Join-Path $Output 'payload.nsh'
 Set-Content -LiteralPath $include -Value $script -Encoding Ascii
 foreach ($variant in 'Portable','Setup') {
     $exe = Join-Path $Output "Nexora-$variant-x64.exe"
-    & $Compiler /V2 /WX /INPUTCHARSET UTF8 "/D$variant" "/DSOURCE=$Source" "/DICONFILE=$icon" "/DPAYLOAD=$include" "/DVERSION=$version" "/DOUTPUT=$exe" "$PSScriptRoot\nexora.nsi"
+    & $Compiler /V2 /WX /INPUTCHARSET UTF8 "/D$variant" "/DSOURCE=$Source" "/DICONFILE=$icon" "/DPAYLOAD=$include" "/DVERSION=$version" "/DOUTPUT=$exe" "/DWINDOW=$window" "$PSScriptRoot\nexora.nsi"
     if ($LASTEXITCODE -or !(Test-Path -LiteralPath $exe)) { throw "Cannot create $variant" }
     Get-FileHash -LiteralPath $exe | Format-List Path,Hash
 }

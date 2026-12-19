@@ -46,6 +46,7 @@ try {
     assert.equal(await p.locator("html").getAttribute("lang"), "ru");
     await click("Настройки");
     const ui = group("Язык интерфейса");
+    await ui.waitFor();
     assert.deepEqual(await ui.getByRole("button").allTextContents(), [
       "Русский",
       "English",

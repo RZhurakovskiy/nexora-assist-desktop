@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Nexora Assistant</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #f6f4fc;
+        font:
+          14px/1.5 "Segoe UI",
+          sans-serif;
+        background:
+          radial-gradient(ellipse at 50% 12%, #42287580, transparent 58%),
+          #15141c;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        text-align: center;
+        user-select: none;
+      }
+      header,
+      footer {
+        display: flex;
+        align-items: center;
+        padding: 12px 20px;
+        gap: 12px;
+        color: #b8b3c9;
+      }
+      header {
+        --wails-draggable: drag;
+        justify-content: space-between;
+        font-size: 12px;
+      }
+      button,
+      a {
+        --wails-draggable: no-drag;
+        cursor: pointer;
+        color: inherit;
+        font: inherit;
+        border: 0;
+        background: none;
+        border-radius: 8px;
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      #lang {
+        margin-left: auto;
+      }
+      #close {
+        font-size: 20px;
+        line-height: 24px;
+      }
+      button:hover,
+      a:hover,
+      a:focus-visible {
+        color: #c39bff;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #ad8cff;
+        outline-offset: 3px;
+      }
+      main {
+        width: min(420px, 90%);
+        margin: auto;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: 10px;
+        padding-block: 6px 12px;
+      }
+      #logo {
+        width: 72px;
+        filter: drop-shadow(0 6px 23px #783aff59);
+        animation: float 3s ease-in-out infinite;
+      }
+      h1 {
+        font-size: 23px;
+        margin: 6px 0 0;
+        letter-spacing: -0.4px;
+      }
+      p {
+        margin: 0;
+        color: #c5c0d0;
+        overflow-wrap: anywhere;
+      }
+      #path {
+        color: #a7a3b8;
+        font-size: 12px;
+        user-select: text;
+        max-width: 100%;
+        max-height: 68px;
+        overflow: auto;
+      }
+      #action {
+        padding: 10px 24px;
+        color: white;
+        font-weight: 600;
+        background: #7842e8;
+        min-width: 215px;
+        margin-top: 8px;
+      }
+      #action:hover {
+        background: #8955f6;
+      }
+      footer {
+        justify-content: center;
+        padding-bottom: 18px;
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: #aba7bd;
+        font-size: 12px;
+        text-decoration: none;
+      }
+      #bar {
+        height: 6px;
+        width: 100%;
+        background: #ffffff19;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      #fill {
+        height: 100%;
+        background: linear-gradient(90deg, #8450f5, #bc96ff);
+        transition: width 0.35s ease;
+      }
+      #percent {
+        font-variant-numeric: tabular-nums;
+        color: #cbb6ff;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-5px);
+        }
+      }
+      @keyframes show {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+      }
+      .reveal {
+        animation: show 0.23s ease;
+      }
+      @media (max-height: 400px) {
+        #logo {
+          width: 42px;
+        }
+        main {
+          gap: 4px;
+        }
+        h1 {
+          font-size: 19px;
+        }
+        footer,
+        header {
+          padding-block: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span id="brand">Nexora Assistant</span><button id="lang">English</button
+      ><button id="close" aria-label="Закрыть">×</button>
+    </header>
+    <main>
+      <img
+        id="logo"
+        src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxMjgiIGhlaWdodD0iMTI4IiB2aWV3Qm94PSIwIDAgMTI4IDEyOCI+CjxkZWZzPjxsaW5lYXJHcmFkaWVudCBpZD0iYmFzZSIgeDE9Ii4yIiB5MT0iMCIgeDI9Ii43NSIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM4NzU3RkEiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiM1NjIxQzkiLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0iZm9sZCIgeDE9IjAiIHgyPSIwLjgiIHkxPSIwIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI0FDODdGRiIvPjxzdG9wIG9mZnNldD0iLjUyIiBzdG9wLWNvbG9yPSIjRTlFMUZGIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjOTU2NEZGIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+CjxwYXRoIGZpbGw9InVybCgjYmFzZSkiIGQ9Ik0zNyAxSDkxUTEyNyAxIDEyNyAzN1Y5MVExMjcgMTI3IDkxIDEyN0gzN1ExIDEyNyAxIDkxVjM3UTEgMSAzNyAxWiIvPgo8cGF0aCBmaWxsPSJ1cmwoI2ZvbGQpIiBkPSJNMzggMzEgUTQ3IDIzIDU0IDMyIEw5NSA4NyA4MyAxMDAgUTc3IDEwNSA3MCA5NSBMMzIgNDNaIi8+CjxwYXRoIGZpbGw9IndoaXRlIiBkPSJNMjQgMTAyVjQ3UTI0IDM4IDMyIDMzTDQ0IDI1UTQ5IDIyIDU0IDI4TDYyIDM5UTU0IDM2IDQ5IDQxUTQ2IDQ0IDQ2IDUwVjgzUTQ2IDkxIDQwIDk1TDI4IDEwNFEyNCAxMDYgMjQgMTAyWiBNMTA0IDI2VjgxUTEwNCA5MCA5NiA5NUw4NCAxMDNRNzkgMTA2IDc0IDEwMEw2NiA4OVE3NCA5MiA3OSA4N1E4MiA4NCA4MiA3OFY0NVE4MiAzNyA4OCAzM0wxMDAgMjRRMTA0IDIyIDEwNCAyNloiLz4KPC9zdmc+"
+        alt=""
+      />
+      <h1 id="title"></h1>
+      <p role="status" id="status"></p>
+      <p id="path"></p>
+      <div
+        id="bar"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        hidden
+      >
+        <div id="fill"></div>
+      </div>
+      <b id="percent"></b><button id="action" hidden></button>
+    </main>
+    <footer>
+      <a href="https://github.com/RZhurakovskiy" id="author"
+        ><svg
+          viewBox="0 0 24 24"
+          width="17"
+          height="17"
+          fill="currentColor"
+          aria-hidden
+        >
+          <path
+            d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.82-.26.82-.58v-2.2c-3.34.72-4.04-1.42-4.04-1.42-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.74.08-.74 1.21.09 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.5 1 .11-.78.42-1.31.76-1.61-2.67-.31-5.47-1.34-5.47-5.94 0-1.31.47-2.39 1.24-3.23-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.66 1.66.25 2.88.12 3.18.78.84 1.24 1.92 1.24 3.23 0 4.61-2.81 5.63-5.49 5.93.44.38.82 1.11.82 2.24v3.27c0 .32.22.69.83.57A12 12 0 0 0 12 .5Z"
+          />
+        </svg>
+        Developed by RZhurakovskiy</a
+      >
+    </footer>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const setup = window.go.main.Setup;
+      let en = false,
+        last = "",
+        state,
+        busy = false;
+      const tr = (a, b) => (en ? b : a);
+      $("author").onclick = (e) => {
+        e.preventDefault();
+        window.runtime.BrowserOpenURL(e.currentTarget.href);
+      };
+      $("lang").onclick = () => {
+        en = !en;
+        last = "";
+        draw(state);
+      };
+      $("close").onclick = () => window.runtime.Quit();
+      function draw(v) {
+        state = v;
+        const { portable, path, percent: n } = v;
+        const done = n === 100,
+          failed = n < 0,
+          work = n > 0 && !done;
+        busy = work;
+        $("lang").textContent = tr("English", "Русский");
+        document.documentElement.lang = tr("ru", "en");
+        $("close").disabled = busy;
+        $("close").ariaLabel = tr("Закрыть", "Close");
+        $("brand").textContent =
+          "Nexora Assistant · " + (portable ? "Portable" : "Setup");
+        $("title").textContent = failed
+          ? tr("Не удалось продолжить", "Unable to continue")
+          : done
+            ? tr("Nexora готова к запуску", "Nexora is ready")
+            : portable
+              ? tr("Подготовка Nexora", "Preparing Nexora")
+              : tr("Установка Nexora", "Installing Nexora");
+        const status = failed
+          ? n === -2
+            ? tr(
+                "Папка уже занята. Проверьте путь установки.",
+                "The directory is in use. Check the installation path.",
+              )
+            : tr(
+                "Закройте Nexora и проверьте свободное место и права на запись.",
+                "Close Nexora and check disk space and write permissions.",
+              )
+          : done
+            ? portable
+              ? tr("Запускаем приложение…", "Launching app…")
+              : tr(
+                  "Приложение установлено для текущего пользователя.",
+                  "Installed for the current user.",
+                )
+            : work
+              ? n >= 98
+                ? tr("Завершаем настройку…", "Finishing setup…")
+                : n >= 92
+                  ? tr("Копируем приложение…", "Copying the app…")
+                  : tr(
+                      "Распаковываем ядро Codex…",
+                      "Extracting the Codex engine…",
+                    )
+              : portable
+                ? tr(
+                    "Подготавливаем временную папку…",
+                    "Preparing temporary folder…",
+                  )
+                : tr(
+                    "Приложение и ядро Codex будут установлены в папку",
+                    "The app and Codex engine will be installed in",
+                  );
+        if (status !== last) {
+          $("status").textContent = status;
+          last = status;
+          $("status").classList.remove("reveal");
+          void $("status").offsetWidth;
+          $("status").classList.add("reveal");
+        }
+        $("path").textContent = path;
+        $("bar").hidden = !work;
+        $("bar").setAttribute("aria-valuenow", n);
+        $("fill").style.width = Math.max(0, n) + "%";
+        $("percent").textContent = work ? n + "%" : "";
+        $("action").hidden = work || (portable && !failed);
+        $("action").textContent = failed
+          ? tr("Закрыть", "Close")
+          : done
+            ? tr("Запустить Nexora", "Launch Nexora")
+            : tr("Установить", "Install");
+      }
+      async function start() {
+        try {
+          await setup.Start();
+        } catch {
+          draw({ ...state, percent: -1 });
+        }
+      }
+      $("action").onclick = async () => {
+        if (busy) return;
+        if (state.percent === 0) return start();
+        await setup.Finish(state.percent === 100);
+        window.runtime.Quit();
+      };
+      async function poll() {
+        const v = await setup.State();
+        if (v.percent !== 0 || !state) draw(v);
+        if (v.percent < 0) return;
+        if (v.percent === 100) {
+          if (v.portable) setTimeout(() => window.runtime.Quit(), 360);
+          return;
+        }
+        if (v.portable && v.percent === 0 && !busy) {
+          busy = true;
+          await start();
+        }
+        setTimeout(poll, 130);
+      }
+      poll();
+    </script>
+  </body>
+</html>

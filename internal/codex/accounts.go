@@ -11,6 +11,7 @@ import (
 
 // Accounts направляет вызов в процесс владельца даже после смены профиля в окне.
 type Accounts struct {
+	engine     string
 	pick       func(string) (string, error)
 	mu         sync.Mutex
 	closed     bool
@@ -76,7 +77,7 @@ func (a *Accounts) List() ([]HistorySource, error) {
 	for _, p := range items {
 		b, stop := NewBridge(a.startup, a.open, a.emit)
 		b.profile = p
-		b.cfg = Config{Home: p.Home, Directory: p.Directory}
+		b.cfg = Config{Engine: a.engine, Home: p.Home, Directory: p.Directory}
 		a.sessions[p.ID] = b
 		a.list = append(a.list, HistorySource{p.ID, p.Name})
 		a.stops = append(a.stops, stop)
@@ -114,6 +115,9 @@ func (a *Accounts) addProfile(local int, b *Bridge, stop func()) (State, error) 
 		a.mu.Unlock()
 		stop()
 		return State{}, errBusy
+	}
+	if b.cfg.Engine == "" {
+		b.cfg.Engine = a.engine
 	}
 	a.adding, a.stopAdding = b, stop
 	a.mu.Unlock()
@@ -216,12 +220,12 @@ func (a *Accounts) Cancel(owner, task string) {
 		b.Cancel(task)
 	}
 }
-func (a *Accounts) Steer(owner, task, text string, images []string) error {
+func (a *Accounts) Steer(owner, task, text string, images []string, files []app.Attachment) error {
 	b, err := a.session(owner)
 	if err != nil {
 		return err
 	}
-	return b.Steer(task, text, images)
+	return b.Steer(task, text, images, files)
 }
 func (a *Accounts) Older(owner string, local int, cursor string) (State, error) {
 	b, err := a.session(owner)

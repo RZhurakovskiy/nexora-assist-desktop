@@ -1,11 +1,14 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { useState } from "react";
+import { ModelList } from "./ApiControls";
+import { family, catalog, type Model, useClaude } from "./claude";
+import { useChat } from "./store";
+import { spentPercent, meterColor } from "./Quota";
+import { useState, useEffect } from "react";
 import { Check, Eye, EyeOff, LoaderCircle, RefreshCw, X } from "lucide-react";
 import {
   claudeAPI,
   formFor,
   isClaude,
-  modelLabel,
   updateClaude,
   type ClaudeProfile,
   type Form,
@@ -16,9 +19,20 @@ import { codexError } from "./stream";
 
 export function Provider({ id }: { id: string }) {
   const claude = isClaude(id);
+  const profile = useClaude((s) => s.profiles.find((p) => p.id === id));
+  const model = useChat(
+    (s) =>
+      s.threads.find((t) => t.id === s.active && t.profileId === id)?.model,
+  );
+  const label = family(model || profile?.selected || profile?.model || "");
+  const name = claude
+    ? id === "claude-new"
+      ? tr("API-ключ")
+      : label
+    : "ChatGPT";
   return (
-    <span className="provider" data-claude={claude}>
-      {claude ? "Claude" : "ChatGPT"}
+    <span className="provider" data-family={name}>
+      {name}
     </span>
   );
 }
@@ -26,10 +40,10 @@ const number = (n: number) =>
   n.toLocaleString(locale(), { maximumFractionDigits: 2 });
 export function Balance({ usage }: { usage: Usage }) {
   const { remaining, size, spent, updated, verified } = usage;
-  const percent =
-    remaining !== null && size > 0
-      ? Math.min(100, (remaining * 100) / size)
-      : null;
+  const charged =
+    usage.charged ??
+    (remaining != null && size > 0 ? Math.max(0, size - remaining) : spent);
+  const percent = size > 0 ? Math.min(100, (charged * 100) / size) : null;
   const date = updated
     ? new Date(updated * 1000).toLocaleString(locale(), {
         dateStyle: "short",
@@ -37,12 +51,23 @@ export function Balance({ usage }: { usage: Usage }) {
       })
     : "";
   return (
-    <span className="token-summary">
+    <span className="token-summary" title={date}>
+      {size > 0 && (
+        <span>
+          {tr("Размер пакета")}
+          <b>{number(size)}</b>
+        </span>
+      )}
       <span>
         <span>{tr("Израсходовано")}</span>
-        <b>{number(spent)}</b>
+        <b>{number(charged)}</b>
       </span>
-      {remaining !== null && (
+      {remaining === null ? (
+        <small>
+          {tr("Остаток неизвестен")}
+          {usage.estimated && " · " + tr("Оценка")}
+        </small>
+      ) : (
         <>
           <span>
             <span>{tr("Осталось")}</span>
@@ -51,14 +76,20 @@ export function Balance({ usage }: { usage: Usage }) {
           {percent !== null && (
             <span className="balance-bar">
               <span className="quota-track">
-                <span style={{ width: percent + "%" }} />
+                <span
+                  style={{
+                    width: percent + "%",
+                    background: meterColor(percent),
+                  }}
+                />
               </span>
-              <b>{number(percent)}%</b>
+              <b>{spentPercent(percent)}</b>
             </span>
           )}
           <small>
-            {verified ? tr("По данным API") : tr("Оценка")}
-            {date && " · " + date}
+            {verified || usage.estimated === false
+              ? tr("По данным API")
+              : tr("Оценка")}
           </small>
         </>
       )}
@@ -118,19 +149,12 @@ const empty: Form = {
   id: "",
   name: "",
   address: "https://api.anthropic.com",
-  model: "claude-sonnet-5-5",
+  model: "",
+  protocol: "anthropic",
   bearer: false,
   key: "",
 };
-const models = [
-  "claude-sonnet-5-5",
-  "claude-haiku-5-5",
-  "claude-opus-5-5",
-  "claude-fable-5-2",
-  "claude-sonnet-4-6",
-  "claude-haiku-4-5-20251001",
-  "claude-opus-4-6",
-];
+
 export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
   const editing = mode === "edit";
   const usage = mode === "usage";
@@ -144,9 +168,66 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
   const [checked, verify] = useState(false);
   const [size, resize] = useState(String(profile?.usage.size || ""));
   const [remaining, adjust] = useState("");
-  const [rate, multiply] = useState(String(profile?.rates[form.model] ?? 1));
+  const [target, targetModel] = useState(
+    profile?.selected || profile?.model || "",
+  );
+  const [rate, multiply] = useState(String(profile?.rates[target] ?? 1));
+  const [models, list] = useState<Model[]>(profile ? catalog(profile) : []);
+  const [finding, find] = useState(false);
+  const [hint, hints] = useState("");
+  useEffect(() => {
+    if (
+      !claude ||
+      usage ||
+      !claudeAPI()?.Discover ||
+      (!form.key &&
+        (!profile || profile.offline || form.address !== profile.address))
+    )
+      return;
+    let valid = true;
+    const timer = setTimeout(async () => {
+      find(true);
+      try {
+        const c = await claudeAPI()!.Discover({ ...form, model: "" });
+        if (!valid) return;
+        list(c.models);
+        hints(
+          c.models.length ? "" : tr("Каталог пуст. Укажите Model ID вручную."),
+        );
+        set((v) => ({ ...v, model: v.model || c.models[0]?.id || "" }));
+      } catch (e) {
+        if (valid) hints(codexError(e) + " " + tr("Укажите Model ID вручную."));
+      } finally {
+        if (valid) find(false);
+      }
+    }, 550);
+    return () => {
+      valid = false;
+      clearTimeout(timer);
+    };
+  }, [
+    claude,
+    usage,
+    form.address,
+    form.key,
+    form.protocol,
+    form.bearer,
+    profile?.id,
+  ]);
+
   const changed = editing && profile?.address !== form.address.trim();
   function change(patch: Partial<Form>) {
+    if (
+      "address" in patch ||
+      "key" in patch ||
+      "protocol" in patch ||
+      "bearer" in patch
+    ) {
+      list([]);
+      hints("");
+      find(false);
+      patch.model = "";
+    }
     set({ ...form, ...patch });
     verify(false);
     warn("");
@@ -159,6 +240,7 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
       const api = claudeAPI()!;
       if (usage && profile) {
         const result = await api.Adjust(profile.id, {
+          model: target,
           size: Number(size),
           remaining: remaining === "" ? null : Number(remaining),
           rate: Number(rate),
@@ -191,6 +273,7 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
         <Dialog.Overlay className="scrim fixed inset-0" />
         <Dialog.Content
           className="modal provider-panel"
+          data-catalog={models.length > 0 && claude && !usage}
           aria-describedby={undefined}
         >
           <Dialog.Title className="text-xl font-semibold">
@@ -242,6 +325,28 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
                 <>
                   <strong className="truncate">{profile.name}</strong>
                   <Balance usage={profile.usage} />
+                  <span className="caption">
+                    {tr("Токены API")} · {number(profile.usage.spent)}
+                  </span>
+                  {Object.entries(profile.usage.byModel ?? {}).map(([m, n]) => (
+                    <small className="break-all" key={m}>
+                      {m} · {number(n)}
+                    </small>
+                  ))}
+                  <label>
+                    {tr("Модель")}
+                    <select
+                      value={target}
+                      onChange={(e) => {
+                        targetModel(e.target.value);
+                        multiply(String(profile.rates[e.target.value] ?? 1));
+                      }}
+                    >
+                      {catalog(profile).map((m) => (
+                        <option key={m.id}>{m.id}</option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="package-fields">
                     <label>
                       {tr("Размер пакета")}
@@ -273,20 +378,30 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
                     )}
                   </p>
                   <label>
-                    {tr("Коэффициент модели")} · {modelLabel(profile.model)}
+                    {tr("Коэффициент модели")} ·{" "}
+                    {tr(
+                      (
+                        {
+                          api: "По данным API",
+                          inferred: "Оценка",
+                          manual: "Вручную",
+                        } as Record<string, string>
+                      )[profile.sources?.[target] ?? ""] ?? "По умолчанию",
+                    )}
                     <input
                       type="number"
                       min="0.0001"
                       max="10000"
                       step="0.0001"
                       required
+                      disabled={profile.sources?.[target] === "api"}
                       value={rate}
                       onChange={(e) => multiply(e.target.value)}
                     />
                   </label>
                   <p className="caption">
                     {tr(
-                      "Коэффициент применяется только к новым запросам этой модели при расчёте остатка. Расход показывает токены API. Баланс поставщика имеет приоритет.",
+                      "Коэффициент действует для новых запросов этой модели. Баланс поставщика имеет приоритет.",
                     )}
                   </p>
                 </>
@@ -298,10 +413,38 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
                       autoFocus
                       maxLength={48}
                       required={editing}
-                      placeholder={tr("Мой Claude")}
+                      placeholder={tr("Мой API")}
                       value={form.name}
                       onChange={(e) => change({ name: e.target.value })}
                     />
+                  </label>
+                  <label>
+                    {tr("Протокол")}
+                    <select
+                      value={form.protocol}
+                      onChange={(e) => {
+                        const open = e.target.value === "openai";
+                        change({
+                          protocol: open ? "openai" : "anthropic",
+                          bearer: open,
+                          ...(!editing &&
+                          [
+                            "https://api.anthropic.com",
+                            "https://api.openai.com",
+                          ].includes(form.address)
+                            ? {
+                                address: open
+                                  ? "https://api.openai.com"
+                                  : "https://api.anthropic.com",
+                                key: "",
+                              }
+                            : {}),
+                        });
+                      }}
+                    >
+                      <option value="anthropic">Anthropic Messages</option>
+                      <option value="openai">OpenAI Chat Completions</option>
+                    </select>
                   </label>
                   <label>
                     {tr("Адрес API")}
@@ -329,11 +472,11 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
                       <input
                         autoComplete="new-password"
                         spellCheck={false}
-                        required={!editing || changed}
+                        required={!editing || changed || profile?.offline}
                         type={visible ? "text" : "password"}
                         value={form.key}
                         placeholder={
-                          editing && !changed
+                          editing && !changed && !profile?.offline
                             ? tr("Сохранён в хранилище ОС")
                             : "sk-..."
                         }
@@ -356,23 +499,31 @@ export function ClaudePanel({ mode, profile, close, save, chatGPT }: Props) {
                       "Ключ хранится в хранилище ОС. Запросы и ключ отправляются на указанный адрес API.",
                     )}
                   </p>
-                  <label>
-                    {tr("Модель по умолчанию")}
-                    <input
-                      list="claude-models"
-                      required
-                      spellCheck={false}
-                      value={form.model}
-                      onChange={(e) => change({ model: e.target.value })}
-                    />
-                  </label>
-                  <datalist id="claude-models">
-                    {models.map((m) => (
-                      <option key={m} value={m}>
-                        {modelLabel(m)}
-                      </option>
-                    ))}
-                  </datalist>
+                  <div className="catalog-panel">
+                    <label>
+                      {tr("Модель по умолчанию")}
+                      <input
+                        placeholder="Model ID"
+                        required
+                        spellCheck={false}
+                        value={form.model}
+                        onChange={(e) => change({ model: e.target.value })}
+                      />
+                    </label>
+                    {finding ? (
+                      <p role="status">{tr("Загрузка…")}</p>
+                    ) : hint ? (
+                      <p className="caption">{hint}</p>
+                    ) : null}
+                    {models.length > 0 && (
+                      <ModelList
+                        current={form.model}
+                        choose={(model) => change({ model })}
+                        models={models}
+                        rates={form.key ? {} : profile?.rates}
+                      />
+                    )}
+                  </div>
                   <details>
                     <summary>
                       {tr("Авторизация")} ·{" "}

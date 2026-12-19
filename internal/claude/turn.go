@@ -25,7 +25,7 @@ func (s *Service) Start(id string, req app.Request) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a := s.accounts[id]
-	if a == nil || req.ThreadID <= 0 || req.TaskID == "" || req.Model != a.Model || req.Project || req.GenerateImage || len(req.Images) > 4 || (strings.TrimSpace(req.Text) == "" && len(req.Images) == 0) {
+	if a == nil || req.ThreadID <= 0 || req.TaskID == "" || a.Offline || !a.supports(req.Model) || req.GenerateImage || !app.ValidAttachments(req.Attachments, len(req.Images)) || (req.Media != "" && len(req.Attachments) > 0) || (strings.TrimSpace(req.Text) == "" && len(req.Images)+len(req.Attachments) == 0) {
 		return errProfile
 	}
 	if s.ctx.Err() != nil || a.checking {
@@ -37,6 +37,11 @@ func (s *Service) Start(id string, req app.Request) error {
 		}
 	}
 	r := a.record
+	m := r.spec(req.Model)
+	if req.Media == "" && (m.Kind != "text" || req.Resume != "") || req.Media != "" && (req.Media != m.Kind || req.Project || m.Kind == "text") || req.Project && !m.Tools || len(req.Images) > 0 && !m.Vision {
+		return errProfile
+	}
+	r.Selected = req.Model
 	cid := a.local[req.ThreadID]
 	c := r.Chats[cid]
 	if cid == "" {
@@ -46,13 +51,30 @@ func (s *Service) Start(id string, req app.Request) error {
 	if c.Address != r.Address {
 		return errors.New("Адрес API изменился. Начните новый чат, чтобы не передать прежнюю переписку.")
 	}
+	if cid != "" && c.Folder == "" && len(c.Messages) == 0 {
+		c.Folder = a.folders[req.ThreadID]
+	}
+	if (c.Folder != "") != req.Project {
+		return errProfile
+	}
+	if req.Media != "" {
+		if req.Resume != "" && c.pending(req.Model, a.Ref) != req.Resume {
+			return errHistory
+		}
+		for file, p := range c.Pending {
+			if p.Model == req.Model && p.Ref == a.Ref && req.Resume != file {
+				return errors.New("Получите результат уже созданной задачи.")
+			}
+		}
+	}
+	c.Model = req.Model
 	if c.Archived {
 		return errHistory
 	}
 	c.Updated = time.Now().Unix()
-	user := app.Message{ID: req.TaskID + "-user", Role: "user", Text: req.Text, Images: req.Images, Attachments: []app.Attachment{}}
+	user := app.Message{ID: req.TaskID + "-user", Role: "user", Text: req.Text, Images: req.Images, Attachments: append([]app.Attachment{}, req.Attachments...)}
 	c.Messages = append(slices.Clone(c.Messages), user)
-	body, err := payload(r.Model, req.ReplyLanguage, c.Messages)
+	body, err := prepare(r, req, c.Messages)
 	if err != nil {
 		return err
 	}
@@ -64,7 +86,11 @@ func (s *Service) Start(id string, req app.Request) error {
 	}
 	a.local[req.ThreadID] = cid
 	ctx, cancel := context.WithCancel(s.ctx)
-	a.jobs[req.TaskID] = job{req.ThreadID, cancel}
+	for task, other := range a.jobs {
+		other.shared = true
+		a.jobs[task] = other
+	}
+	a.jobs[req.TaskID] = job{local: req.ThreadID, cancel: cancel, shared: len(a.jobs) > 0}
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -76,13 +102,37 @@ func (s *Service) Start(id string, req app.Request) error {
 			s.emit(event)
 		}
 		var out result
-		runErr := s.stream(ctx, r, body, &out, func(text string) { push("delta", text) })
+		var runErr error
+		var media []app.GeneratedImage
+		switch {
+		case req.Project:
+			runErr = s.code(ctx, r, req, c.Folder, body, &out, push)
+		case req.Media != "":
+			media, runErr = s.media(ctx, r, req, cid, push)
+		default:
+			runErr = s.stream(ctx, r, body, &out, func(text string) { push("delta", text) })
+		}
 		s.mu.Lock()
 		next := a.record
-		next.Usage.apply(out.usage.total(), r.Rates[r.Model], out.balance)
+		if !req.Project && req.Media == "" {
+			next.accountFor(req.Model, out.usage.total(), out.balance, r.requestRate(req.Model), !a.jobs[req.TaskID].shared)
+		}
+		c = next.Chats[cid]
+		if len(media) > 0 {
+			c.Pending = maps.Clone(c.Pending)
+			delete(c.Pending, media[0].ID)
+		}
+		if req.Media != "" && len(media) == 0 {
+			for file, p := range c.Pending {
+				if p.Model == req.Model && p.Ref == r.Ref {
+					event.TurnID = file
+					break
+				}
+			}
+		}
 		cancelled := ctx.Err() != nil
-		if out.text.Len() > 0 {
-			c.Messages = append(c.Messages, app.Message{ID: req.TaskID + "-reply", Role: "assistant", Text: out.text.String(), Attachments: []app.Attachment{}})
+		if out.text.Len() > 0 || len(media) > 0 {
+			c.Messages = append(c.Messages, app.Message{ID: req.TaskID + "-reply", Role: "assistant", Generated: media, Text: out.text.String(), Attachments: []app.Attachment{}})
 			c.Updated = time.Now().Unix()
 			next.Chats = maps.Clone(next.Chats)
 			next.Chats[cid] = c
@@ -110,11 +160,18 @@ func (s *Service) stream(ctx context.Context, r record, body map[string]any, out
 	if err != nil {
 		return err
 	}
-	resp, err := s.request(ctx, r.Profile, key, "messages", body)
+	path := "messages"
+	if r.Protocol == "openai" {
+		path = "chat/completions"
+	}
+	resp, err := s.request(ctx, r.Profile, key, path, body)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	out.balance = headerBalance(resp.Header)
+	if r.Protocol == "openai" {
+		return readOpenAI(resp.Body, out, emit)
+	}
 	return readStream(resp.Body, out, emit)
 }

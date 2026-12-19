@@ -16,9 +16,19 @@ type ChatFiles struct{ ctx context.Context }
 
 func (c *ChatFiles) Save(format, data string) (bool, error) {
 	title := "Скачать чат"
-	if format == "png" || format == "jpeg" || format == "webp" {
+	if format == "mp4" || format == "webm" {
+		title = "Сохранить видео"
+		if len(data) > 64<<20 {
+			return false, errors.New("слишком большой файл")
+		}
+		raw, err := base64.StdEncoding.DecodeString(data)
+		if err != nil || http.DetectContentType(raw) != "video/"+format {
+			return false, errors.New("неверный формат видео")
+		}
+		data = string(raw)
+	} else if format == "png" || format == "jpeg" || format == "webp" {
 		title = "Сохранить изображение"
-		if len(data) > 16<<20 {
+		if len(data) > 64<<20 {
 			return false, errors.New("слишком большой файл")
 		}
 		raw, err := base64.StdEncoding.DecodeString(data)

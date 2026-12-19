@@ -3,13 +3,22 @@ import { localPreview } from "./browser/address";
 import type { Source, Connection, ProjectSelection } from "./stream";
 import { create } from "zustand";
 
-import type { Conversation, Message, Task } from "./shared/contracts";
+import type {
+  Attachment,
+  Conversation,
+  Message,
+  Task,
+} from "./shared/contracts";
 
 type Mode = "chat" | "project" | `dot:${string}`;
 export type Thread = Conversation & {
   conversationId?: string;
   followUpError?: string;
   generateImage?: boolean;
+  media?: string;
+  mediaSize?: string;
+  seconds?: string;
+  pendingMedia?: string;
   steering?: boolean;
   waiting?: string;
   detected?: ProjectSelection;
@@ -25,6 +34,9 @@ export type Thread = Conversation & {
   models?: Connection["models"];
   effort?: string;
   images?: string[];
+  files?: Attachment[];
+  reading?: boolean;
+  fileError?: string;
   cursor?: string;
   draft: string;
   mode: Mode;
@@ -95,6 +107,7 @@ export const useChat = create<State>((set, get) => ({
       const next: Thread = {
         ...empty(id),
         folder: session.folder,
+        pendingMedia: session.pendingMedia,
         defaultFolder: session.defaultFolder,
         mode: session.project ? "project" : "chat",
         study: session.study,
@@ -103,7 +116,14 @@ export const useChat = create<State>((set, get) => ({
         conversationId: session.conversationId,
         model: session.model,
         models: session.models,
-        images: previous?.images,
+        images:
+          previous?.profileId === session.profileId
+            ? previous.images
+            : undefined,
+        files:
+          previous?.profileId === session.profileId
+            ? previous.files
+            : undefined,
         cursor: session.nextCursor,
         messages: session.messages,
         detected:
@@ -249,6 +269,7 @@ export function addFollowUp(
   text: string,
   images?: string[],
   questionId?: string,
+  files?: Attachment[],
 ) {
   useChat.getState().update(id, (t) => {
     let index = t.messages.findIndex((m) => m.id === taskId + "-reply");
@@ -274,13 +295,14 @@ export function addFollowUp(
       text,
       images,
       role: "user",
-      attachments: [],
+      attachments: files ?? [],
     });
     return {
       ...t,
       messages,
       draft: !questionId && t.draft === text ? "" : t.draft,
       images: !questionId && t.images === images ? undefined : t.images,
+      files: !questionId && t.files === files ? undefined : t.files,
     };
   });
 }
@@ -291,7 +313,11 @@ export function stop(id: number) {
 export async function send(
   id: number,
   source: Source,
-  options: { launch?: boolean; answer?: { id: string; text: string } } = {},
+  options: {
+    resume?: string;
+    launch?: boolean;
+    answer?: { id: string; text: string };
+  } = {},
 ) {
   const { threads, update } = useChat.getState();
   const t = threads.find((item) => item.id === id);
@@ -309,13 +335,17 @@ export async function send(
     )
   )
     return;
-  const keepDraft = launch || !!choice;
+  const keepDraft = launch || !!choice || !!options.resume;
   const generateImage = !keepDraft && !!t.generateImage;
-  const text = launch
-    ? "Запусти локальный сайт текущего проекта. Проверь доступность и верни точный URL с localhost или 127.0.0.1 и портом. Системный браузер не открывай. Если запуск не удался, сообщи причину."
-    : (choice?.text.trim() ?? t.draft.trim());
+  const text = options.resume
+    ? tr("Получить результат")
+    : launch
+      ? "Запусти локальный сайт текущего проекта. Проверь доступность и верни точный URL с localhost или 127.0.0.1 и портом. Системный браузер не открывай. Если запуск не удался, сообщи причину."
+      : (choice?.text.trim() ?? t.draft.trim());
   const images = keepDraft ? undefined : t.images;
-  if (!text && !images?.length) return;
+  const files = keepDraft ? undefined : t.files;
+  if ((!keepDraft && t.reading) || (!text && !images?.length && !files?.length))
+    return;
   const controller = new AbortController();
   const task: Task = {
     id: Date.now() + "-" + ++nextTask,
@@ -327,7 +357,7 @@ export async function send(
     role: "user",
     images,
     text,
-    attachments: [],
+    attachments: files ?? [],
   };
   const since = Date.now();
   const answer: Message = {
@@ -367,6 +397,8 @@ export async function send(
     generateImage: keepDraft && item.generateImage,
     draft: keepDraft ? item.draft : "",
     images: keepDraft ? item.images : undefined,
+    files: keepDraft ? item.files : undefined,
+    fileError: undefined,
     preview: launch ? { launching: true } : item.preview,
     task,
     activity: { since, label: tr("Готовлю ответ") },
@@ -406,6 +438,10 @@ export async function send(
         threadId: id,
         taskId: task.id,
         generateImage,
+        media: t.media,
+        mediaSize: t.mediaSize,
+        seconds: t.seconds,
+        resume: options.resume,
         text,
         skill: keepDraft ? undefined : t.skill,
         fullAccess:
@@ -415,6 +451,7 @@ export async function send(
         model: t.model,
         effort: t.effort,
         images,
+        attachments: files,
         profileId: t.model ? t.profileId : undefined,
       },
       (chunk, replace, action, approval) => {
@@ -570,6 +607,7 @@ export async function send(
   else if (error) shown += (shown ? "\n\n" : "") + error.message;
   update(id, (item) => ({
     ...item,
+    pendingMedia: result.pendingMedia,
     preview: launch
       ? status === "completed" && url
         ? { url }
@@ -581,8 +619,20 @@ export async function send(
                   tr("Codex не вернул локальный адрес. Проверьте ответ."),
           }
       : item.preview,
+    files:
+      !keepDraft &&
+      status === "failed" &&
+      !item.draft &&
+      !item.images?.length &&
+      !item.files?.length
+        ? t.files
+        : item.files,
     images:
-      !keepDraft && status === "failed" && !item.draft && !item.images?.length
+      !keepDraft &&
+      status === "failed" &&
+      !item.draft &&
+      !item.images?.length &&
+      !item.files?.length
         ? t.images
         : item.images,
     draft:

@@ -1,16 +1,26 @@
 import { tr, replyChoice } from "./i18n";
 import { claudeAPI, isClaude, type ClaudeAPI } from "./claude";
-import type { ChatError, DocumentRef, Message } from "./shared/contracts";
+import type {
+  Attachment,
+  ChatError,
+  DocumentRef,
+  Message,
+} from "./shared/contracts";
 
 export type Request = {
   replyLanguage?: string;
   generateImage?: boolean;
+  media?: string;
+  mediaSize?: string;
+  seconds?: string;
+  resume?: string;
   fullAccess?: boolean;
   skill?: string;
   project?: boolean;
   model?: string;
   effort?: string;
   images?: string[];
+  attachments?: Attachment[];
   threadId: number;
   taskId: string;
   text: string;
@@ -23,6 +33,7 @@ export type RateWindow = {
 };
 export type Limits = { primary?: RateWindow; secondary?: RateWindow };
 export type Connection = {
+  pendingMedia?: string;
   profileName?: string;
   fullAccess?: boolean;
   folder?: string;
@@ -43,7 +54,8 @@ export type Connection = {
   limits?: Limits;
 };
 type Result =
-  { kind: "completed" | "cancelled" } | { kind: "failed"; error: ChatError };
+  | { kind: "completed" | "cancelled"; pendingMedia?: string }
+  | { kind: "failed"; error: ChatError; pendingMedia?: string };
 type StreamEvent = Pick<Request, "threadId" | "taskId" | "profileId"> & {
   seq: number;
   conversationId?: string;
@@ -131,7 +143,12 @@ type Live = {
     confirmed: boolean,
   ): Promise<number[]>;
   Screenshot?(path: string): Promise<string>;
-  Steer?(task: string, text: string, images: string[]): Promise<void>;
+  Steer?(
+    task: string,
+    text: string,
+    images: string[],
+    files: Attachment[],
+  ): Promise<void>;
   AnswerQuestions?(
     task: string,
     token: string,
@@ -147,6 +164,7 @@ export function forProfile(owner: string): Live | undefined {
     const api = claudeAPI();
     if (!api) return;
     return {
+      Logout: () => api.Logout(owner, true),
       Connect: (local) => api.Read(owner, "", local),
       Start: (req) => api.Start(owner, req),
       Cancel: (task) => api.Cancel(owner, task),
@@ -176,6 +194,7 @@ export function forProfile(owner: string): Live | undefined {
 declare global {
   interface Window {
     go?: {
+      updates?: { Service: import("./Updates").UpdateApi };
       claude?: { Service: ClaudeAPI };
       main?: {
         ChatFiles: { Save(format: string, data: string): Promise<boolean> };
@@ -268,6 +287,7 @@ declare global {
       browser?: { Service: import("./browser/Browser").BrowserBridge };
     };
     runtime?: {
+      BrowserOpenURL?(url: string): void;
       WindowMinimise?(): void;
       WindowToggleMaximise?(): void;
       WindowIsMaximised?(): Promise<boolean>;
@@ -371,9 +391,13 @@ export const stream: Source = async (
         event.kind === "cancelled" ||
         event.kind === "completed"
       ) {
-        finish(event);
+        finish(
+          request.media ? { ...event, pendingMedia: event.turnId } : event,
+        );
         return;
       }
+      if (event.kind === "approval" && isClaude(request.profileId ?? ""))
+        waiting = !!event.text;
       if (event.kind === "input" && !signal.aborted) waiting = true;
       if (event.kind === "inputClosed") waiting = false;
       if (event.kind === "generation" && !signal.aborted) {

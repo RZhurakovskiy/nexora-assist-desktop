@@ -1,3 +1,4 @@
+import { isClaude } from "./claude";
 import { LanguageSettings } from "./LanguageSettings";
 import { tr } from "./i18n";
 import { Profiles } from "./Profiles";
@@ -71,9 +72,17 @@ export function SignIn({
           (login || retry ? (
             <button
               className="row new justify-center"
-              onClick={() => void connectProfile(owner, login)}
+              onClick={() =>
+                isClaude(owner)
+                  ? addClaude?.()
+                  : void connectProfile(owner, login)
+              }
             >
-              {login ? tr("Войти через ChatGPT") : tr("Повторить подключение")}
+              {isClaude(owner)
+                ? tr("Подключить API-ключ")
+                : login
+                  ? tr("Войти через ChatGPT")
+                  : tr("Повторить подключение")}
               <Icon />
             </button>
           ) : (
@@ -86,12 +95,12 @@ export function SignIn({
           ))}
         {storageError && (
           <p role="alert">
-            {tr("Не удалось прочитать или сохранить данные Claude.")}
+            {tr("Не удалось прочитать или сохранить данные API-профиля.")}
           </p>
         )}
-        {addClaude && (login || retry) && (
+        {addClaude && !isClaude(owner) && (login || retry) && (
           <button className="row justify-center mt-2" onClick={addClaude}>
-            {tr("Подключить Claude")}
+            {tr("Подключить API-ключ")}
           </button>
         )}
         <LanguageSettings compact />

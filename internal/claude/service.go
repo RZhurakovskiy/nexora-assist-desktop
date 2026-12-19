@@ -25,34 +25,42 @@ import (
 )
 
 var (
-	errStorage = errors.New("Не удалось прочитать или сохранить данные Claude.")
+	errStorage = errors.New("Не удалось прочитать или сохранить данные API-профиля.")
 	errVault   = errors.New("Хранилище ключей ОС недоступно или ключ не найден. Проверьте доступ и введите ключ заново.")
 	errAddress = errors.New("Укажите адрес HTTPS без пароля, параметров и фрагмента.")
 	errKey     = errors.New("Введите API-ключ для этого адреса.")
 	errProfile = errors.New("Проверьте имя профиля и идентификатор модели.")
 	errBusy    = errors.New("Дождитесь завершения текущей операции.")
-	errHistory = errors.New("Беседа Claude недоступна.")
+	errHistory = errors.New("Беседа недоступна.")
 	modelID    = regexp.MustCompile("^[a-zA-Z0-9][a-zA-Z0-9_./:@+-]{0,159}$")
 )
 
 const vaultName = "Nexora Assist Desktop Claude"
 
 type Profile struct {
-	ID      string             `json:"id"`
-	Name    string             `json:"name"`
-	Address string             `json:"address"`
-	Model   string             `json:"model"`
-	Bearer  bool               `json:"bearer"`
-	Usage   Usage              `json:"usage"`
-	Rates   map[string]float64 `json:"rates"`
+	Protocol string             `json:"protocol"`
+	Models   []Model            `json:"models"`
+	Sources  map[string]string  `json:"sources"`
+	Selected string             `json:"selected"`
+	Settings map[string]Options `json:"settings"`
+	Study    string             `json:"study"`
+	Offline  bool               `json:"offline"`
+	ID       string             `json:"id"`
+	Name     string             `json:"name"`
+	Address  string             `json:"address"`
+	Model    string             `json:"model"`
+	Bearer   bool               `json:"bearer"`
+	Usage    Usage              `json:"usage"`
+	Rates    map[string]float64 `json:"rates"`
 }
 type Form struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Address string `json:"address"`
-	Model   string `json:"model"`
-	Bearer  bool   `json:"bearer"`
-	Key     string `json:"key"`
+	Protocol string `json:"protocol"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Address  string `json:"address"`
+	Model    string `json:"model"`
+	Bearer   bool   `json:"bearer"`
+	Key      string `json:"key"`
 }
 type record struct {
 	Profile
@@ -62,11 +70,13 @@ type record struct {
 	Chats   map[string]conversation
 }
 type job struct {
+	shared bool
 	local  int
 	cancel context.CancelFunc
 }
 type account struct {
 	record
+	folders  map[int]string
 	local    map[int]string
 	jobs     map[string]job
 	checking bool
@@ -87,6 +97,9 @@ type Service struct {
 	cancel      context.CancelFunc
 	wg          sync.WaitGroup
 	probeResult *checkedBalance
+	catalogs    map[[32]byte]Catalog
+	folder      func() (string, error)
+	permissions map[string]permission
 }
 
 // Сохраняем результат проверки нового ключа до подтверждения формы.
@@ -98,6 +111,8 @@ type checkedBalance struct {
 }
 
 func (f Form) fingerprint() [32]byte {
+	f.Name = ""
+	f.Model = ""
 	b, _ := json.Marshal(f)
 	return sha256.Sum256(b)
 }
@@ -112,7 +127,7 @@ func New(emit func(app.Event)) (*Service, func()) {
 }
 func open(root string, emit func(app.Event)) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Service{ctx: ctx, cancel: cancel, emit: emit, accounts: map[string]*account{},
+	s := &Service{catalogs: map[[32]byte]Catalog{}, permissions: map[string]permission{}, ctx: ctx, cancel: cancel, emit: emit, accounts: map[string]*account{},
 		vault:  vault{keyring.Get, keyring.Set, keyring.Delete},
 		client: &http.Client{Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if root == "" {
@@ -132,13 +147,29 @@ func open(root string, emit func(app.Event)) *Service {
 		if err != nil || json.Unmarshal(b, &r) != nil || r.ID+".json" != f.Name() || !strings.HasPrefix(r.ID, "claude-") || r.Chats == nil || r.Rates == nil {
 			return s
 		}
+		if r.Protocol == "" {
+			r.Protocol = "anthropic"
+			r.Usage.migrate()
+			for id := range r.Rates {
+				if r.Sources == nil {
+					r.Sources = map[string]string{}
+				}
+				r.Sources[id] = "manual"
+			}
+		}
 		s.accounts[r.ID] = newAccount(r)
 	}
 	s.dir = dir
 	return s
 }
 func newAccount(r record) *account {
-	return &account{record: r, local: map[int]string{}, jobs: map[string]job{}}
+	if r.Settings == nil {
+		r.Settings = map[string]Options{}
+	}
+	if r.Sources == nil {
+		r.Sources = map[string]string{}
+	}
+	return &account{folders: map[int]string{}, record: r, local: map[int]string{}, jobs: map[string]job{}}
 }
 func (s *Service) close() {
 	s.mu.Lock()
@@ -201,13 +232,19 @@ func normalize(address string) (string, error) {
 		return "", errAddress
 	}
 	u.Host = strings.ToLower(u.Host)
-	u.Path = strings.TrimSuffix(strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/v1/messages"), "/v1")
+	u.Path = strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(strings.TrimRight(u.Path, "/"), "/v1/messages"), "/v1/chat/completions"), "/v1")
 	return u.String(), nil
 }
 func validName(name string) bool {
 	return name != "" && len([]rune(name)) <= 48 && strings.IndexFunc(name, unicode.IsControl) < 0
 }
 func (f *Form) validate() error {
+	if f.Protocol == "" {
+		f.Protocol = "anthropic"
+	}
+	if f.Protocol != "anthropic" && f.Protocol != "openai" {
+		return errProfile
+	}
 	var err error
 	f.Address, err = normalize(f.Address)
 	if err != nil {
@@ -215,7 +252,10 @@ func (f *Form) validate() error {
 	}
 	f.Name = strings.TrimSpace(f.Name)
 	if f.Name == "" && f.ID == "" {
-		f.Name = "Claude"
+		f.Name = "API"
+		if f.Protocol == "anthropic" {
+			f.Name = "Claude"
+		}
 	}
 	f.Model = strings.TrimSpace(f.Model)
 	f.Key = strings.TrimSpace(f.Key)
@@ -262,33 +302,57 @@ func (s *Service) Save(f Form) (Profile, error) {
 		return Profile{}, errBusy
 	}
 	r := a.record
-	if r.Address != f.Address && f.Key == "" {
+	if (r.Offline || r.Address != f.Address) && f.Key == "" {
 		return Profile{}, errKey
 	}
 	r.Name, r.Address, r.Model, r.Bearer = f.Name, f.Address, f.Model, f.Bearer
 	previous := a.record
+	r.Protocol = f.Protocol
+	r.Offline = false
+	if previous.Model != r.Model {
+		r.Selected = r.Model
+	}
+	if previous.Protocol != f.Protocol || previous.Bearer != f.Bearer {
+		r.Models = nil
+	}
 	if previous.Address != r.Address {
 		r.Last = ""
 		r.Rates = map[string]float64{}
 	}
 	if f.Key != "" {
 		// Пакет привязан к ключу. Суммарный расход остаётся у профиля.
-		if previous.Address != r.Address {
+		changed := previous.Address != r.Address || previous.Offline
+		if !changed {
+			old, e := s.secret(previous)
+			changed = e != nil || old != f.Key
+		}
+		if changed {
 			r.Usage.clearBalance()
-		} else if old, err := s.secret(previous); err != nil || old != f.Key {
-			r.Usage.clearBalance()
+			r.Rates = map[string]float64{}
+			r.Sources = map[string]string{}
+			r.Models = nil
+			r.Selected = r.Model
 		}
 		if check := s.probeResult; check != nil && time.Since(check.at) < 5*time.Minute && check.fingerprint == f.fingerprint() {
 			r.Usage.apply(0, 1, check.value)
 			r.Usage.Updated = check.at.Unix()
 		}
-		r.Ref = uuid.NewString()
-		if s.vault.set(vaultName, r.credential(), f.Key) != nil {
+		if changed {
+			r.Ref = uuid.NewString()
+		}
+		if changed && s.vault.set(vaultName, r.credential(), f.Key) != nil {
 			return Profile{}, errVault
 		}
 	}
+	if cat, ok := s.catalogs[f.fingerprint()]; ok && time.Since(cat.at) < 5*time.Minute {
+		if f.Key == "" || r.Usage.Updated >= cat.at.Unix() {
+			cat.Usage = Usage{}
+		}
+		r.mergeCatalog(cat)
+		delete(s.catalogs, f.fingerprint())
+	}
 	if err := s.commit(a, r); err != nil {
-		if f.Key != "" {
+		if r.Ref != previous.Ref {
 			s.vault.remove(vaultName, r.credential())
 		}
 		return Profile{}, err

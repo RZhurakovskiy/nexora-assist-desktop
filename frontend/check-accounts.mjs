@@ -186,11 +186,11 @@ try {
   assert.equal(await page.locator("section").getByText("Ответ p0").count(), 0);
   await page.evaluate(() => window.complete("p1"));
   await page.getByText("Ответ p1", { exact: true }).waitFor();
-  assert.match(await cards.nth(1).innerText(), /26%/);
+  assert.match(await cards.nth(1).innerText(), /74%/);
   await cards.nth(0).click();
   await page.getByText("Ответ p0", { exact: true }).waitFor();
   assert.equal(await input.inputValue(), "Черновик p0");
-  assert.match(await cards.nth(0).innerText(), /77%/);
+  assert.match(await cards.nth(0).innerText(), /23%/);
   assert.equal(
     await cards
       .nth(0)
@@ -256,6 +256,10 @@ try {
   assert.equal(await input.inputValue(), "Черновик p0");
   assert.equal(await page.evaluate(() => window.logins), 10);
   await click("Выйти из профиля");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Выйти", exact: true })
+    .click();
   await page.getByText("Войти через ChatGPT", { exact: true }).waitFor();
   await cards.nth(1).click();
   assert.equal(await input.inputValue(), "Черновик p1");

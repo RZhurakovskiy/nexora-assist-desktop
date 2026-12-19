@@ -1,5 +1,5 @@
 import { tr } from "./i18n";
-import { isClaude, loadClaude } from "./claude";
+import { isClaude, loadClaude, claudeAPI, useClaude } from "./claude";
 import { create } from "zustand";
 import {
   forProfile,
@@ -112,6 +112,19 @@ export async function connectProfile(id: string, login = false) {
   const current = sessions()[id];
   if (current && ["connecting", "authorizing", "ready"].includes(current.phase))
     return;
+  const provider = useClaude.getState().profiles.find((p) => p.id === id);
+  if (provider?.offline) {
+    signedOut(id);
+    return;
+  }
+  if (provider && !provider.models?.length && claudeAPI()?.RefreshCatalog) {
+    void claudeAPI()!
+      .RefreshCatalog(id)
+      .then(loadClaude)
+      .catch(() => {
+        /* Manual IDs also work without a catalog. */
+      });
+  }
   const api = forProfile(id);
   const t = useChat.getState().threads.find((t) => t.profileId === id);
   if (!api || !t) return;

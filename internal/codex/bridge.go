@@ -422,8 +422,12 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 				for _, part := range i.Content {
 					switch part.Type {
 					case "text":
-						if msg.Text == "" {
+						if msg.Text == "" && len(msg.Attachments) == 0 {
 							msg.Text = part.Text
+							if text, files := app.SplitAttachments(msg.Text); len(files) > 0 {
+								msg.Text = text
+								msg.Attachments = files
+							}
 						}
 					case "image", "localImage":
 						hasImage = true
@@ -448,7 +452,7 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 						}
 					}
 				}
-				if hasImage && len(msg.Images) == 0 && msg.Text == "" {
+				if hasImage && len(msg.Images) == 0 && len(msg.Attachments) == 0 && msg.Text == "" {
 					msg.Text = locales.Text("Изображение без подписи")
 				}
 			case "agentMessage":
@@ -458,7 +462,7 @@ func pageMessages(page Page, includeImages bool) []app.Message {
 			default:
 				continue
 			}
-			if msg.Text != "" || len(msg.Images) > 0 || len(msg.Questions) > 0 {
+			if msg.Text != "" || len(msg.Images) > 0 || len(msg.Attachments) > 0 || len(msg.Questions) > 0 {
 				list = append(list, msg)
 			}
 		}
@@ -488,7 +492,7 @@ func (b *Bridge) Older(local int, cursor string) (State, error) {
 	return State{ProfileID: b.profile.ID, ConversationID: id, Messages: messages(page), NextCursor: page.NextCursor}, nil
 }
 
-func (b *Bridge) Steer(task, text string, images []string) error {
+func (b *Bridge) Steer(task, text string, images []string, files []app.Attachment) error {
 	t := b.turn(task)
 	if t == nil {
 		return ErrRequest
@@ -497,13 +501,16 @@ func (b *Bridge) Steer(task, text string, images []string) error {
 	steer := t.steer
 	ok := steer != nil && t.input == nil
 	t.mu.Unlock()
-	if !ok || !validMessage(text, images) {
+	if !ok || !validInput(text, images, files) {
 		return ErrRequest
 	}
-	return steer(text, images)
+	return steer(app.WithAttachments(text, files), images)
 }
 func validMessage(text string, images []string) bool {
-	return (strings.TrimSpace(text) != "" || len(images) > 0) && len([]rune(text)) <= 4000 && validImages(images)
+	return validInput(text, images, nil)
+}
+func validInput(text string, images []string, files []app.Attachment) bool {
+	return (strings.TrimSpace(text) != "" || len(images)+len(files) > 0) && len([]rune(text)) <= 4000 && app.ValidAttachments(files, len(images)) && validImages(images)
 }
 func validImages(images []string) bool {
 	if len(images) > 4 {
@@ -542,7 +549,7 @@ type activeTurn struct {
 }
 
 func (b *Bridge) Start(req app.Request) error {
-	if (req.FullAccess && !req.Project) || !validMessage(req.Text, req.Images) ||
+	if (req.FullAccess && !req.Project) || !validInput(req.Text, req.Images, req.Attachments) ||
 		req.TaskID == "" || req.ThreadID < 1 || (!req.Project && req.Skill != "") {
 		return ErrRequest
 	}
@@ -687,7 +694,7 @@ func (b *Bridge) run(ctx context.Context, c *Client, t *activeTurn, req app.Requ
 	if req.GenerateImage {
 		t.extra = append(t.extra, "Создай изображение по запросу пользователя с помощью встроенного инструмента image_gen. Если инструмент недоступен, сообщи об этом без запуска команд и внешних сервисов.")
 	}
-	e.TurnID, err = c.startTurn(b.life, id, req.Text, t.model, req.Effort, req.Images, t.extra, projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: t.skill})
+	e.TurnID, err = c.startTurn(b.life, id, app.WithAttachments(req.Text, req.Attachments), t.model, req.Effort, req.Images, t.extra, projectOptions{fullAccess: req.FullAccess, dir: dir, enabled: req.Project, skill: req.Skill, path: t.skill})
 	if err == nil {
 		turn := e.TurnID
 		t.mu.Lock()

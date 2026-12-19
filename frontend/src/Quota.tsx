@@ -62,6 +62,18 @@ export function useQuotaClock() {
   return now;
 }
 
+export function spentPercent(used: number) {
+  if (used > 0 && used < 0.01)
+    return "<" + (0.01).toLocaleString(locale()) + "%";
+  return (
+    Math.min(100, Math.max(0, used)).toLocaleString(locale(), {
+      maximumFractionDigits: 2,
+    }) + "%"
+  );
+}
+export function meterColor(used: number) {
+  return used >= 90 ? "#e95058" : used >= 70 ? "#ed922b" : "#24ab7a";
+}
 function percentage(left: number) {
   if (left > 0 && left < 1) return "<1%";
   if (left > 99 && left < 100) return ">99%";
@@ -179,7 +191,7 @@ function Meter({
   const stale = outdated(data, now);
   const title = period(data.windowDurationMins, label);
   const reset = data.resetsAt;
-  const remaining = percentage(left);
+  const used = data.usedPercent!;
   return (
     <span
       className="quota"
@@ -189,7 +201,7 @@ function Meter({
     >
       <span className="quota-line">
         <span>{title}</span>
-        <b>{remaining}</b>
+        <b>{spentPercent(used)}</b>
         {stale ? (
           <span className="reset">{tr("Устарело")}</span>
         ) : (
@@ -210,7 +222,7 @@ function Meter({
         )}
       </span>
       <span className="quota-track" aria-hidden>
-        <span style={{ width: left + "%" }} />
+        <span style={{ width: used + "%", background: meterColor(used) }} />
       </span>
     </span>
   );

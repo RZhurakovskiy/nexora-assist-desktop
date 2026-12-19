@@ -1,19 +1,21 @@
 import {
   claudeAPI,
   isClaude,
-  modelLabel,
+  spec,
   useClaude,
   updateClaude,
   type ClaudeProfile,
 } from "./claude";
+import { UpdateBadge } from "./Updates";
+import { ApiControls, ApiProject } from "./ApiControls";
 import { ClaudePanel, Provider, type Panel } from "./ClaudePanel";
 import { ChartNoAxesColumn, Settings } from "lucide-react";
-import { SettingsPage } from "./SettingsPage";
 import { tr, useLanguage, locale } from "./i18n";
 import { ProfileName, profileName } from "./Appearance";
 import { ExportChat } from "./ExportChat";
 import { Picker } from "./Picker";
 import { Attachments } from "./Images";
+import { readSelection } from "./fileInput";
 import { Cpu, Brain, GraduationCap, SquareTerminal } from "lucide-react";
 const levels: Record<string, string> = {
   get none() {
@@ -55,11 +57,16 @@ import { SignIn } from "./SignIn";
 import { Browser } from "./browser/Browser";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import "./review/review.css";
+const SettingsPage = lazy(() =>
+  import("./SettingsPage").then(({ SettingsPage }) => ({
+    default: SettingsPage,
+  })),
+);
 const Review = lazy(() => import("./review/Review"));
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   GitCompareArrows,
-  ImagePlus,
+  Paperclip,
   WandSparkles,
   ArrowUp,
   Check,
@@ -124,6 +131,23 @@ export function App({
   const owner = thread.profileId;
   const claude = claudes.find((p) => p.id === owner);
   const usingClaude = isClaude(owner);
+  const currentApi = claude && spec(claude, thread.model);
+  const [confirmLogout, confirmExit] = useState(false);
+  useEffect(() => {
+    if (
+      !claude ||
+      !thread.model ||
+      !claudeAPI()?.Select ||
+      claude.offline ||
+      claude.selected === thread.model
+    )
+      return;
+    const model = thread.model;
+    updateClaude({ ...claude, selected: model });
+    void claudeAPI()!
+      .Select(owner, active, model, claude.settings?.[model] ?? {}, "")
+      .catch((e) => warn(codexError(e)));
+  }, [owner, active, thread.model]);
   useEffect(() => {
     if (owner && thread.model)
       localStorage.setItem("nexora.activeProfile", owner);
@@ -289,7 +313,17 @@ export function App({
     const id = other?.id ?? Math.max(...all.map((t) => t.id)) + 1;
     setPending(true);
     try {
-      const state = await accounts.Mode(owner, id, project);
+      const state = claude
+        ? {
+            profileId: owner,
+            model: thread.model!,
+            study: claude.study,
+            project,
+            messages: [],
+            nextCursor: "",
+            conversationId: "",
+          }
+        : await accounts.Mode(owner, id, project);
       // События могли поступить, пока переключался режим. Оставляем живую беседу.
       if (other) select(id);
       else useChat.getState().connected(id, state);
@@ -328,9 +362,11 @@ export function App({
       claude && claude.id === p.id && claude.address !== p.address;
     showPanel();
     updateClaude(p);
-    if (panel === "edit") {
-      for (const t of threads)
-        update(t.id, (item) => ({ ...item, model: p.model }));
+    if (panel === "edit" && thread.model) {
+      for (const t of threads) {
+        if (!t.conversationId || !p.models?.some((m) => m.id === t.model))
+          update(t.id, (item) => ({ ...item, model: p.model }));
+      }
       if (changed) createThread();
       if (compact) collapse(true);
     } else {
@@ -386,6 +422,7 @@ export function App({
     try {
       if (action === "logout") {
         await codex.Logout?.();
+        if (claude) updateClaude({ ...claude, offline: true });
         want("");
         signedOut(owner);
         useChat.getState().logout();
@@ -424,44 +461,61 @@ export function App({
     update(active, (t) => ({ ...t, draft: value }));
   const steering = thread.steering;
   const [warning, warn] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const chooser = useRef<HTMLInputElement>(null);
+  const mediaOnly = currentApi && currentApi.kind !== "text";
   async function attach(files: FileList) {
-    const selection = Array.from(files).filter((f) =>
-      f.type.startsWith("image/"),
-    );
-    if (!selection.length) return;
-    if (
-      selection.some(
-        (f) =>
-          !["image/png", "image/jpeg", "image/webp"].includes(f.type) ||
-          f.size > 3145728,
-      ) ||
-      selection.length + (thread.images?.length ?? 0) > 4
-    ) {
-      warn(tr("До четырёх PNG, JPEG или WebP по 3 МБ"));
+    const selection = Array.from(files);
+    if (!selection.length || thread.reading || steering) return;
+    if (mediaOnly) {
+      warn(tr("Переключитесь на текстовую модель, чтобы отправить вложение."));
       return;
     }
+    const before = thread.profileId;
+    const id = thread.id;
+    warn("");
+    update(id, (t) => ({ ...t, reading: true, fileError: undefined }));
     try {
-      const data = await Promise.all(
-        selection.map(
-          (f) =>
-            new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result));
-              reader.onerror = reject;
-              reader.readAsDataURL(f);
-            }),
-        ),
+      const data = await readSelection(
+        selection,
+        thread,
+        !currentApi || !!currentApi.vision,
       );
-      update(active, (t) => ({
-        ...t,
-        images: [...(t.images ?? []), ...data].slice(0, 4),
-      }));
-      warn("");
-    } catch {
-      warn(tr("Не удалось прочитать изображение"));
+      update(id, (t) =>
+        t.profileId !== before || !t.reading
+          ? t
+          : {
+              ...t,
+              reading: false,
+              images: data.images.length
+                ? [...(t.images ?? []), ...data.images]
+                : t.images,
+              files: data.files.length
+                ? [...(t.files ?? []), ...data.files]
+                : t.files,
+            },
+      );
+    } catch (error) {
+      update(id, (t) =>
+        t.profileId !== before || !t.reading
+          ? t
+          : {
+              ...t,
+              reading: false,
+              fileError:
+                error instanceof Error
+                  ? error.message
+                  : tr("Не удалось открыть файл"),
+            },
+      );
     }
+    if (useChat.getState().active === id) input.current?.focus();
   }
-  const hasInput = !!thread.draft.trim() || !!thread.images?.length;
+  const hasInput =
+    !thread.reading &&
+    (!!thread.draft.trim() ||
+      !!thread.images?.length ||
+      !!thread.files?.length);
   async function answerQuestions(token: string, values: string[][]) {
     if (!thread.task || thread.waiting !== token || !busy) return;
     const setState = (questionState: "sending" | "failed") =>
@@ -490,8 +544,9 @@ export function App({
     try {
       const text = answer?.text ?? thread.draft;
       const images = answer ? undefined : thread.images;
-      await codex.Steer(thread.task.id, text, images ?? []);
-      addFollowUp(active, thread.task.id, text, images, answer?.id);
+      const files = answer ? undefined : thread.files;
+      await codex.Steer(thread.task.id, text, images ?? [], files ?? []);
+      addFollowUp(active, thread.task.id, text, images, answer?.id, files);
     } catch (e) {
       update(active, (t) => ({ ...t, followUpError: codexError(e) }));
     } finally {
@@ -505,6 +560,18 @@ export function App({
       return;
     }
     if (pending || (thread.model && working)) return;
+    if (claude && thread.mode === "project" && !thread.folder) {
+      warn(tr("Выберите папку проекта"));
+      return;
+    }
+    if (mediaOnly && (thread.files?.length || thread.images?.length)) {
+      warn(tr("Переключитесь на текстовую модель, чтобы отправить вложение."));
+      return;
+    }
+    if (currentApi && !currentApi.vision && thread.images?.length) {
+      warn(tr("Модель не поддерживает анализ изображений."));
+      return;
+    }
     void send(active, stream);
   };
   useEffect(() => {
@@ -525,7 +592,9 @@ export function App({
       <>
         {dialog}
         <SignIn
-          addClaude={claudeAPI() ? () => showPanel("first") : undefined}
+          addClaude={
+            claudeAPI() ? () => showPanel(claude ? "edit" : "first") : undefined
+          }
           storageError={claudeError}
           now={now}
           owner={owner}
@@ -539,26 +608,28 @@ export function App({
     <>
       {dialog}
       {settings && (
-        <SettingsPage
-          theme={theme}
-          choose={choose}
-          close={closeSettings}
-          owner={owner}
-          name={currentName}
-          rename={rename}
-          memory={!!accounts && !usingClaude}
-          archive={
-            codex?.BrowseHistory
-              ? () => showLibrary("settingsArchive")
-              : undefined
-          }
-          pending={pending}
-          integrations={
-            !usingClaude && !browsing && accounts?.Integrations
-              ? () => setIntegrations(true)
-              : undefined
-          }
-        />
+        <Suspense fallback={<p role="status">{tr("Загрузка…")}</p>}>
+          <SettingsPage
+            theme={theme}
+            choose={choose}
+            close={closeSettings}
+            owner={owner}
+            name={currentName}
+            rename={rename}
+            memory={!!accounts && !usingClaude}
+            archive={
+              codex?.BrowseHistory
+                ? () => showLibrary("settingsArchive")
+                : undefined
+            }
+            pending={pending}
+            integrations={
+              !usingClaude && !browsing && accounts?.Integrations
+                ? () => setIntegrations(true)
+                : undefined
+            }
+          />
+        </Suspense>
       )}
       <div className="shell flex h-dvh" hidden={settings}>
         {drawer && (
@@ -639,7 +710,9 @@ export function App({
                 </div>
                 {claudeError && (
                   <p role="alert">
-                    {tr("Не удалось прочитать или сохранить данные Claude.")}
+                    {tr(
+                      "Не удалось прочитать или сохранить данные API-профиля.",
+                    )}
                   </p>
                 )}
                 <Profiles
@@ -648,6 +721,7 @@ export function App({
                   owner={owner}
                   disabled={pending || toolsBusy}
                   onChange={pickProfile}
+                  onUsage={() => showPanel("usage")}
                   wanted={wanted}
                 />
               </div>
@@ -658,6 +732,14 @@ export function App({
               onClick={() => {
                 browse(false);
                 createThread();
+                if (claude) {
+                  const t = useChat.getState();
+                  t.update(t.active, (v) => ({
+                    ...v,
+                    folder: undefined,
+                    model: v.mode === "chat" ? claude.model : v.model,
+                  }));
+                }
                 if (compact) collapse(true);
               }}
             >
@@ -694,6 +776,7 @@ export function App({
                           ? "Nexora Code · "
                           : tr("Чат ·") + " "}
                         {t.messages[0]?.text ||
+                          t.messages[0]?.attachments?.[0]?.name ||
                           (t.messages[0]?.images?.length
                             ? tr("Изображение")
                             : tr("Новый чат"))}
@@ -763,7 +846,7 @@ export function App({
                   <>
                     {accounts && (
                       <button
-                        className="row"
+                        className="row add-profile"
                         disabled={toolsBusy}
                         onClick={() =>
                           claudeAPI() ? showPanel("add") : void addProfile()
@@ -813,16 +896,6 @@ export function App({
                             </>
                           )}
                         </button>
-                        {remote && (
-                          <button
-                            className="row"
-                            disabled={profileBusy}
-                            onClick={() => void account("logout")}
-                          >
-                            <LogOut />
-                            {tr("Выйти из профиля")}
-                          </button>
-                        )}
                       </>
                     )}
                   </>
@@ -846,11 +919,74 @@ export function App({
               onClick={() => showLibrary("settings")}
             >
               <Settings2 />
+              {!settings && <UpdateBadge />}
               {tr("Настройки")}
             </button>
+            {codex && (
+              <div className="logout-block">
+                <button
+                  className="row"
+                  disabled={pending || profileBusy}
+                  onClick={() => confirmExit(true)}
+                >
+                  <LogOut />
+                  {tr("Выйти из профиля")}
+                </button>
+              </div>
+            )}
+            <Dialog.Root open={confirmLogout} onOpenChange={confirmExit}>
+              <Dialog.Portal>
+                <Dialog.Overlay className="scrim fixed inset-0" />
+                <Dialog.Content className="modal provider-panel">
+                  <Dialog.Title className="text-xl font-semibold">
+                    {tr("Выйти из профиля")}?
+                  </Dialog.Title>
+                  <Dialog.Description className="caption my-4">
+                    {currentName} ·{" "}
+                    {claude
+                      ? tr(
+                          "Ключ будет удалён с устройства. История сохранится.",
+                        )
+                      : tr("История сохранится.")}
+                  </Dialog.Description>
+                  <div className="provider-submit">
+                    <Dialog.Close className="row">{tr("Отмена")}</Dialog.Close>
+                    <button
+                      className="row new"
+                      disabled={pending || profileBusy}
+                      onClick={() => {
+                        confirmExit(false);
+                        void account("logout");
+                      }}
+                    >
+                      {tr("Выйти")}
+                    </button>
+                  </div>
+                </Dialog.Content>
+              </Dialog.Portal>
+            </Dialog.Root>
           </aside>
         )}
-        <main inert={drawer} className="flex min-w-0 flex-1 flex-col">
+        <main
+          inert={drawer}
+          className="flex min-w-0 flex-1 flex-col"
+          onDragOver={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = mediaOnly ? "none" : "copy";
+            if (!browsing && !mediaOnly) setDragging(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+              setDragging(false);
+          }}
+          onDrop={(e) => {
+            if (!e.dataTransfer.types.includes("Files")) return;
+            e.preventDefault();
+            setDragging(false);
+            if (!browsing) void attach(e.dataTransfer.files);
+          }}
+        >
           <header className="flex items-center gap-3 px-5 py-3">
             <button
               className="icon"
@@ -873,11 +1009,20 @@ export function App({
                   return (
                     <button
                       key={mode}
+                      title={
+                        usingClaude && mode === "project" && !currentApi?.tools
+                          ? tr(
+                              "Для Nexora Code нужна модель с поддержкой инструментов.",
+                            )
+                          : undefined
+                      }
                       aria-pressed={thread.mode === mode}
                       disabled={
                         pending ||
                         toolsBusy ||
-                        (usingClaude && mode === "project")
+                        (usingClaude &&
+                          mode === "project" &&
+                          !currentApi?.tools)
                       }
                       onClick={() => {
                         if (mode !== thread.mode) void changeMode();
@@ -890,7 +1035,7 @@ export function App({
                 })}
               </div>
             )}
-            {!!profiles.length && (
+            {collapsed && !!profiles.length && (
               <span className="header-provider" title={currentName}>
                 <Provider id={owner} />
                 <span className="truncate">· {currentName}</span>
@@ -913,7 +1058,7 @@ export function App({
                   accounts?.PickDocument && (
                     <DocumentButton key={owner} owner={owner} />
                   )}
-                {thread.mode === "project" && accounts && (
+                {!usingClaude && thread.mode === "project" && accounts && (
                   <Dialog.Root key={"review-" + active} onOpenChange={cover}>
                     <Dialog.Trigger
                       className="review-trigger"
@@ -1059,19 +1204,36 @@ export function App({
               </div>
               <footer className="content py-4">
                 <QuotaNotice key={owner} owner={owner} now={now} />
-                {accounts && (thread.mode === "project" || thread.approval) && (
-                  <ProjectTools
-                    profileName={currentName}
-                    openSite={(url) => {
-                      setTarget({ url });
-                      browse(true);
-                    }}
-                    key={active}
-                    thread={thread}
-                    disabled={pending || working}
-                    lock={lockTools}
-                  />
+                {claude && thread.mode === "project" && (
+                  <ApiProject t={thread} warn={warn} />
                 )}
+                {claude && thread.pendingMedia && (
+                  <button
+                    type="button"
+                    className="row"
+                    disabled={working}
+                    onClick={() =>
+                      void send(active, stream, { resume: thread.pendingMedia })
+                    }
+                  >
+                    {tr("Получить результат")}
+                  </button>
+                )}
+                {!usingClaude &&
+                  accounts &&
+                  (thread.mode === "project" || thread.approval) && (
+                    <ProjectTools
+                      profileName={currentName}
+                      openSite={(url) => {
+                        setTarget({ url });
+                        browse(true);
+                      }}
+                      key={active}
+                      thread={thread}
+                      disabled={pending || working}
+                      lock={lockTools}
+                    />
+                  )}
                 {running && (
                   <button
                     className="background-answer"
@@ -1105,7 +1267,35 @@ export function App({
                   </p>
                 )}
                 {warning && <p role="alert">{warning}</p>}
+                {thread.reading && (
+                  <p role="status" className="caption">
+                    {tr("Читаю файлы…")}
+                  </p>
+                )}
+                {thread.fileError && (
+                  <p role="alert" className="file-error">
+                    {thread.fileError}
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={tr("Закрыть")}
+                      onClick={() =>
+                        update(active, (t) => ({ ...t, fileError: undefined }))
+                      }
+                    >
+                      <X />
+                    </button>
+                  </p>
+                )}
                 <Attachments
+                  files={thread.files}
+                  removeFile={(i) =>
+                    update(active, (t) => ({
+                      ...t,
+                      files: t.files?.filter((_, j) => i !== j),
+                      fileError: undefined,
+                    }))
+                  }
                   images={thread.images}
                   remove={(i) =>
                     update(active, (t) => ({
@@ -1114,7 +1304,7 @@ export function App({
                     }))
                   }
                 />
-                <div className="composer">
+                <div className="composer" data-drop={dragging}>
                   <textarea
                     onPaste={(e) => {
                       if (e.clipboardData.files.length) {
@@ -1132,7 +1322,7 @@ export function App({
                         : thread.generateImage
                           ? tr("Опишите изображение, которое хотите создать…")
                           : usingClaude
-                            ? tr("Сообщение для Claude…")
+                            ? tr("Сообщение…")
                             : tr("Сообщение для ChatGPT…")
                     }
                     rows={2}
@@ -1153,22 +1343,30 @@ export function App({
                     }}
                   />
                   <div className="compose-controls">
-                    <label
-                      className="icon cursor-pointer"
-                      title={tr("Прикрепить изображение")}
-                    >
-                      <ImagePlus />
-                      <input
-                        className="sr-only"
-                        type="file"
-                        multiple
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) => {
-                          if (e.target.files) void attach(e.target.files);
-                          e.target.value = "";
-                        }}
-                      />
-                    </label>
+                    {!mediaOnly && (
+                      <>
+                        <button
+                          type="button"
+                          className="icon"
+                          disabled={thread.reading || steering}
+                          aria-label={tr("Прикрепить файл")}
+                          title={tr("Прикрепить файл")}
+                          onClick={() => chooser.current?.click()}
+                        >
+                          <Paperclip />
+                        </button>
+                        <input
+                          hidden
+                          ref={chooser}
+                          type="file"
+                          multiple
+                          onChange={(e) => {
+                            if (e.target.files) void attach(e.target.files);
+                            e.target.value = "";
+                          }}
+                        />
+                      </>
+                    )}
                     {!usingClaude && (
                       <button
                         type="button"
@@ -1191,19 +1389,14 @@ export function App({
                         )}
                       </button>
                     )}
-                    {usingClaude ? (
-                      <button
-                        type="button"
-                        className="picker claude-model"
-                        title={tr("Настроить подключение")}
-                        disabled={pending || profileBusy}
-                        onClick={() => showPanel("edit")}
-                      >
-                        <Cpu />
-                        <span className="truncate">
-                          {modelLabel(thread.model)}
-                        </span>
-                      </button>
+                    {claude ? (
+                      <ApiControls
+                        key={active}
+                        p={claude}
+                        t={thread}
+                        disabled={pending || working}
+                        warn={warn}
+                      />
                     ) : (
                       thread.model && (
                         <div className="options chat-settings">

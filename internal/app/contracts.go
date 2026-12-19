@@ -13,6 +13,7 @@ type Conversation struct {
 }
 
 type Attachment struct {
+	Text     string `json:"text,omitempty"`
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	MIMEType string `json:"mimeType"`
@@ -26,6 +27,8 @@ type Question struct {
 }
 
 type GeneratedImage struct {
+	Owner  string `json:"owner,omitempty"`
+	Kind   string `json:"kind,omitempty"`
 	ID     string `json:"id"`
 	Status string `json:"status"`
 	URL    string `json:"url,omitempty"`
@@ -62,17 +65,22 @@ type ChatError struct {
 }
 
 type Request struct {
-	ReplyLanguage string   `json:"replyLanguage,omitempty"`
-	GenerateImage bool     `json:"generateImage,omitempty"`
-	FullAccess    bool     `json:"fullAccess,omitempty"`
-	Skill         string   `json:"skill,omitempty"`
-	Project       bool     `json:"project,omitempty"`
-	Model         string   `json:"model,omitempty"`
-	Effort        string   `json:"effort,omitempty"`
-	Images        []string `json:"images,omitempty"`
-	ThreadID      int      `json:"threadId"`
-	TaskID        string   `json:"taskId"`
-	Text          string   `json:"text"`
+	Attachments   []Attachment `json:"attachments,omitempty"`
+	Media         string       `json:"media,omitempty"`
+	MediaSize     string       `json:"mediaSize,omitempty"`
+	Seconds       string       `json:"seconds,omitempty"`
+	Resume        string       `json:"resume,omitempty"`
+	ReplyLanguage string       `json:"replyLanguage,omitempty"`
+	GenerateImage bool         `json:"generateImage,omitempty"`
+	FullAccess    bool         `json:"fullAccess,omitempty"`
+	Skill         string       `json:"skill,omitempty"`
+	Project       bool         `json:"project,omitempty"`
+	Model         string       `json:"model,omitempty"`
+	Effort        string       `json:"effort,omitempty"`
+	Images        []string     `json:"images,omitempty"`
+	ThreadID      int          `json:"threadId"`
+	TaskID        string       `json:"taskId"`
+	Text          string       `json:"text"`
 }
 
 type RateWindow struct {

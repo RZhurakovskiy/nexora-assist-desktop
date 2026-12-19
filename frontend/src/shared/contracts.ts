@@ -6,6 +6,7 @@ export type Conversation = {
   messages: Message[];
 };
 export type Attachment = {
+  text?: string;
   id: string;
   name: string;
   mimeType: string;
@@ -18,6 +19,8 @@ export type Question = {
 };
 export type DocumentRef = { id: string; name: string; path: string };
 export type GeneratedImage = {
+  owner?: string;
+  kind?: string;
   id: string;
   status: "running" | "ready" | "failed" | "unavailable";
   url?: string;

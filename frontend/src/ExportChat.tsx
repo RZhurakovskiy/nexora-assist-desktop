@@ -30,18 +30,24 @@ export async function transcript(
 }
 
 export function serialize(messages: Message[], format: Format) {
-  const entries = messages.map(({ role, text, images, limitError }) => ({
-    role,
-    text: limitError ? [text, limitError].filter(Boolean).join("\n\n") : text,
-    ...(images?.length ? { imageCount: images.length } : {}),
-  }));
+  const entries = messages.map(
+    ({ role, text, images, attachments, limitError }) => ({
+      role,
+      text: limitError ? [text, limitError].filter(Boolean).join("\n\n") : text,
+      ...(attachments?.length
+        ? { files: attachments.map((file) => file.name) }
+        : {}),
+      ...(images?.length ? { imageCount: images.length } : {}),
+    }),
+  );
   if (format === "json") return JSON.stringify({ messages: entries }, null, 2);
   return (
     entries
-      .map(({ role, text, imageCount }) =>
+      .map(({ role, text, imageCount, files }) =>
         [
           role === "user" ? tr("Вы") : "Nexora Assistant",
           text,
+          files?.map((name) => "[" + name + "]").join("\n"),
           imageCount ? tr("[Изображений:") + " " + imageCount + "]" : "",
         ]
           .filter(Boolean)

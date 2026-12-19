@@ -1,7 +1,30 @@
 import { create } from "zustand";
 import type { Connection, HistoryEntry, Profile, Request } from "./stream";
 
+export type Model = {
+  id: string;
+  kind: "text" | "video" | "image";
+  vision?: boolean;
+  tools?: boolean;
+  fast?: boolean;
+  fastFactor?: number;
+  length?: boolean;
+  temperature?: boolean;
+  efforts?: string[];
+  sizes?: string[];
+  seconds?: string[];
+  token_multiplier?: number;
+};
+export type Options = {
+  effort?: string;
+  fast?: boolean;
+  max?: number;
+  temperature?: number | null;
+};
 export type Usage = {
+  charged?: number;
+  estimated?: boolean;
+  byModel?: Record<string, number>;
   spent: number;
   size: number;
   remaining: number | null;
@@ -10,13 +33,24 @@ export type Usage = {
 };
 export type ClaudeProfile = Profile & {
   address: string;
+  protocol?: "anthropic" | "openai";
+  offline?: boolean;
+  models?: Model[];
+  selected?: string;
+  study?: string;
+  settings?: Record<string, Options>;
+  sources?: Record<string, string>;
   model: string;
   bearer: boolean;
   usage: Usage;
   rates: Record<string, number>;
 };
-export type Form = Omit<ClaudeProfile, "usage" | "rates"> & { key: string };
+export type Form = Pick<
+  ClaudeProfile,
+  "id" | "name" | "address" | "model" | "bearer" | "protocol"
+> & { key: string };
 export type Adjustment = {
+  model: string;
   size: number;
   remaining: number | null;
   rate: number;
@@ -24,6 +58,25 @@ export type Adjustment = {
 };
 export type ClaudeAPI = {
   List(): Promise<ClaudeProfile[]>;
+  RefreshCatalog(id: string): Promise<void>;
+  Discover(form: Form): Promise<{ models: Model[]; usage: Usage }>;
+  Logout(id: string, confirmed: boolean): Promise<void>;
+  Select(
+    id: string,
+    local: number,
+    model: string,
+    options: Options,
+    study: string,
+  ): Promise<void>;
+  Folder(id: string, local: number): Promise<string>;
+  Decide(
+    id: string,
+    task: string,
+    token: string,
+    allow: boolean,
+  ): Promise<void>;
+  Pending(id: string, local: number, model: string): Promise<string>;
+  Media(id: string, file: string): Promise<string>;
   Save(form: Form): Promise<ClaudeProfile>;
   Check(form: Form): Promise<Usage>;
   RenameProfile(id: string, name: string): Promise<void>;
@@ -84,5 +137,58 @@ export function updateClaude(p: ClaudeProfile) {
 }
 export function formFor(p: ClaudeProfile): Form {
   const { id, name, address, model, bearer } = p;
-  return { id, name, address, model, bearer, key: "" };
+  return {
+    id,
+    name,
+    address,
+    model,
+    bearer,
+    protocol: p.protocol ?? "anthropic",
+    key: "",
+  };
+}
+
+export function family(id: string) {
+  const key = id.split("/").at(-1)?.toLowerCase() ?? "";
+  if (/^(gpt[-.]?|o[134]\b)/.test(key)) return "GPT";
+  return (
+    [
+      "Claude",
+      "Gemini",
+      "DeepSeek",
+      "Kimi",
+      "Qwen",
+      "Grok",
+      "GLM",
+      "Mistral",
+      "Llama",
+      "MiniMax",
+      "Nemotron",
+      "Muse",
+      "MiMo",
+      "Composer",
+      "Step",
+    ].find((name) => key.startsWith(name.toLowerCase())) ?? "API"
+  );
+}
+export function catalog(p: ClaudeProfile) {
+  const models = [...(p.models ?? [])];
+  if (!models.some((m) => m.id === p.model)) {
+    const claude = family(p.model) === "Claude" && p.protocol !== "openai";
+    const gpt = p.protocol === "openai" && /^gpt-[45]/i.test(p.model);
+    models.push({
+      id: p.model,
+      kind: "text",
+      length: true,
+      tools: claude || gpt,
+      vision: claude || gpt,
+      temperature: gpt && /^gpt-4/i.test(p.model),
+      efforts:
+        gpt && /^gpt-5/i.test(p.model) ? ["low", "medium", "high"] : undefined,
+    });
+  }
+  return models;
+}
+export function spec(p: ClaudeProfile, id?: string) {
+  return catalog(p).find((m) => m.id === (id || p.model)) ?? catalog(p)[0];
 }

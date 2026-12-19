@@ -47,11 +47,53 @@ VIAddVersionKey "LegalCopyright" "Nexora"
   LangString LaunchError ${LANG_RUSSIAN} "Не удалось запустить Nexora. Проверьте место на диске и разрешения Windows."
   LangString LaunchError ${LANG_ENGLISH} "Could not start Nexora. Check disk space and Windows permissions."
 !else
-  LangString Taken ${LANG_RUSSIAN} "Папка приложения уже занята. Проверьте путь $INSTDIR."
-  LangString Taken ${LANG_ENGLISH} "The application directory is in use. Check $INSTDIR."
   LangString InUse ${LANG_RUSSIAN} "Закройте Nexora и повторите попытку."
   LangString InUse ${LANG_ENGLISH} "Close Nexora and try again."
 !endif
+
+Var Interactive
+Var Signal
+!macro Step value
+  ${If} $Interactive == 1
+    FileOpen $Signal "$PLUGINSDIR\step" w
+    FileWrite $Signal "${value}"
+    FileClose $Signal
+  ${EndIf}
+!macroend
+
+Var Ticks
+; Не оставляем NSIS в ожидании после аварийного закрытия окна.
+!macro CheckWindow
+  IntOp $Ticks $Ticks + 1
+  ${If} $Ticks >= 300
+    StrCpy $Ticks 0
+    ${IfNot} ${FileExists} "$PLUGINSDIR\alive"
+      SetErrorLevel 1
+      Quit
+    ${EndIf}
+    Delete "$PLUGINSDIR\alive"
+  ${EndIf}
+!macroend
+
+Function WaitForWindow
+  ${If} $Interactive == 1
+    StrCpy $Ticks 0
+    ${Do}
+      ${If} ${FileExists} "$PLUGINSDIR\closed"
+        ${ExitDo}
+      ${EndIf}
+      !insertmacro CheckWindow
+      Sleep 100
+    ${Loop}
+    Sleep 200
+  ${EndIf}
+FunctionEnd
+
+Function .onInstFailed
+  !insertmacro Step -1
+  Call WaitForWindow
+  SetErrorLevel 1
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -60,16 +102,47 @@ Function .onInit
   ${EndIf}
   SetRegView 64
   SetShellVarContext current
+  InitPluginsDir
+!ifdef Portable
+  StrCpy $INSTDIR "$PLUGINSDIR\Nexora"
+  System::Call 'kernel32::SetEnvironmentVariableW(w "NEXORA_PORTABLE", w "1")'
+  StrCpy $1 "Portable"
+!else
+  StrCpy $1 "Setup"
+!endif
+  IfSilent skipWindow
+  SetSilent silent
+  SetOutPath "$PLUGINSDIR"
+  File /oname=SetupUI.exe "${WINDOW}"
+  System::Call 'kernel32::GetCurrentProcessId() i.r0'
+  ClearErrors
+  Exec '"$PLUGINSDIR\SetupUI.exe" $1 "$INSTDIR" $0'
+  IfErrors failedWindow
+  StrCpy $Interactive 1
+  StrCpy $Ticks 0
+  ${Do}
+    IfFileExists "$PLUGINSDIR\error" failedWindow
+    IfFileExists "$PLUGINSDIR\closed" cancelWindow
+    IfFileExists "$PLUGINSDIR\begin" skipWindow
+    !insertmacro CheckWindow
+    Sleep 100
+  ${Loop}
+failedWindow:
+  MessageBox MB_ICONSTOP "Nexora: WebView2 is required."
+  Abort
+cancelWindow:
+  SetErrorLevel 0
+  Quit
+skipWindow:
 FunctionEnd
 
 Section
 !ifdef Portable
   ; NSIS owns this temporary folder until ExecWait returns.
-  InitPluginsDir
-  StrCpy $INSTDIR "$PLUGINSDIR\Nexora"
   SetDetailsPrint none
   !insertmacro Payload
-  HideWindow
+  !insertmacro Step 100
+  Call WaitForWindow
   ClearErrors
   ExecWait '"$INSTDIR\${APP}"' $0
   ${If} ${Errors}
@@ -83,15 +156,20 @@ Section
   ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} $0 != $INSTDIR
-    MessageBox MB_ICONSTOP "$(Taken)" /SD IDOK
-    Abort
+    !insertmacro Step -2
+    Call WaitForWindow
+    SetErrorLevel 1
+    Quit
   ${EndIf}
   ${If} $0 == ""
   ${AndIf} ${FileExists} "$INSTDIR\*.*"
-    MessageBox MB_ICONSTOP "$(Taken)" /SD IDOK
-    Abort
+    !insertmacro Step -2
+    Call WaitForWindow
+    SetErrorLevel 1
+    Quit
   ${EndIf}
   !insertmacro Payload
+  !insertmacro Step 98
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${APP}"
   WriteRegStr HKCU "${ARP}" "DisplayName" "${NAME}"
@@ -103,6 +181,11 @@ Section
   WriteRegStr HKCU "${ARP}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${ARP}" "NoModify" 1
   WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
+  !insertmacro Step 100
+  Call WaitForWindow
+  ${If} ${FileExists} "$PLUGINSDIR\launch"
+    Exec '"$INSTDIR\${APP}"'
+  ${EndIf}
 !endif
 SectionEnd
 

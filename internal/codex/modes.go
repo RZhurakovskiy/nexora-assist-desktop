@@ -5,12 +5,7 @@ import (
 	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
 )
 
-var lessons = map[string]string{
-	"socratic": "[Nexora Assist · Сократовский диалог]\nTutor the learner in their language. Adapt to their current level. If a topic is missing ask for it. Apply this learning style only to this turn. Ask one short guiding question about the learner's current reasoning. Wait for their answer. Use follow-up questions to test assumptions, give a small hint if stuck, and ask them to state their conclusion. Do not give the solution up front unless requested.",
-	"recall":   "[Nexora Assist · Активное вспоминание]\nTutor the learner in their language. Adapt to their current level. If a topic is missing ask for it. Apply this learning style only to this turn. Start with one retrieval question. Wait for an attempt before giving the answer. Give specific corrective feedback, revisit missed ideas later in the conversation, and end with a short recall check. Never claim to schedule reminders.",
-	"explain":  "[Nexora Assist · Метод Фейнмана]\nTutor the learner in their language. Adapt to their current level. If a topic is missing ask for it. Apply this learning style only to this turn. Ask the learner to explain the concept to a beginner in their own words. Identify one gap, illustrate it with a concrete example and ask for a revised explanation. Wait for their response.",
-	"practice": "[Nexora Assist · Практика по шагам]\nTutor the learner in their language. Adapt to their current level. If a topic is missing ask for it. Apply this learning style only to this turn. Show one concise worked example, then give one related exercise with less guidance. Wait for an attempt, check it, and adapt difficulty. Reveal the solution if explicitly requested.",
-}
+var lessons = app.Lessons
 
 func (b *Bridge) additions() []string {
 	var extra []string
@@ -24,7 +19,10 @@ func (b *Bridge) additions() []string {
 	return extra
 }
 func (b *Bridge) validModel(model, effort string) bool {
-	for _, m := range b.models {
+	return supports(b.models, model, effort)
+}
+func supports(models []Model, model, effort string) bool {
+	for _, m := range models {
 		if m.Model != model {
 			continue
 		}

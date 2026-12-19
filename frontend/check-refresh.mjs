@@ -52,20 +52,20 @@ try {
     const refresh = cards.getByRole("button", {
       name: "Обновить лимиты",
     });
-    await active.getByText("79%").waitFor();
-    await cards.getByText("62%").waitFor();
+    await active.getByText("21%").waitFor();
+    await cards.getByText("38%").waitFor();
     const input = p.locator("textarea").first();
     await input.fill("Draft");
     await refresh.click();
     await active.locator("[data-level=stale]").first().waitFor();
-    assert.match(await active.innerText(), /79%/);
+    assert.match(await active.innerText(), /21%/);
     if (process.env.REFRESH_SCREENSHOT && locale === "ru-RU")
       await cards.screenshot({ path: "../screenshots/refresh-limits.png" });
     await refresh.click();
     await p.waitForFunction(() => !!window.release);
     assert.ok(await refresh.isDisabled());
     await p.evaluate(() => window.release());
-    await active.getByText("85%").waitFor();
+    await active.getByText("15%").waitFor();
     assert.equal(await active.locator("[data-level=stale]").count(), 0);
     assert.equal(await input.inputValue(), "Draft");
     assert.deepEqual(await p.evaluate(() => window.calls), [

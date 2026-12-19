@@ -2096,3 +2096,63 @@ footer.content {
     padding-inline: 6px;
   }
 }
+
+.file-chip,
+.file-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.file-error {
+  color: var(--warning);
+  font-size: var(--size-small);
+}
+.file-chip {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding: 7px 13px;
+  border-radius: 12px;
+  max-width: min(230px, 48vw);
+  min-height: 54px;
+  text-align: left;
+  font-size: var(--size-small);
+}
+.file-chip strong {
+  font-weight: 550;
+}
+.file-chip small {
+  color: var(--muted);
+}
+.file-chip svg {
+  flex: none;
+  color: var(--accent);
+}
+.file-chip:hover {
+  border-color: var(--accent);
+}
+.file-view.modal {
+  width: min(720px, 92vw);
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.file-view pre {
+  overflow: auto;
+  padding: 14px;
+  min-height: 0;
+  border-radius: var(--radius);
+  background: var(--side);
+  font: var(--size-small)/1.55 var(--font-code);
+}
+.composer[data-drop="true"] {
+  outline: 2px dashed var(--accent);
+  background: var(--active);
+}
+footer > .attachments {
+  max-height: 23vh;
+  overflow-y: auto;
+}
