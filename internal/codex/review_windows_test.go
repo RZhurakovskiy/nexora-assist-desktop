@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"

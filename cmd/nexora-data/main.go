@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 )
 
 func main() {

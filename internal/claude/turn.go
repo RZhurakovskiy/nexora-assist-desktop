@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
 	"github.com/google/uuid"
 )
 

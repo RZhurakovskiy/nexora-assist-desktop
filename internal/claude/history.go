@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
 )
 
 type conversation struct {

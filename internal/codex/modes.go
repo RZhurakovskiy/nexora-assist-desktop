@@ -2,7 +2,7 @@ package codex
 
 import (
 	"encoding/json"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
 )
 
 var lessons = app.Lessons

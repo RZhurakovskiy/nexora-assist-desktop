@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
 	"io"
 	"strings"
 )

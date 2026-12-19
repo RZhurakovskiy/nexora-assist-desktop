@@ -18,8 +18,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 	"github.com/google/uuid"
 	"github.com/zalando/go-keyring"
 )

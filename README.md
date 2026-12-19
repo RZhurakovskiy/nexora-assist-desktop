@@ -1,10 +1,12 @@
-# Nexora Assist Desktop
+# Nexora Assistant Desktop
 
 Новая реализация клиента Nexora Assist на Go, Wails и React.
 
 ## Загрузка для Windows x64
 
-В [GitHub Actions](https://github.com/RZhurakovskiy/nexora-assist-desktop/actions) откройте успешную сборку и скачайте один из двух файлов. Оба содержат Codex и используют системный WebView2.
+В [GitHub Actions](https://github.com/RZhurakovskiy/nexora-assistant-desktop/actions) откройте успешную сборку и скачайте один из двух файлов. Оба содержат Codex и используют системный WebView2.
+
+Если у вас сборка до переименования репозитория, один раз обновите её вручную. Встроенная проверка обновлений в старой версии не следует перенаправлению GitHub. Для Portable замените файл, для установленной версии запустите новый Setup.
 
 - **Nexora-Portable-x64.exe** запускается без установки. При запуске приложение и движок распаковываются во временную папку, при штатном выходе она удаляется. Для распаковки нужно около 485 МиБ свободного места.
 - **Nexora-Setup-x64.exe** устанавливает приложение для текущего пользователя в `%LOCALAPPDATA%\Programs\Nexora Assistant Desktop`, создаёт ярлык в меню «Пуск» и запись для удаления через параметры Windows.

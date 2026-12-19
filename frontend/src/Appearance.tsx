@@ -97,7 +97,7 @@ export function About() {
         Developed by RZhurakovskiy
       </a>
       <a
-        href="https://github.com/RZhurakovskiy/nexora-assist-desktop"
+        href="https://github.com/RZhurakovskiy/nexora-assistant-desktop"
         target="_blank"
         rel="noreferrer"
       >

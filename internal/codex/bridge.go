@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/locales"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 )
 
 var errBusy = errors.New("Дождитесь завершения текущей операции.")

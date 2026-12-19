@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/engine"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/engine"
 )
 
 type installed struct{ Version, Sum string }

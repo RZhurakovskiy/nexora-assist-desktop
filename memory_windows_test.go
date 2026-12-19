@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/browser"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/browser"
 	wails "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 

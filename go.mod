@@ -1,4 +1,4 @@
-module github.com/RZhurakovskiy/nexora-assist-desktop
+module github.com/RZhurakovskiy/nexora-assistant-desktop
 
 go 1.26.0
 

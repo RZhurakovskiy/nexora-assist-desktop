@@ -1,6 +1,6 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "nexora-assist-desktop",
+  "name": "nexora-assistant-desktop",
   "outputfilename": "nexora-assist-desktop",
   "frontend:install": "npm ci",
   "frontend:build": "npm run build",

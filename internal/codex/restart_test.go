@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 )
 
 func TestOfflineRestart(t *testing.T) {

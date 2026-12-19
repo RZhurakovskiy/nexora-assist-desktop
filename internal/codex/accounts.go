@@ -5,8 +5,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 )
 
 // Accounts направляет вызов в процесс владельца даже после смены профиля в окне.

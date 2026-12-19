@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/engine"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/engine"
 )
 
 type asset struct {

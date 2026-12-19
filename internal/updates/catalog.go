@@ -8,11 +8,11 @@ import (
 	"regexp"
 	"runtime"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/engine"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/engine"
 )
 
 const AppVersion = "0.1.0"
-const repository = "RZhurakovskiy/nexora-assist-desktop"
+const repository = "RZhurakovskiy/nexora-assistant-desktop"
 const releasesURL = "https://api.github.com/repos/" + repository + "/releases?per_page=100"
 const releasePage = "https://github.com/" + repository + "/releases/tag/"
 const changelog = "https://github.com/openai/codex/releases/tag/rust-v"

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/app"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/app"
 )
 
 var ErrOwner = errors.New("Аккаунт не совпадает с владельцем профиля.")

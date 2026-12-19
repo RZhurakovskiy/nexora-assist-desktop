@@ -10,7 +10,7 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/engine"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/engine"
 )
 
 func main() {

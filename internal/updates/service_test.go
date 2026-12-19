@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/engine"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/engine"
 )
 
 type transport func(*http.Request) (*http.Response, error)

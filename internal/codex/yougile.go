@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/locales"
 	"io"
 	"net"
 	"net/http"

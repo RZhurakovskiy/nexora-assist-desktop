@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/locales"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/locales"
 	"github.com/google/uuid"
 	"strings"
 	"time"

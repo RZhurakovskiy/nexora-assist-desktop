@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/RZhurakovskiy/nexora-assist-desktop/internal/profiles"
+	"github.com/RZhurakovskiy/nexora-assistant-desktop/internal/profiles"
 )
 
 func TestProjectRoots(t *testing.T) {
