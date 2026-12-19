@@ -44,11 +44,11 @@ VIAddVersionKey "LegalCopyright" "Nexora"
 !ifdef Portable
   LangString Preparing ${LANG_RUSSIAN} "Готовим приложение и движок Codex к запуску…"
   LangString Preparing ${LANG_ENGLISH} "Preparing the app and Codex engine…"
-  LangString LaunchError ${LANG_RUSSIAN} "Не удалось запустить Nexora. Проверьте место на диске и разрешения Windows."
-  LangString LaunchError ${LANG_ENGLISH} "Could not start Nexora. Check disk space and Windows permissions."
+  LangString LaunchError ${LANG_RUSSIAN} "Не удалось запустить ${NAME}. Проверьте место на диске и разрешения Windows."
+  LangString LaunchError ${LANG_ENGLISH} "Could not start ${NAME}. Check disk space and Windows permissions."
 !else
-  LangString InUse ${LANG_RUSSIAN} "Закройте Nexora и повторите попытку."
-  LangString InUse ${LANG_ENGLISH} "Close Nexora and try again."
+  LangString InUse ${LANG_RUSSIAN} "Закройте ${NAME} и повторите попытку."
+  LangString InUse ${LANG_ENGLISH} "Close ${NAME} and try again."
 !endif
 
 Var Interactive
@@ -97,7 +97,7 @@ FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "Nexora requires 64-bit Windows." /SD IDOK
+    MessageBox MB_ICONSTOP "${NAME} requires 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
   SetRegView 64
@@ -128,7 +128,7 @@ Function .onInit
     Sleep 100
   ${Loop}
 failedWindow:
-  MessageBox MB_ICONSTOP "Nexora: WebView2 is required."
+  MessageBox MB_ICONSTOP "${NAME} requires WebView2."
   Abort
 cancelWindow:
   SetErrorLevel 0

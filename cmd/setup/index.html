@@ -2,7 +2,7 @@
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <title>Nexora Assistant</title>
+    <title>Nexora Assistant Desktop</title>
     <style>
       * {
         box-sizing: border-box;
@@ -81,9 +81,10 @@
         animation: float 3s ease-in-out infinite;
       }
       h1 {
-        font-size: 23px;
+        font-size: clamp(19px, 5vw, 23px);
         margin: 6px 0 0;
         letter-spacing: -0.4px;
+        text-wrap: balance;
       }
       p {
         margin: 0;
@@ -176,7 +177,7 @@
   </head>
   <body>
     <header>
-      <span id="brand">Nexora Assistant</span><button id="lang">English</button
+      <span id="variant"></span><button id="lang">English</button
       ><button id="close" aria-label="Закрыть">×</button>
     </header>
     <main>
@@ -218,6 +219,7 @@
     <script>
       const $ = (id) => document.getElementById(id);
       const setup = window.go.main.Setup;
+      const product = document.title;
       let en = false,
         last = "",
         state,
@@ -244,15 +246,17 @@
         document.documentElement.lang = tr("ru", "en");
         $("close").disabled = busy;
         $("close").ariaLabel = tr("Закрыть", "Close");
-        $("brand").textContent =
-          "Nexora Assistant · " + (portable ? "Portable" : "Setup");
+        const variant = portable ? "Portable" : "Setup";
+        $("variant").textContent = failed ? product + " · " + variant : variant;
         $("title").textContent = failed
           ? tr("Не удалось продолжить", "Unable to continue")
           : done
-            ? tr("Nexora готова к запуску", "Nexora is ready")
+            ? portable
+              ? product
+              : tr("Установка завершена", "Installation complete")
             : portable
-              ? tr("Подготовка Nexora", "Preparing Nexora")
-              : tr("Установка Nexora", "Installing Nexora");
+              ? tr("Подготовка ", "Preparing ") + product
+              : tr("Установка ", "Installing ") + product;
         const status = failed
           ? n === -2
             ? tr(
@@ -260,8 +264,8 @@
                 "The directory is in use. Check the installation path.",
               )
             : tr(
-                "Закройте Nexora и проверьте свободное место и права на запись.",
-                "Close Nexora and check disk space and write permissions.",
+                "Закройте приложение и проверьте свободное место и права на запись.",
+                "Close the app and check disk space and write permissions.",
               )
           : done
             ? portable
@@ -304,7 +308,7 @@
         $("action").textContent = failed
           ? tr("Закрыть", "Close")
           : done
-            ? tr("Запустить Nexora", "Launch Nexora")
+            ? tr("Запустить ", "Launch ") + product
             : tr("Установить", "Install");
       }
       async function start() {

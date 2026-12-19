@@ -74,7 +74,7 @@ func main() {
 		return
 	}
 	defer windows.CloseHandle(parent)
-	err = wails.Run(&options.App{Title: "Nexora Assistant · " + os.Args[1], Width: 560, Height: 454, MinWidth: 400, MinHeight: 320, Frameless: true,
+	err = wails.Run(&options.App{Title: "Nexora Assistant Desktop · " + os.Args[1], Width: 560, Height: 454, MinWidth: 400, MinHeight: 320, Frameless: true,
 		BackgroundColour: options.NewRGB(22, 21, 29), AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{s},
 		OnStartup: func(ctx context.Context) {
 			go func() {

@@ -132,7 +132,7 @@ wails build -clean -s -tags webkit2_41
 
 Флаг `-s` использует собранный интерфейс. После правок в React повторите `npm --prefix frontend run build` или уберите `-s`. После сборки с `-clean` выполните `go run ./scripts/engine` из корня проекта. Готовый комплект находится в `build/bin/`.
 
-[Окна Setup и Portable](screenshots/nexora-11-setup-73a1.png) показывают прогресс по мере распаковки файлов. Язык можно переключить в окне. Для упаковки Windows выполните `./scripts/windows/package.ps1` в PowerShell. Скрипт проверяет состав и контрольные суммы Codex, загружает проверенный NSIS 3.13 в `.tools` и создаёт два EXE в `build/windows-x64`. Для проверки на отдельной учётной записи Windows без установленной Nexora выполните `./scripts/windows/check.ps1` в отдельном процессе PowerShell. Тест использует временный профиль, устанавливает и удаляет пробную копию.
+[Окна Setup и Portable](screenshots/nexora-11-setup-86bc.png) показывают прогресс по мере распаковки файлов. Язык можно переключить в окне. Для упаковки Windows выполните `./scripts/windows/package.ps1` в PowerShell. Скрипт проверяет состав и контрольные суммы Codex, загружает проверенный NSIS 3.13 в `.tools` и создаёт два EXE в `build/windows-x64`. Для проверки на отдельной учётной записи Windows без установленной Nexora выполните `./scripts/windows/check.ps1` в отдельном процессе PowerShell. Тест использует временный профиль, устанавливает и удаляет пробную копию.
 
 В Linux распакуйте ZIP целиком и восстановите права запуска командой `chmod +x nexora-assist-desktop engine/bin/* engine/codex-path/rg engine/codex-resources/bwrap`.
 

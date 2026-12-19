@@ -5,6 +5,9 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH,
 });
 const html = await readFile("../cmd/setup/index.html", "utf8");
+const { productName } = JSON.parse(
+  await readFile("../wails.json", "utf8"),
+).info;
 const path = process.env.CLAUDE_SHOTS;
 try {
   for (const portable of [false, true])
@@ -36,6 +39,7 @@ try {
         };
       }, portable);
       await page.setContent(html);
+      assert.equal(await page.title(), productName);
       for (const lang of ["ru", "en"]) {
         if (lang === "en") await page.click("#lang");
         for (const n of [0, 36, 95, 98, 100, -1, -2]) {
@@ -56,6 +60,46 @@ try {
             n,
           );
           await page.waitForTimeout(20);
+          const label = portable ? "Portable" : "Setup";
+          assert.equal(
+            await page.textContent("#variant"),
+            n < 0 ? productName + " · " + label : label,
+          );
+          if (n >= 0 && n < 100) {
+            const verb = portable
+              ? lang === "ru"
+                ? "Подготовка"
+                : "Preparing"
+              : lang === "ru"
+                ? "Установка"
+                : "Installing";
+            assert.equal(
+              await page.textContent("#title"),
+              verb + " " + productName,
+            );
+            for (const width of [400, 560]) {
+              await page.setViewportSize({ width, height: 454 });
+              assert(
+                await page
+                  .locator("#title")
+                  .evaluate(
+                    (h) =>
+                      h.clientHeight <=
+                        parseFloat(getComputedStyle(h).lineHeight) + 1 &&
+                      h.scrollWidth <= h.clientWidth + 1,
+                  ),
+                "Product title should fit on one line: " +
+                  [label, lang, width, scale].join(" "),
+              );
+            }
+          } else if (n === 100) {
+            assert.equal(
+              await page.textContent(portable ? "#title" : "#action"),
+              portable
+                ? productName
+                : (lang === "ru" ? "Запустить " : "Launch ") + productName,
+            );
+          }
           assert(
             await page.evaluate(
               () =>
