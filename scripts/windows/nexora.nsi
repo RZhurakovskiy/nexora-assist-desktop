@@ -5,6 +5,7 @@ SetCompressor /SOLID zlib
 CRCCheck force
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "FileFunc.nsh"
 !include "${PAYLOAD}"
 !define NAME "Nexora Assistant Desktop"
 !define APP "nexora-assist-desktop.exe"
@@ -28,7 +29,7 @@ VIAddVersionKey "LegalCopyright" "Nexora"
   !insertmacro MUI_PAGE_INSTFILES
 !else
   VIAddVersionKey "FileDescription" "${NAME} Setup"
-  InstallDir "$LOCALAPPDATA\Programs\${NAME}"
+  InstallDir ""
   !define MUI_UNICON "${ICONFILE}"
   !define MUI_ABORTWARNING
   !insertmacro MUI_PAGE_WELCOME
@@ -51,9 +52,25 @@ VIAddVersionKey "LegalCopyright" "Nexora"
   LangString InUse ${LANG_ENGLISH} "Close ${NAME} and try again."
 !endif
 
+!ifndef Portable
+Var AllUsers
+Var DesktopLink
+Var OwnedLink
+Var Ticket
+Var Worker
+!endif
 Var Interactive
 Var Signal
 !macro Step value
+!ifndef Portable
+  !if ${value} > 0
+  !if ${value} < 100
+    ${If} $Worker != ""
+      WriteRegStr HKLM "${ARP}" "SetupProgress" "$Worker:${value}"
+    ${EndIf}
+  !endif
+  !endif
+!endif
   ${If} $Interactive == 1
     FileOpen $Signal "$PLUGINSDIR\step" w
     FileWrite $Signal "${value}"
@@ -89,7 +106,14 @@ Function WaitForWindow
   ${EndIf}
 FunctionEnd
 
+!ifndef Portable
+!include "setup.nsh"
+!endif
+
 Function .onInstFailed
+!ifndef Portable
+  Call ClearProgress
+!endif
   !insertmacro Step -1
   Call WaitForWindow
   SetErrorLevel 1
@@ -108,6 +132,7 @@ Function .onInit
   System::Call 'kernel32::SetEnvironmentVariableW(w "NEXORA_PORTABLE", w "1")'
   StrCpy $1 "Portable"
 !else
+  Call InitSetup
   StrCpy $1 "Setup"
 !endif
   IfSilent skipWindow
@@ -116,7 +141,7 @@ Function .onInit
   File /oname=SetupUI.exe "${WINDOW}"
   System::Call 'kernel32::GetCurrentProcessId() i.r0'
   ClearErrors
-  Exec '"$PLUGINSDIR\SetupUI.exe" $1 "$INSTDIR" $0'
+  Exec '"$PLUGINSDIR\SetupUI.exe" $1 "$INSTDIR" $0 "$PROGRAMFILES64\${NAME}" "${ARP}"'
   IfErrors failedWindow
   StrCpy $Interactive 1
   StrCpy $Ticks 0
@@ -134,6 +159,11 @@ cancelWindow:
   SetErrorLevel 0
   Quit
 skipWindow:
+!ifndef Portable
+  ${If} $Interactive == 1
+    Call ReadSetup
+  ${EndIf}
+!endif
 FunctionEnd
 
 Section
@@ -153,37 +183,21 @@ Section
   ${EndIf}
   SetOutPath "$TEMP"
 !else
-  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
-  ${If} $0 != ""
-  ${AndIf} $0 != $INSTDIR
-    !insertmacro Step -2
-    Call WaitForWindow
-    SetErrorLevel 1
-    Quit
+  Call PrepareInstall
+  ${If} $AllUsers == 1
+  ${AndIf} $Interactive == 1
+    ; Окно и запуск приложения остаются у исходного пользователя.
+    Call InstallForEveryone
+  ${Else}
+    !insertmacro Payload
+    !insertmacro Step 98
+    Call RegisterInstall
   ${EndIf}
-  ${If} $0 == ""
-  ${AndIf} ${FileExists} "$INSTDIR\*.*"
-    !insertmacro Step -2
-    Call WaitForWindow
-    SetErrorLevel 1
-    Quit
-  ${EndIf}
-  !insertmacro Payload
-  !insertmacro Step 98
-  WriteUninstaller "$INSTDIR\Uninstall.exe"
-  CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${APP}"
-  WriteRegStr HKCU "${ARP}" "DisplayName" "${NAME}"
-  WriteRegStr HKCU "${ARP}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${ARP}" "Publisher" "Nexora"
-  WriteRegStr HKCU "${ARP}" "InstallLocation" "$INSTDIR"
-  WriteRegStr HKCU "${ARP}" "DisplayIcon" "$INSTDIR\${APP}"
-  WriteRegStr HKCU "${ARP}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKCU "${ARP}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
-  WriteRegDWORD HKCU "${ARP}" "NoModify" 1
-  WriteRegDWORD HKCU "${ARP}" "NoRepair" 1
   !insertmacro Step 100
   Call WaitForWindow
-  ${If} ${FileExists} "$PLUGINSDIR\launch"
+  ${If} $Interactive == 1
+  ${AndIf} ${FileExists} "$PLUGINSDIR\launch"
+    SetOutPath "$INSTDIR"
     Exec '"$INSTDIR\${APP}"'
   ${EndIf}
 !endif
@@ -192,8 +206,12 @@ SectionEnd
 !ifndef Portable
 Section "Uninstall"
   SetRegView 64
-  SetShellVarContext current
-  ReadRegStr $0 HKCU "${ARP}" "InstallLocation"
+  ${If} $AllUsers == 1
+    SetShellVarContext all
+  ${Else}
+    SetShellVarContext current
+  ${EndIf}
+  ReadRegStr $0 SHCTX "${ARP}" "InstallLocation"
   ${If} $0 != $INSTDIR
     Abort
   ${EndIf}
@@ -204,7 +222,11 @@ Section "Uninstall"
   ${EndIf}
   !insertmacro RemovePayload
   Delete "$SMPROGRAMS\${NAME}.lnk"
-  DeleteRegKey HKCU "${ARP}"
+  ReadRegDWORD $0 SHCTX "${ARP}" "DesktopShortcut"
+  ${If} $0 == 1
+    Delete "$DESKTOP\${NAME}.lnk"
+  ${EndIf}
+  DeleteRegKey SHCTX "${ARP}"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

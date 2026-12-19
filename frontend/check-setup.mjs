@@ -30,6 +30,10 @@ try {
               State: async () => ({
                 portable,
                 path: "C:\\Проверка кириллицы\\Nexora Assistant Desktop",
+                current: {
+                  path: "C:\\Users\\Demo\\AppData\\Local\\Programs\\Nexora Assistant Desktop",
+                },
+                common: { path: "C:\\Program Files\\Nexora Assistant Desktop" },
                 percent: 0,
               }),
               Start: async () => {},
@@ -40,9 +44,18 @@ try {
       }, portable);
       await page.setContent(html);
       assert.equal(await page.title(), productName);
+      assert.deepEqual(
+        await page.locator("#language button").allTextContents(),
+        ["Русский", "English"],
+      );
+      assert.equal(await page.isVisible("#options"), !portable);
+      assert.equal(
+        await page.locator("#ru").getAttribute("aria-pressed"),
+        "true",
+      );
       for (const lang of ["ru", "en"]) {
         if (lang === "en") await page.click("#lang");
-        for (const n of [0, 36, 95, 98, 100, -1, -2]) {
+        for (const n of [0, 36, 95, 98, 100, -1, -2, -3, -4]) {
           await page.evaluate(
             (n) =>
               draw({
@@ -112,7 +125,7 @@ try {
           const layout = await page.evaluate(() => {
             const els = [
               ...document.querySelectorAll(
-                "header, #logo, #title, #status, #path, #bar, #percent, #action, footer",
+                "header, #logo, #title, #options, #status, #path, #bar, #percent, #action, footer",
               ),
             ].filter((e) => e.clientHeight > 0 && e.clientWidth > 0);
             const bounds = els.map((e) => e.getBoundingClientRect());
@@ -172,7 +185,99 @@ try {
       assert.deepEqual(errors, []);
       await page.close();
     }
-  console.log("Setup + Portable: 112 language, state and DPI combinations OK");
+  console.log("Setup + Portable: 144 language, state and DPI combinations OK");
+  for (const registered of [false, true]) {
+    const page = await browser.newPage({
+      viewport: { width: 560, height: 534 },
+    });
+    page.setDefaultTimeout(4000);
+    await page.evaluate((registered) => {
+      const current = { path: "D:\\Программы\\Nexora Assistant Desktop" };
+      const common = {
+        path: "C:\\Program Files\\Nexora Assistant Desktop",
+        registered,
+        desktop: registered,
+        language: registered ? "en" : "ru",
+      };
+      window.go = {
+        main: {
+          Setup: {
+            State: async () => ({
+              current,
+              common,
+              percent: 0,
+              portable: false,
+              path: current.path,
+            }),
+            Browse: async (old, lang) => {
+              window.dialog = { old, lang };
+              return window.nextPath || "";
+            },
+            Start: async (value) => {
+              if (!value.path) throw "path";
+              window.request = value;
+            },
+          },
+        },
+      };
+    }, registered);
+    await page.setContent(html);
+    const folder = page.locator("#folder");
+    const desktop = page.locator("#desktop");
+    await folder.waitFor();
+    assert.equal(await page.isChecked("#common"), registered);
+    assert.equal(await page.isDisabled("#browse"), registered);
+    assert.equal(await folder.isEditable(), !registered);
+    assert.equal(await desktop.isChecked(), registered);
+    assert.equal(
+      await page.getAttribute("html", "lang"),
+      registered ? "en" : "ru",
+    );
+    if (!registered) {
+      await folder.fill("");
+      await page.click("#action");
+      await page.locator("#error").waitFor();
+      assert.match(await page.textContent("#error"), /путь/);
+      await folder.fill("D:\\Nexora");
+      await page.click("#browse");
+      assert.equal(await folder.inputValue(), "D:\\Nexora");
+      await page.evaluate(
+        () => (window.nextPath = "D:\\Папка с пробелами\\Nexora"),
+      );
+      await page.click("#browse");
+      assert.deepEqual(await page.evaluate(() => window.dialog), {
+        old: "D:\\Nexora",
+        lang: "ru",
+      });
+      await desktop.check();
+      await page.check("#common");
+      assert.equal(await desktop.isChecked(), false);
+      assert.match(await folder.inputValue(), /Program Files/);
+      await page.click("#lang");
+      await page.check("#current");
+      assert.equal(await folder.inputValue(), "D:\\Папка с пробелами\\Nexora");
+    }
+    await page.click("#ru");
+    assert.equal(await desktop.isChecked(), true);
+    const path = await folder.inputValue();
+    await page.click("#lang");
+    assert.equal(await folder.inputValue(), path);
+    await page.click("#action");
+    assert.deepEqual(await page.evaluate(() => window.request), {
+      path,
+      desktop: true,
+      allUsers: registered,
+      language: "en",
+    });
+    assert.equal(await page.isVisible("#options"), false);
+    await page.evaluate(() => draw({ ...state, percent: 100 }));
+    assert.match(
+      await page.textContent("#status"),
+      registered ? /all users/ : /current user/,
+    );
+    await page.close();
+  }
+  console.log("Setup options, updates, validation and language switching OK");
 } finally {
   await browser.close();
 }

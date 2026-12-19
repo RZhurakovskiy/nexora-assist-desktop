@@ -22,31 +22,36 @@ import (
 var assets embed.FS
 
 type Setup struct {
-	dir, path string
-	portable  bool
-	active    atomic.Bool
+	ctx      context.Context
+	dir, key string
+	initial  State
+	active   atomic.Bool
+	install  atomic.Pointer[Selection]
 }
 type State struct {
 	Portable bool   `json:"portable"`
 	Path     string `json:"path"`
 	Percent  int    `json:"percent"`
+	Current  Target `json:"current"`
+	Common   Target `json:"common"`
 }
 
 func (s *Setup) signal(name string) error { return os.WriteFile(filepath.Join(s.dir, name), nil, 0600) }
-func (s *Setup) Start() error {
-	if err := s.signal("begin"); err != nil {
-		return err
-	}
-	s.active.Store(true)
-	return nil
-}
 func (s *Setup) State() State {
 	data, _ := os.ReadFile(filepath.Join(s.dir, "step"))
 	n, _ := strconv.Atoi(strings.TrimSpace(string(data)))
+	v := s.initial
+	if choice := s.install.Load(); choice != nil {
+		v.Path = choice.Path
+		if choice.AllUsers && n == 0 {
+			n = machineProgress(s.key, choice.ticket)
+		}
+	}
 	if n < 0 || n == 100 {
 		s.active.Store(false)
 	}
-	return State{s.portable, s.path, n}
+	v.Percent = n
+	return v
 }
 func (s *Setup) Finish(launch bool) error {
 	if s.active.Load() {
@@ -58,7 +63,7 @@ func (s *Setup) Finish(launch bool) error {
 	return nil
 }
 func main() {
-	if len(os.Args) != 4 {
+	if len(os.Args) != 6 {
 		return
 	}
 	exe, err := os.Executable()
@@ -66,7 +71,14 @@ func main() {
 		return
 	}
 	dir := filepath.Dir(exe)
-	s := &Setup{dir: dir, path: os.Args[2], portable: os.Args[1] == "Portable"}
+	s := &Setup{dir: dir, key: os.Args[5]}
+	s.initial = State{Portable: os.Args[1] == "Portable", Path: os.Args[2]}
+	height := 454
+	if !s.initial.Portable {
+		height = 534
+		s.initial.Current = installedTarget(false, s.key, os.Args[2])
+		s.initial.Common = installedTarget(true, s.key, os.Args[4])
+	}
 	defer s.signal("closed")
 	pid, _ := strconv.Atoi(os.Args[3])
 	parent, err := windows.OpenProcess(windows.SYNCHRONIZE, false, uint32(pid))
@@ -74,9 +86,10 @@ func main() {
 		return
 	}
 	defer windows.CloseHandle(parent)
-	err = wails.Run(&options.App{Title: "Nexora Assistant Desktop · " + os.Args[1], Width: 560, Height: 454, MinWidth: 400, MinHeight: 320, Frameless: true,
+	err = wails.Run(&options.App{Title: "Nexora Assistant Desktop · " + os.Args[1], Width: 560, Height: height, MinWidth: 400, MinHeight: 320, Frameless: true,
 		BackgroundColour: options.NewRGB(22, 21, 29), AssetServer: &assetserver.Options{Assets: assets}, Bind: []interface{}{s},
 		OnStartup: func(ctx context.Context) {
+			s.ctx = ctx
 			go func() {
 				for {
 					if _, e := os.Stat(filepath.Join(s.dir, "alive")); os.IsNotExist(e) {

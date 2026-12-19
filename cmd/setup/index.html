@@ -49,8 +49,187 @@
         opacity: 0.42;
         cursor: default;
       }
-      #lang {
+      #language {
         margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        padding: 3px;
+        background: #100e1980;
+        border: 1px solid #ffffff1f;
+        border-radius: 9px;
+        --wails-draggable: no-drag;
+      }
+      #language button {
+        border-radius: 6px;
+        padding: 2px 9px 3px;
+      }
+      #language [aria-pressed="true"] {
+        background: #50406e;
+        color: white;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body.configuring main {
+        width: min(460px, 90%);
+        gap: 11px;
+      }
+      .configuring #logo {
+        width: 52px;
+      }
+      .configuring h1 {
+        margin: 0;
+      }
+      #options {
+        width: 100%;
+        text-align: left;
+        margin-top: 5px;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+        padding: 0;
+        margin: 0 0 14px;
+      }
+      legend,
+      #folderLabel {
+        display: block;
+        padding: 0;
+        margin-bottom: 6px;
+        font-weight: 600;
+        font-size: 13px;
+      }
+      .scope,
+      .location {
+        display: flex;
+        gap: 8px;
+      }
+      .scope label,
+      #browse,
+      #folder {
+        background: #ffffff08;
+        border: 1px solid #ffffff30;
+        border-radius: 9px;
+        min-height: 38px;
+      }
+      .scope label,
+      .shortcut,
+      #browse {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        cursor: pointer;
+      }
+      .scope label {
+        flex: 1;
+        padding: 7px 12px;
+      }
+      .scope label:has(:checked) {
+        background: #7842e825;
+        border-color: #aa85ff;
+      }
+      input {
+        margin: 0;
+        accent-color: #965fff;
+        width: 16px;
+        height: 16px;
+        color-scheme: dark;
+        cursor: pointer;
+      }
+      input:focus-visible,
+      #folder:focus-visible {
+        outline: 2px solid #ad8cff;
+        outline-offset: 2px;
+      }
+      #folder {
+        flex: 1;
+        min-width: 0;
+        padding: 9px 10px;
+        field-sizing: content;
+        max-height: 74px;
+        resize: none;
+        overflow-wrap: anywhere;
+        color-scheme: dark;
+        user-select: text;
+        color: #e6e1f1;
+        font: inherit;
+        font-size: 13px;
+        line-height: 18px;
+        background: #0e0d1580;
+        cursor: text;
+      }
+      #folder[readonly] {
+        color: #c4bfd4;
+      }
+      #browse {
+        padding: 0 14px;
+        font-size: 13px;
+        gap: 6px;
+      }
+      #browse:enabled:hover,
+      .scope label:hover {
+        border-color: #b394ee;
+      }
+      .shortcut {
+        margin-top: 16px;
+        width: fit-content;
+      }
+      .hint,
+      #error {
+        font-size: 12px;
+        color: #b8b3c9;
+        margin-top: 5px;
+      }
+      #error {
+        color: #ffb8be;
+      }
+      .configuring:has(#error:not([hidden])) #logo {
+        display: none;
+      }
+      .configuring #action {
+        margin-top: 0;
+      }
+      @media (max-width: 480px) {
+        header {
+          padding-inline: 12px;
+          gap: 6px;
+        }
+        #language button {
+          padding-inline: 6px;
+        }
+        .scope label {
+          padding-inline: 8px;
+          gap: 6px;
+          font-size: 13px;
+        }
+        #browse {
+          padding-inline: 10px;
+        }
+      }
+      @media (max-height: 510px) {
+        .configuring #logo {
+          width: 34px;
+        }
+        body.configuring main {
+          gap: 7px;
+          padding-block: 4px;
+        }
+        .configuring header,
+        .configuring footer {
+          padding-block: 8px;
+        }
+        .configuring fieldset {
+          margin-bottom: 8px;
+        }
+        .configuring .shortcut {
+          margin-top: 10px;
+        }
+      }
+      @media (max-height: 415px) {
+        .configuring #logo {
+          display: none;
+        }
       }
       #close {
         font-size: 20px;
@@ -177,8 +356,12 @@
   </head>
   <body>
     <header>
-      <span id="variant"></span><button id="lang">English</button
-      ><button id="close" aria-label="Закрыть">×</button>
+      <span id="variant"></span>
+      <div id="language" role="group">
+        <button id="ru" lang="ru" aria-pressed="true">Русский</button>
+        <button id="lang" lang="en" aria-pressed="false">English</button>
+      </div>
+      <button id="close" aria-label="Закрыть">×</button>
     </header>
     <main>
       <img
@@ -187,6 +370,55 @@
         alt=""
       />
       <h1 id="title"></h1>
+      <div id="options" hidden>
+        <fieldset>
+          <legend id="scopeLabel"></legend>
+          <div class="scope">
+            <label>
+              <input type="radio" name="scope" id="current" checked />
+              <span id="currentLabel"></span>
+            </label>
+            <label>
+              <input type="radio" name="scope" id="common" />
+              <span id="commonLabel"></span>
+            </label>
+          </div>
+        </fieldset>
+        <label id="folderLabel" for="folder"></label>
+        <div class="location">
+          <textarea
+            id="folder"
+            rows="1"
+            spellcheck="false"
+            autocomplete="off"
+            aria-describedby="folderHint error"
+          ></textarea>
+          <button id="browse">
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 19V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2M3 19l3-8h17l-3 9H4a1 1 0 0 1-1-1Z"
+              />
+            </svg>
+            <span id="browseLabel"></span>
+          </button>
+        </div>
+        <p id="folderHint" class="hint" hidden></p>
+        <label class="shortcut">
+          <input id="desktop" type="checkbox" />
+          <span id="desktopLabel"></span>
+        </label>
+        <p class="hint" id="scopeHint"></p>
+        <p role="alert" id="error" hidden></p>
+      </div>
       <p role="status" id="status"></p>
       <p id="path"></p>
       <div
@@ -229,20 +461,142 @@
         e.preventDefault();
         window.runtime.BrowserOpenURL(e.currentTarget.href);
       };
-      $("lang").onclick = () => {
-        en = !en;
+      let choices,
+        pending = false,
+        fault = "";
+      const all = () => $("common").checked;
+      const selected = () => choices[all() ? "common" : "current"];
+      function selectTarget() {
+        const t = selected();
+        $("folder").value = t.path;
+        $("desktop").checked = t.desktop;
+        $("folder").readOnly = $("browse").disabled = !!t.registered;
+        $("folderHint").hidden = !t.registered;
+        fault = "";
+        renderOptions();
+      }
+      function renderOptions() {
+        $("scopeLabel").textContent = tr("Для кого установить", "Install for");
+        $("currentLabel").textContent = tr("Только для меня", "Just me");
+        $("commonLabel").textContent = tr(
+          "Для всех пользователей",
+          "All users",
+        );
+        $("folderLabel").textContent = tr(
+          "Папка установки",
+          "Installation folder",
+        );
+        $("browseLabel").textContent = tr("Обзор…", "Browse…");
+        $("folderHint").textContent = tr(
+          "Чтобы сменить папку, сначала удалите приложение.",
+          "Uninstall the app first to change the folder.",
+        );
+        $("desktopLabel").textContent = tr(
+          "Создать ярлык на рабочем столе",
+          "Create a desktop shortcut",
+        );
+        $("scopeHint").textContent = all()
+          ? tr(
+              "Windows запросит права администратора.",
+              "Windows will request administrator approval.",
+            )
+          : tr(
+              "Ярлык в меню «Пуск» появится автоматически.",
+              "A Start menu shortcut will be created automatically.",
+            );
+        const errors = {
+          path: tr(
+            "Укажите полный путь на локальном диске до 200 символов.",
+            "Enter a full local folder path up to 200 characters long.",
+          ),
+          occupied: tr(
+            "Папка занята. Выберите пустую или новую папку.",
+            "This folder is in use. Choose a new or empty folder.",
+          ),
+          registered: $("folderHint").textContent,
+          browse: tr(
+            "Не удалось открыть выбор папки. Введите путь вручную.",
+            "Could not open the folder picker. Enter the path manually.",
+          ),
+        };
+        $("error").hidden = !fault;
+        $("error").textContent = fault
+          ? (errors[fault] ??
+            tr(
+              "Не удалось начать установку. Проверьте путь и права на запись.",
+              "Could not start setup. Check the path and write permissions.",
+            ))
+          : "";
+        $("folder").setAttribute(
+          "aria-invalid",
+          String(!!errors[fault] && fault !== "browse"),
+        );
+      }
+      $("current").onchange = $("common").onchange = selectTarget;
+      $("folder").onkeydown = (event) => {
+        if (event.key === "Enter") event.preventDefault();
+      };
+      $("folder").oninput = () => {
+        selected().path = $("folder").value;
+        if (fault) {
+          fault = "";
+          renderOptions();
+        }
+      };
+      $("desktop").onchange = () => {
+        selected().desktop = $("desktop").checked;
+      };
+      $("browse").onclick = async () => {
+        const t = selected();
+        try {
+          const path = await setup.Browse(t.path, tr("ru", "en"));
+          if (path && t === selected()) {
+            $("folder").value = path;
+            $("folder").oninput();
+            $("folder").focus();
+            $("folder").setSelectionRange(path.length, path.length);
+          }
+        } catch {
+          fault = "browse";
+          renderOptions();
+        }
+      };
+      function language(english) {
+        if (!state) return;
+        en = english;
         last = "";
         draw(state);
-      };
+      }
+      $("lang").onclick = () => language(true);
+      $("ru").onclick = () => language(false);
       $("close").onclick = () => window.runtime.Quit();
       function draw(v) {
         state = v;
         const { portable, path, percent: n } = v;
+        if (!choices && !portable) {
+          choices = {
+            current: v.current ?? { path, desktop: false },
+            common: v.common ?? { path, desktop: false },
+          };
+          const machine =
+            !choices.current.registered && !!choices.common.registered;
+          $(machine ? "common" : "current").checked = true;
+          en = selected().language === "en";
+          selectTarget();
+        }
+        const form = !portable && n === 0 && !pending;
         const done = n === 100,
           failed = n < 0,
           work = n > 0 && !done;
-        busy = work;
-        $("lang").textContent = tr("English", "Русский");
+        busy = work || (pending && n === 0);
+        document.body.classList.toggle("configuring", form);
+        $("options").hidden = !form;
+        $("path").hidden = $("status").hidden = form;
+        $("percent").hidden = !work;
+        $("language").ariaLabel = tr("Язык установки", "Setup language");
+        $("ru").setAttribute("aria-pressed", String(!en));
+        $("lang").setAttribute("aria-pressed", String(en));
+        if (form) renderOptions();
         document.documentElement.lang = tr("ru", "en");
         $("close").disabled = busy;
         $("close").ariaLabel = tr("Закрыть", "Close");
@@ -258,22 +612,37 @@
               ? tr("Подготовка ", "Preparing ") + product
               : tr("Установка ", "Installing ") + product;
         const status = failed
-          ? n === -2
+          ? n === -4
             ? tr(
-                "Папка уже занята. Проверьте путь установки.",
-                "The directory is in use. Check the installation path.",
+                "Такой ярлык уже есть на рабочем столе. Переименуйте его или отключите создание ярлыка.",
+                "A shortcut with this name already exists. Rename it or turn off desktop shortcut creation.",
               )
-            : tr(
-                "Закройте приложение и проверьте свободное место и права на запись.",
-                "Close the app and check disk space and write permissions.",
-              )
+            : n === -3
+              ? tr(
+                  "Windows не подтвердила запуск от имени администратора. Повторите установку или выберите «Только для меня».",
+                  "Administrator approval was not granted. Try again or choose Just me.",
+                )
+              : n === -2
+                ? tr(
+                    "Папка уже занята. Проверьте путь установки.",
+                    "The directory is in use. Check the installation path.",
+                  )
+                : tr(
+                    "Закройте приложение и проверьте свободное место и права на запись.",
+                    "Close the app and check disk space and write permissions.",
+                  )
           : done
             ? portable
               ? tr("Запускаем приложение…", "Launching app…")
-              : tr(
-                  "Приложение установлено для текущего пользователя.",
-                  "Installed for the current user.",
-                )
+              : all()
+                ? tr(
+                    "Приложение установлено для всех пользователей.",
+                    "Installed for all users.",
+                  )
+                : tr(
+                    "Приложение установлено для текущего пользователя.",
+                    "Installed for the current user.",
+                  )
             : work
               ? n >= 98
                 ? tr("Завершаем настройку…", "Finishing setup…")
@@ -288,10 +657,12 @@
                     "Подготавливаем временную папку…",
                     "Preparing temporary folder…",
                   )
-                : tr(
-                    "Приложение и ядро Codex будут установлены в папку",
-                    "The app and Codex engine will be installed in",
-                  );
+                : all()
+                  ? tr(
+                      "Ожидаем подтверждения Windows…",
+                      "Waiting for Windows approval…",
+                    )
+                  : tr("Подготавливаем установку…", "Preparing installation…");
         if (status !== last) {
           $("status").textContent = status;
           last = status;
@@ -304,7 +675,7 @@
         $("bar").setAttribute("aria-valuenow", n);
         $("fill").style.width = Math.max(0, n) + "%";
         $("percent").textContent = work ? n + "%" : "";
-        $("action").hidden = work || (portable && !failed);
+        $("action").hidden = busy || (portable && !failed);
         $("action").textContent = failed
           ? tr("Закрыть", "Close")
           : done
@@ -312,10 +683,22 @@
             : tr("Установить", "Install");
       }
       async function start() {
+        const { portable } = state;
+        const path = portable ? state.path : selected().path;
+        pending = true;
+        draw({ ...state, path });
         try {
-          await setup.Start();
-        } catch {
-          draw({ ...state, percent: -1 });
+          await setup.Start({
+            path,
+            allUsers: !portable && all(),
+            desktop: !portable && selected().desktop,
+            language: tr("ru", "en"),
+          });
+        } catch (e) {
+          pending = false;
+          fault = String(e);
+          draw({ ...state, percent: portable ? -1 : 0 });
+          if (!portable) $("folder").focus();
         }
       }
       $("action").onclick = async () => {
@@ -326,6 +709,7 @@
       };
       async function poll() {
         const v = await setup.State();
+        if (v.percent !== 0) pending = false;
         if (v.percent !== 0 || !state) draw(v);
         if (v.percent < 0) return;
         if (v.percent === 100) {
@@ -333,8 +717,8 @@
           return;
         }
         if (v.portable && v.percent === 0 && !busy) {
-          busy = true;
           await start();
+          if (state.percent < 0) return;
         }
         setTimeout(poll, 130);
       }
